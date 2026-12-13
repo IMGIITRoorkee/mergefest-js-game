@@ -1,0 +1,38 @@
+name: Bug report
+description: The game looks or behaves wrong.
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect to see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the game on a phone
+        2. Cross the first road
+        3. Hop onto the second lane
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: Seed
+      description: If it happens on one particular campus, load the game with a fixed `seed` (see the README) and put it here.
+      placeholder: "42"
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or recording
+      description: Drag images or a video here.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on Android, Safari on iPhone, Firefox on Windows, ...
+    validations:
+      required: true

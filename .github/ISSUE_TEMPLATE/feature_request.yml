@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest something the game should have or do.
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do?
+      description: What would you add or change, and who is it for? A sketch or a screenshot from another game is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: size
+    attributes:
+      label: How does it fit the size budget?
+      description: The build has to stay under 30 KB gzipped, with no new libraries. Say what you would draw in code or cut to make room.
