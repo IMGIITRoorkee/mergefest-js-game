@@ -1,12 +1,70 @@
 # Contributing
 
-Thanks for helping people get to the mess on time. This repo is part of MergeFest '26, so follow the event's rules for claiming issues first.
+Cross to the Mess is a tiny canvas game for Channel i's 404 pages, played by students and anyone who lands on a missing page.
+This repo is part of MergeFest 2026 by IMG, IIT Roorkee.
 
-## Before you start
+## Setup
 
-1. Pick an issue and claim it as the MergeFest rules say. Don't start work on an issue someone else holds.
-2. Fork the repo and make a branch for the issue.
-3. Run `npm install`, then `npm run dev`, and play a few rounds so you know how the game feels.
+### Prerequisites
+
+- Node 24 and npm
+- Git
+
+### Fork and clone
+
+Fork the repo on GitHub, then:
+
+```sh
+git clone https://github.com/<your-username>/mergefest-js-game.git
+cd mergefest-js-game
+git remote add upstream https://github.com/IMGIITRoorkee/mergefest-js-game.git
+npm ci
+```
+
+### Run it
+
+```sh
+npm run dev
+```
+
+Open http://localhost:8080 and play a few rounds so you know how the game feels.
+If the page loads and the game runs, your setup works.
+
+## Checks
+
+```sh
+npm test
+npm run build
+npm run size
+```
+
+CI runs the same ones on your pull request.
+
+## Picking an issue
+
+- Issues are labelled by difficulty: [easy](https://github.com/IMGIITRoorkee/mergefest-js-game/labels/easy), [medium](https://github.com/IMGIITRoorkee/mergefest-js-game/labels/medium) and [hard](https://github.com/IMGIITRoorkee/mergefest-js-game/labels/hard).
+- Claim an issue by commenting on it, and wait to be assigned before you start. Don't start work on an issue someone else holds.
+- Follow the MergeFest rules at https://mergefest.channeli.in.
+- Branch from an up-to-date `main`.
+
+## Pull requests
+
+- Keep one issue per pull request, from a branch in your fork.
+- Put `Closes #123` in the description. CI fails without it.
+- Write the title as one short line in the imperative: "Add a dog pack lane", not "added dogs". Leave out issue numbers and prefixes like "feat:".
+- Open it as a draft if it isn't finished.
+- Add or update tests if behaviour changes.
+- For anything you can see, attach a screenshot or a short screen recording, on a phone-sized screen if it affects touch.
+- Fill in every section of the pull request template.
+
+## Review
+
+Every pull request needs two things before it can be merged:
+
+- **CI passes.** The `CI passed` and `Linked issue` checks must be green.
+- **A maintainer approves it.** Maintainers are listed in [`.github/CODEOWNERS`](.github/CODEOWNERS) and are asked to review automatically, along with this repo's reviewers, when you open the pull request or mark it ready.
+
+Reviewers may ask for changes. Push new commits to the same branch instead of opening a new pull request, reply to every comment, and resolve a conversation only once you've dealt with it. A new push dismisses earlier approvals, so ask for a re-review when you're done. Maintainers squash-merge, so your pull request title becomes the commit message.
 
 ## Ground rules
 
@@ -15,7 +73,7 @@ Thanks for helping people get to the mess on time. This repo is part of MergeFes
 - **Rules stay testable.** Code in `src/game/` must not touch the DOM or the canvas. If you change how the game plays, add or update a test in `test/`.
 - **Phones count.** Check your change on a narrow screen with touch, not only with a keyboard.
 
-## Where things go
+### Where things go
 
 | You want to... | Look at |
 | --- | --- |
@@ -31,13 +89,13 @@ Thanks for helping people get to the mess on time. This repo is part of MergeFes
 | Add or change a snack | `SNACKS` in `src/game/config.js`, `eatSnack` in `src/game/game.js`, and its drawing in `src/sprites/effects.js` |
 | Change hit, hop, sparkle or text effects | `src/sprites/effects.js` |
 
-## Opening a pull request
+## Reporting bugs and security issues
 
-- Run `npm test`, `npm run build` and `npm run size`. CI runs the same checks.
-- Keep one issue per pull request, and link it with `Closes #123`.
-- For anything you can see, attach a screenshot or a short screen recording, on a phone-sized screen if it affects touch.
-- Write commit titles as one short line in the imperative: "Add a dog pack lane", not "added dogs".
+When you report a bug, say what you did, what you expected and what happened, plus your browser and device.
+If it happens on one particular campus, load it again with a fixed `seed` (see the README) and include that seed.
 
-## Bugs
+Don't open a public issue for a security problem, such as a way to leak data or run code you shouldn't. Message a maintainer from [`.github/CODEOWNERS`](.github/CODEOWNERS) privately instead.
 
-When you report a bug, say what you did, what you expected and what happened, plus your browser and device. If it happens on one particular campus, load it again with a fixed `seed` (see the README) and include that seed.
+## AI tools
+
+You can use AI tools, but say which ones in the pull request, and be ready to explain every line of your code.
