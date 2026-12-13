@@ -55,7 +55,7 @@ CI runs the same ones on your pull request.
 - Open it as a draft if it isn't finished.
 - Add or update tests if behaviour changes.
 - For anything you can see, attach a screenshot or a short screen recording, on a phone-sized screen if it affects touch.
-- Fill in every section of the pull request template.
+- Fill in every section of the pull request template: a **Summary** that shows the change as a diff, tree or diagram, **Evidence** as a before and after, and the **Merge Danger** (can a revert undo it, and what could break).
 
 ## Review
 

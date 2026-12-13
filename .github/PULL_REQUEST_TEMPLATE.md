@@ -2,25 +2,33 @@
 
 Closes #
 
-## What changed
+## Summary
 
-## How it works
+<!-- Show the change, don't only describe it. Pick the smallest view that makes it clear:
+     - a diff of a file tree, call tree or component tree, with + and - lines
+     - pseudocode for new logic
+     - a Mermaid diagram for data flow
+     Here that could be a diff of `src/game/kinds.js` or the route in `src/data/route.js`.
+     Then a line or two on how you did it, why this way, and anything you tried that didn't work. -->
 
-<!-- In your own words: how you did it and why this way. Mention anything you tried that didn't work. -->
+## Evidence
 
-## Screenshots or output
+<!-- Proof that it works, as a before and after. Anything you can see: a screenshot on a phone-sized screen if it affects touch. Gameplay, controls or touch changes: a screen recording too. Rule changes: the `npm test` output. -->
 
-<!-- For anything you can see, a screenshot with a before and after, on a phone-sized screen if it affects touch. For rule changes, the `npm test` output. -->
+- **Before:**
+  **After:**
 
-## Screen recording
+Tested on:
 
-<!-- Required for changes to gameplay, controls or touch. Skip it for changes you can't see. -->
+- Browser and OS:
+- Device (phone or desktop):
+- Node version:
 
-## Tested on
+## Merge Danger
 
-<!-- - Browser and OS: -->
-<!-- - Device (phone or desktop): -->
-<!-- - Node version: -->
+**Door:** <!-- "two-way" if reverting the PR undoes it cleanly. "one-way" if it's hard to undo, e.g. it changes the seed format, so old seeds stop working. -->
+
+**Blast Radius:** <!-- One or two words for what could break if this is wrong, e.g. "none", "phone controls", "404 page load size". -->
 
 ## Checklist
 
