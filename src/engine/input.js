@@ -18,6 +18,7 @@ function isTyping(el) {
 
 export function bindInput({ surface, buttons = [], onMove, onPause }) {
   function onKey(e) {
+    if (surface.getRootNode().activeElement !== surface) return;
     if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
     const move = KEYS[e.code];
     if (move) {
@@ -30,6 +31,7 @@ export function bindInput({ surface, buttons = [], onMove, onPause }) {
 
   let start = null;
   function onDown(e) {
+    surface.focus();
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
   }
   function onUp(e) {
