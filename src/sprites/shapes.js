@@ -41,10 +41,19 @@ export function wheel(ctx, x, y, r) {
 }
 
 // A soft pool of light, for lamps and headlights. Use with 'lighter' blending.
+const glows = new Map(); // one gradient per colour, with a radius of 1
 export function glow(ctx, x, y, r, color) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, color);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
+  let g = glows.get(color);
+  if (!g) {
+    g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    glows.set(color, g);
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(r, r);
   ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
 }

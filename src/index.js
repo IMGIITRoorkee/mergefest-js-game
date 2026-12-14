@@ -66,6 +66,9 @@ class CrossToTheMess extends HTMLElement {
       renderer.draw(game.state);
     });
 
+    // Signs painted before the web font arrived need painting again.
+    document.fonts.addEventListener('loadingdone', renderer.repaint);
+
     const unbind = bindInput({
       surface: view.canvas,
       onMove: (dc, dr) => game.move(dc, dr),
@@ -101,6 +104,7 @@ class CrossToTheMess extends HTMLElement {
       unfit();
       view.destroy();
       document.removeEventListener('visibilitychange', onHidden);
+      document.fonts.removeEventListener('loadingdone', renderer.repaint);
     };
   }
 

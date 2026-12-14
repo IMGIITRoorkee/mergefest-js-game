@@ -25,16 +25,44 @@ export function createRenderer(canvas) {
   let size = { width: 0, height: 0, dpr: 1 };
   const cam = { x: 0, y: 0, level: null };
   const knock = { at: null, start: 0 };
+  const scenery = { canvas: document.createElement('canvas'), level: null, closed: false };
+  let vignette = null;
   let accent = null;
   const still = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+  function repaint() {
+    scenery.level = null;
+  }
+  scenery.canvas.addEventListener('contextrestored', repaint); // it comes back blank
+
   // Runs `draw` with tile units: (0, 0) at (x, y) tiles, one tile = 1.
-  function inTiles(T, x, y, flip, draw) {
+  function inTiles(ctx, T, x, y, flip, draw) {
     ctx.save();
     ctx.translate(x * T, y * T);
     ctx.scale(flip ? -T : T, T);
     draw();
     ctx.restore();
+  }
+
+  // Everything that doesn't move, for the whole map. Painted once and then
+  // copied to the board each frame.
+  function paintScenery(T, level) {
+    const { canvas } = scenery;
+    scenery.level = level;
+    scenery.closed = level.closed;
+    canvas.width = Math.ceil(COLS * T * size.dpr);
+    canvas.height = Math.ceil(ROWS * T * size.dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(size.dpr, size.dpr);
+    level.lanes.forEach((_, r) => drawGround(ctx, T, level.lanes, r, level));
+    level.lanes.forEach((lane, r) => {
+      if (lane.trees) for (const c of lane.trees) inTiles(ctx, T, c, r, false, () => drawTree(ctx));
+      if (lane.blocks) for (const b of lane.blocks) drawLandmark(ctx, T, b.id, b.col, r, b.w);
+      if (lane.lamps) {
+        if (!isBlocked(lane, 0)) inTiles(ctx, T, 0.2, r + 0.5, false, () => drawLamp(ctx));
+        if (!isBlocked(lane, COLS - 1)) inTiles(ctx, T, COLS - 0.2, r + 0.5, false, () => drawLamp(ctx));
+      }
+    });
   }
 
   function draw(state) {
@@ -67,29 +95,29 @@ export function createRenderer(canvas) {
     const shake = still ? 0 : state.shake * 0.5;
     const ox = cam.x + (Math.random() - 0.5) * shake;
     const oy = cam.y + (Math.random() - 0.5) * shake;
-    ctx.setTransform(size.dpr, 0, 0, size.dpr, -ox * T * size.dpr, -oy * T * size.dpr);
+    // Whole device pixels, so the copied scenery stays sharp.
+    const left = Math.round(-ox * T * size.dpr);
+    const top = Math.round(-oy * T * size.dpr);
+    if (scenery.level !== state.level || scenery.closed !== state.level.closed) paintScenery(T, state.level);
+    ctx.setTransform(1, 0, 0, 1, left, top);
+    ctx.drawImage(scenery.canvas, 0, 0);
+    ctx.setTransform(size.dpr, 0, 0, size.dpr, left, top);
 
     const first = Math.max(0, Math.floor(cam.y) - 1);
     const last = Math.min(ROWS - 1, Math.ceil(cam.y + viewRows) + 1);
     const visible = [];
     for (let r = first; r <= last; r++) visible.push(r);
-
-    for (const r of visible) drawGround(ctx, T, lanes, r, state.level);
+    const from = Math.max(0, cam.x) - 0.2;
+    const to = Math.min(COLS, cam.x + viewCols) + 0.2;
 
     for (const r of visible) {
       const lane = lanes[r];
-      if (lane.trees) for (const c of lane.trees) inTiles(T, c, r, false, () => drawTree(ctx));
-      if (lane.blocks) for (const b of lane.blocks) drawLandmark(ctx, T, b.id, b.col, r, b.w);
-      if (lane.lamps) {
-        if (!isBlocked(lane, 0)) inTiles(T, 0.2, r + 0.5, false, () => drawLamp(ctx));
-        if (!isBlocked(lane, COLS - 1)) inTiles(T, COLS - 0.2, r + 0.5, false, () => drawLamp(ctx));
-      }
-      for (const s of lane.snacks || []) inTiles(T, s.col + 0.5, r + 0.5, false, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
+      for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, false, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
       if (!lane.ents) continue;
       for (const e of lane.ents) {
-        if (e.x > COLS + 0.2 || e.x + e.len < -0.2) continue;
+        if (e.x > to || e.x + e.len < from) continue;
         const sprite = SPRITES[e.kind || lane.kind];
-        inTiles(T, e.x + e.len / 2, r + 0.5, lane.dir < 0, () => sprite(ctx, e, lane));
+        inTiles(ctx, T, e.x + e.len / 2, r + 0.5, lane.dir < 0, () => sprite(ctx, e, lane));
       }
     }
 
@@ -104,12 +132,12 @@ export function createRenderer(canvas) {
       }
       const h = state.hurtAt;
       if (h) {
-        inTiles(T, h.col + 0.5, h.row + 0.5, false, () => drawKnocked(ctx, h.face, now - knock.start));
+        inTiles(ctx, T, h.col + 0.5, h.row + 0.5, false, () => drawKnocked(ctx, h.face, now - knock.start));
       } else {
         const blink = state.safe > 0 && Math.floor(state.safe * 10) % 2 === 1;
         const arc = Math.sin(p.hop * Math.PI);
         if (!blink) {
-          inTiles(T, px, py, false, () => {
+          inTiles(ctx, T, px, py, false, () => {
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
             drawStudent(ctx, p.face, arc * 0.16);
           });
@@ -160,10 +188,7 @@ export function createRenderer(canvas) {
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     const W = size.width;
     const H = size.height;
-    const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
-    v.addColorStop(0, 'rgba(18,14,44,0)');
-    v.addColorStop(1, 'rgba(18,14,44,0.45)');
-    ctx.fillStyle = v;
+    ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, W, H);
 
     if (state.banner) {
@@ -175,7 +200,13 @@ export function createRenderer(canvas) {
   return {
     resize(next) {
       size = next;
+      const { width: W, height: H } = size;
+      vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
+      vignette.addColorStop(0, 'rgba(18,14,44,0)');
+      vignette.addColorStop(1, 'rgba(18,14,44,0.45)');
+      repaint();
     },
+    repaint,
     draw,
   };
 }
