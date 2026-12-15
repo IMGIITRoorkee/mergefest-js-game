@@ -185,6 +185,32 @@ test('a high score carries over', () => {
   assert.equal(best, 500);
 });
 
+function runOutOfLives(best) {
+  let over = null;
+  const game = createGame({ seed: 5, best, onEvent: (type, data) => type === 'over' && (over = data) });
+  emptyBoard(game);
+  game.state.level.lanes[ROWS - 2] = { type: 'path', kind: 'monkey', dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0, look: 0 }], tufts: [] };
+  for (let i = 0; i < LIVES; i++) {
+    game.move(0, -1);
+    run(game, 2.5);
+  }
+  return { game, over };
+}
+
+test('a run that beats the best says so, and keeps the new best', () => {
+  const { game, over } = runOutOfLives(0);
+  assert.ok(game.state.score > 0);
+  assert.equal(over.newBest, true);
+  assert.equal(over.best, game.state.score);
+});
+
+test('a run that does not beat the best, or only ties it, is not a new best', () => {
+  assert.equal(runOutOfLives(500).over.newBest, false);
+  const tie = runOutOfLives(10).over;
+  assert.equal(tie.newBest, false);
+  assert.equal(tie.best, 10);
+});
+
 function snackGame(kind) {
   const game = createGame({ seed: 5 });
   emptyBoard(game);

@@ -226,11 +226,13 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
   function end(title, text) {
     state.mode = 'over';
     state.queued = null;
+    const newBest = state.score > state.best;
     state.best = Math.max(state.best, state.score);
     emit('over', {
       title,
       text: `${text} You reached day ${state.day} with ${state.score} points.`,
       best: state.best,
+      newBest,
     });
   }
 
