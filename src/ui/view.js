@@ -48,10 +48,31 @@ const HTML = `
 </div>
 `;
 
+// Share the constructed sheet across games without requiring inline styles.
+let sheet;
+
+function mountView(root) {
+  if (!('adoptedStyleSheets' in root) || typeof CSSStyleSheet.prototype.replaceSync !== 'function') {
+    // Older browsers can still play on pages that allow inline styles.
+    root.innerHTML = `<style>${CSS}</style>${HTML}`;
+    return;
+  }
+
+  if (!sheet) {
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+  }
+  // Reconnecting the element reuses its shadow root and adopted sheets.
+  if (!root.adoptedStyleSheets.includes(sheet)) {
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  }
+  root.innerHTML = HTML;
+}
+
 // The DOM around the canvas: stopwatch, lives and score on top of the board,
 // messages, pause and game-over cards.
 export function createView(root) {
-  root.innerHTML = `<style>${CSS}</style>${HTML}`;
+  mountView(root);
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
   const el = {
     canvas: $('canvas'),
