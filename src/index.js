@@ -57,6 +57,7 @@ class CrossToTheMess extends HTMLElement {
           saveBest(data.best);
           view.showOverlay(data.title, `${data.text} Best: ${data.best}.`, 'Run again');
         }
+        syncLoop();
       },
     });
 
@@ -83,9 +84,6 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.focus();
     });
 
-    const onHidden = () => document.hidden && game.pause();
-    document.addEventListener('visibilitychange', onHidden);
-
     const loop = startLoop({
       step: (dt) => game.step(dt),
       draw: () => {
@@ -94,13 +92,33 @@ class CrossToTheMess extends HTMLElement {
       },
     });
 
+    let visible = true;
+    function syncLoop() {
+      if (visible && !document.hidden && !game.state.paused && game.state.mode !== 'over') loop.start();
+      else loop.stop();
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1].isIntersecting;
+      syncLoop();
+    });
+    observer.observe(view.canvas);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) game.pause();
+      syncLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     this.game = game;
     this.teardown = () => {
+      observer.disconnect();
+      observer.takeRecords();
       loop.stop();
       unbind();
       unfit();
       view.destroy();
-      document.removeEventListener('visibilitychange', onHidden);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }
 
