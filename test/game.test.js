@@ -53,6 +53,60 @@ test('reaching the mess scores and starts the next day', () => {
   assert.ok(events.includes('day'));
 });
 
+function stepFrames(game, frames) {
+  for (let i = 0; i < frames; i++) game.step(1 / 60);
+}
+
+test('an e-rickshaw can clear the road before the student hops into its lane', () => {
+  const game = createGame({ seed: 40 });
+  game.move(0, -1);
+  stepFrames(game, 10);
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(game.state.lives, LIVES);
+  assert.equal(game.state.player.row, START.row - 2);
+});
+
+test('entering the same road one frame earlier results in a hit after crossing halfway', () => {
+  const game = createGame({ seed: 40 });
+  game.move(0, -1);
+  stepFrames(game, 9);
+  game.move(0, -1);
+  game.step(1 / 60);
+  assert.equal(game.state.lives, LIVES);
+  game.step(1 / 60);
+  assert.equal(game.state.lives, LIVES - 1);
+  assert.equal(game.state.hurtAt.row, START.row - 2);
+});
+
+test('an e-rickshaw can still hit the student in the lane being left', () => {
+  const game = createGame({ seed: 23 });
+  game.move(0, -1);
+  stepFrames(game, 10);
+  game.move(0, -1);
+  stepFrames(game, 20);
+  assert.equal(game.state.lives, LIVES);
+  game.move(0, -1);
+  game.step(1 / 60);
+  assert.equal(game.state.lives, LIVES - 1);
+  assert.equal(game.state.hurtAt.row, START.row - 2);
+});
+
+test('a sideways hop checks the current position between columns', () => {
+  const game = createGame({ seed: 5 });
+  const { player, level } = game.state;
+  level.lanes[player.row] = {
+    type: 'road', kind: 'cycle', dir: 1, speed: 0,
+    ents: [{ x: START.col + 1.3, len: 1, phase: 0 }],
+  };
+  game.move(1, 0);
+  stepFrames(game, 2);
+  assert.equal(game.state.lives, LIVES);
+  game.step(1 / 60);
+  assert.equal(game.state.lives, LIVES - 1);
+  assert.ok(game.state.hurtAt.col > START.col && game.state.hurtAt.col < START.col + 1);
+});
+
 test('an e-buggy among the e-rickshaws hits like itself', () => {
   const said = [];
   const game = createGame({ seed: 5, onEvent: (type, text) => type === 'toast' && said.push(text) });
