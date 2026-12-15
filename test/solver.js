@@ -109,7 +109,8 @@ export function solveDay(day, seed) {
   const dirs = [[0, -1], [-1, 0], [1, 0], [0, 1], [0, 0]];
 
   const heap = [{ c: START.col, r: START.row, t: 0, mask: 0, wait: 0, f: START.row * ACTION_TICKS, prev: null, move: null }];
-  const seen = new Set();
+  // Map state key -> smallest consecutive `wait` seen so far; fewer waits strictly dominates more waits.
+  const seen = new Map();
 
   while (heap.length) {
     const cur = popHeap(heap);
@@ -138,8 +139,9 @@ export function solveDay(day, seed) {
       const nMask = !waiting && ci >= 0 ? cur.mask | (1 << ci) : cur.mask;
       const nWait = waiting ? cur.wait + 1 : 0;
       const key = `${nc},${nr},${nt},${nMask}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const prevWait = seen.get(key);
+      if (prevWait !== undefined && prevWait <= nWait) continue;
+      seen.set(key, nWait);
 
       pushHeap(heap, {
         c: nc,
