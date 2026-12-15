@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, SNACKS, DINNER } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, SNACKS, DINNER, SOON } from './config.js';
 import { generateDay, advanceLanes, hitAt, isBlocked } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED } from '../data/messages.js';
@@ -46,6 +46,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     if (state.mode !== 'ready') return;
     state.mode = 'play';
     emit('start');
+    emitDay();
   }
 
   function restart() {
@@ -71,6 +72,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     });
     showBanner();
     emit('start');
+    emitDay();
   }
 
   function pause() {
@@ -102,10 +104,13 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
     if (isBlocked(state.level.lanes[row], col)) return;
 
+    const from = state.level.lanes[p.row].area;
+    const { area } = state.level.lanes[row];
     Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0 });
     if (row < state.furthest) gain(state.furthest - row, col, row);
     eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
+    else if (area && area !== from) emit('area', area);
   }
 
   function addFx(type, x, y, extra) {
@@ -134,29 +139,40 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     const { kind } = lane.snacks[i];
     lane.snacks.splice(i, 1);
     let text;
+    const got = { kind }; // what it gave: points, seconds or lives
     if (kind === 'samosa') {
+      got.points = SNACKS.samosa.points;
       state.score += SNACKS.samosa.points;
       text = `Samosa! +${SNACKS.samosa.points}`;
     } else if (kind === 'chai') {
       if (!state.level.closed) {
         state.level.closesAt += SNACKS.chai.seconds;
         state.level.chai = (state.level.chai || 0) + SNACKS.chai.seconds;
+        got.seconds = SNACKS.chai.seconds;
+        if (state.level.closesAt - state.clock > SOON) state.level.soon = false;
       }
       text = state.level.closed ? 'Chai!' : 'Chai! More time';
     } else if (state.lives < LIVES) {
       state.lives += 1;
+      got.lives = state.lives;
       text = '+1 life';
     } else {
+      got.points = SNACKS.life.points;
       state.score += SNACKS.life.points;
       text = `+${SNACKS.life.points}`;
     }
     addFx('sparkle', col + 0.5, row + 0.5, { kind });
     addFx('text', col + 0.5, row - 0.1, { text, big: true });
-    emit('snack', kind);
+    emit('snack', got);
   }
 
   function showBanner() {
     state.banner = { text: `Day ${state.day}: ${state.level.bhawan} mess`, age: 0 };
+  }
+
+  function emitDay(sooner = false) {
+    const { bhawan, closesAt } = state.level;
+    emit('day', { day: state.day, bhawan, closesAt, sooner });
   }
 
   function arrive() {
@@ -186,7 +202,8 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     const before = state.level.closesAt - (state.level.chai || 0);
     state.day += 1;
     state.level = generateDay(state.day, state.level.seed);
-    if (state.level.closesAt < before) emit('toast', `From today the mess shuts after ${state.level.closesAt} seconds.`);
+    const sooner = state.level.closesAt < before;
+    if (sooner) emit('toast', `From today the mess shuts after ${state.level.closesAt} seconds.`);
     state.player = newPlayer();
     state.clock = 0;
     state.safe = 0;
@@ -197,7 +214,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     state.rush = { streak: 0, mult: 1, at: -9 };
     state.mode = 'play';
     showBanner();
-    emit('day', state.day);
+    emitDay(sooner);
   }
 
   function hit(lane, thing) {
@@ -213,6 +230,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     state.rush = { streak: 0, mult: 1, at: -9 };
     addFx('bonk', p.col + 0.5, p.row + 0.5);
     if (state.lives <= 0) return end('Out of lives', text);
+    emit('hit');
     emit('toast', `${text} Back to ${placeName(state.level.start)}.`);
   }
 
@@ -263,7 +281,12 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     }
     if (state.mode !== 'play') return;
     state.clock += dt; // a knock-down costs time too
-    if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
+    const left = state.level.closesAt - state.clock;
+    if (!state.level.closed && left <= 0) closeMess();
+    else if (!state.level.closed && !state.level.soon && left <= SOON) {
+      state.level.soon = true;
+      emit('soon', SOON);
+    }
     if (state.hurt > 0) {
       state.hurt -= dt;
       if (state.hurt <= 0) getUp();
