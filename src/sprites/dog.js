@@ -13,6 +13,7 @@ const COATS = [
 export function drawDog(ctx, e, lane) {
   const [coat, shade] = COATS[e.look % COATS.length];
 
+  
   if (lane.nap && lane.nap.sleeping) {
     ellipse(ctx, 0, 0.14, 0.36, 0.15, coat);
     ellipse(ctx, 0.27, 0.16, 0.13, 0.1, coat);
@@ -20,8 +21,32 @@ export function drawDog(ctx, e, lane) {
     line(ctx, [[0.3, 0.14], [0.35, 0.14]], '#1a1210', 0.02);
     line(ctx, [[-0.34, 0.12], [-0.3, 0.26], [0.0, 0.28]], coat, 0.06);
     line(ctx, [[0.14, 0.02], [0.14, 0.24]], '#d94b3d', 0.04);
+
+    const showZzz = e.packIndex === 0;
+
+    if (showZzz) {
+      const t = lane.nap.timer;
+      const float = Math.sin(t * 5) * 0.04;
+
+      ctx.save();
+      if (lane.dir < 0) {
+        ctx.scale(-1, 1);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 0.2px sans-serif';
+      ctx.fillText('Z z z', 0.15, -0.28 + float);
+      ctx.restore();
+    }
+
+    // Raise the ear during the last half-second before waking.
+    if (lane.nap.timer <= 0.5) {
+      line(ctx, [[0.24, 0.08], [0.29, -0.04], [0.34, -0.07]], shade, 0.045);
+    }
+
     return;
   }
+
 
   const stride = Math.sin(e.phase * 18) * 0.08;
   line(ctx, [[-0.2, 0.06], [-0.24 - stride, 0.3]], shade, 0.06);
