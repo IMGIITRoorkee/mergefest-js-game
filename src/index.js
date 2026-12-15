@@ -67,11 +67,11 @@ class CrossToTheMess extends HTMLElement {
       renderer.draw(game.state);
     });
 
-    const unbind = bindInput({
+    const input = {
       surface: view.canvas,
       onMove: (dc, dr) => game.move(dc, dr),
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
-    });
+    };
 
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
@@ -92,9 +92,16 @@ class CrossToTheMess extends HTMLElement {
       },
     });
 
-    let visible = true;
+    let visible = false;
+    let unbind;
     function syncLoop() {
-      if (visible && !document.hidden && !game.state.paused && game.state.mode !== 'over') loop.start();
+      const inView = visible && !document.hidden;
+      if (inView && !unbind) unbind = bindInput(input);
+      if (!inView && unbind) {
+        unbind();
+        unbind = null;
+      }
+      if (inView && !game.state.paused && game.state.mode !== 'over') loop.start();
       else loop.stop();
     }
 
@@ -115,7 +122,7 @@ class CrossToTheMess extends HTMLElement {
       observer.disconnect();
       observer.takeRecords();
       loop.stop();
-      unbind();
+      unbind?.();
       unfit();
       view.destroy();
       document.removeEventListener('visibilitychange', onVisibilityChange);
