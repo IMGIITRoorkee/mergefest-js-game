@@ -1,4 +1,5 @@
 import { COLS, ROWS, WIN_PAUSE } from './game/config.js';
+import { playerPosition } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
@@ -45,9 +46,9 @@ export function createRenderer(canvas) {
     const { lanes } = state.level;
 
     const p = state.player;
-    const t = 1 - (1 - p.hop) ** 2;
-    const px = p.fromCol + (p.col - p.fromCol) * t + 0.5;
-    const py = p.fromRow + (p.row - p.fromRow) * t + 0.5;
+    const pos = playerPosition(p);
+    const px = pos.col + 0.5;
+    const py = pos.row + 0.5;
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
     const ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
