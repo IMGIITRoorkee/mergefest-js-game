@@ -75,7 +75,7 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
+    view.prompt(touch ? 'Swipe or tap to start running' : 'Press Tab to focus the game, then press an arrow key to start running.');
 
     view.overlayButton.addEventListener('click', () => {
       if (game.state.mode === 'over') game.restart();
