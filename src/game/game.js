@@ -16,16 +16,16 @@ import { placeName } from '../data/places.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5 };
-export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
+export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
     mode: 'ready',
     paused: false,
-    day: 1,
+    day,
     lives: LIVES,
     score: 0,
     best,
-    level: generateDay(1, seed),
+    level: generateDay(day, seed),
     player: newPlayer(),
     clock: 0,
     safe: 0,
