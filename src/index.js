@@ -5,8 +5,11 @@ import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
 import { themeColor } from './ui/theme.js';
+import { createCuePicker } from './audio/cue.js';
+import { createSynth } from './audio/synth.js';
 
 const BEST_KEY = 'cross-to-the-mess:best';
+const MUTE_KEY = 'cross-to-the-mess:muted';
 
 function loadBest() {
   try {
@@ -24,6 +27,22 @@ function saveBest(best) {
   }
 }
 
+function loadMuted() {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveMuted(muted) {
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    // Ignore storage errors in private mode.
+  }
+}
+
 // <cross-to-the-mess seed="123" theme="blue"></cross-to-the-mess>
 // Both attributes are optional. Leave out `seed` for a new campus every visit,
 // and `theme` to follow the visitor's Channel i theme colour.
@@ -37,10 +56,34 @@ class CrossToTheMess extends HTMLElement {
     const seedAttr = Number(this.getAttribute('seed'));
     const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
 
+    const cues = createCuePicker({ muted: loadMuted() });
+    const synth = createSynth();
+    view.setMuted(cues.isMuted());
+
+    const unlockAudio = () => {
+      if (!cues.isMuted()) synth.unlock();
+    };
+    window.addEventListener('keydown', unlockAudio);
+    view.canvas.addEventListener('pointerdown', unlockAudio);
+    view.canvas.addEventListener('touchstart', unlockAudio, { passive: true });
+
+    view.muteButton.addEventListener('click', () => {
+      const next = !cues.isMuted();
+      cues.setMuted(next);
+      saveMuted(next);
+      view.setMuted(next);
+      if (next) synth.suspend();
+      else synth.unlock();
+      view.canvas.focus();
+    });
+
     const game = createGame({
       seed,
       best: loadBest(),
       onEvent(type, data) {
+        const cue = cues.pick(type, data, game.state, document.hidden);
+        if (cue) synth.play(cue);
+
         if (type === 'start') {
           view.hideToast();
           view.hideOverlay();
@@ -49,8 +92,10 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'toast') {
           view.toast(data);
         } else if (type === 'pause') {
+          synth.suspend();
           view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
         } else if (type === 'resume') {
+          unlockAudio();
           view.hideOverlay();
           view.canvas.focus();
         } else if (type === 'over') {
@@ -83,7 +128,12 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.focus();
     });
 
-    const onHidden = () => document.hidden && game.pause();
+    const onHidden = () => {
+      if (document.hidden) {
+        game.pause();
+        synth.suspend();
+      }
+    };
     document.addEventListener('visibilitychange', onHidden);
 
     const loop = startLoop({
@@ -100,6 +150,10 @@ class CrossToTheMess extends HTMLElement {
       unbind();
       unfit();
       view.destroy();
+      synth.suspend();
+      window.removeEventListener('keydown', unlockAudio);
+      view.canvas.removeEventListener('pointerdown', unlockAudio);
+      view.canvas.removeEventListener('touchstart', unlockAudio);
       document.removeEventListener('visibilitychange', onHidden);
     };
   }

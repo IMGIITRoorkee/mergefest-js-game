@@ -7,11 +7,16 @@ const CSS = `
 .board:focus-within{box-shadow:0 0 0 2px var(--accent),0 2px 10px 0 rgba(34,36,38,.15)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .chips{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.left{display:flex;align-items:center;gap:6px}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .closing.soon{background:rgba(214,69,69,.9);animation:beat 1s ease-in-out infinite}
 .closing.shut{background:rgba(214,69,69,.9)}
 @keyframes beat{50%{transform:scale(1.06)}}
 .chip{display:inline-flex;align-items:center;gap:10px;padding:4px 12px;border-radius:999px;background:rgba(14,12,34,.72);color:#fff;font-weight:700;font-size:15px;line-height:1.6;white-space:nowrap}
+.mute{border:0;cursor:pointer;pointer-events:auto;padding:6px 10px;font:inherit;min-height:32px}
+.mute:hover{background:rgba(14,12,34,.9)}
+.mute svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.mute[aria-pressed="true"] .wave,.mute:not([aria-pressed="true"]) .off{display:none}
 .watch{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;margin-right:-4px}
 .chip .late{color:#ff8a80}
 .lives{display:flex;gap:4px}
@@ -35,7 +40,10 @@ const HTML = `
 <div class="board">
   <canvas data-el="canvas" tabindex="0" role="img" aria-label="Campus at night: the start at the bottom, the mess at the top, and in between roads, dirt tracks, footpaths and LBS ground, with cycles, e-rickshaws, dogs, joggers and monkeys, and campus buildings in the way."></canvas>
   <div class="chips">
-    <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
+    <div class="left">
+      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
+      <button class="chip mute" type="button" data-el="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2h2.5l3.5-2.8v9.2L5 9.8H2.5z"/><path class="wave" d="M11 5.6a3.4 3.4 0 0 1 0 4.8M12.8 4a5.6 5.6 0 0 1 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
+    </div>
     <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img"></span><b class="score" data-el="score" aria-label="Score">0</b></span>
       <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
@@ -48,13 +56,35 @@ const HTML = `
 </div>
 `;
 
+// Share the constructed sheet across games without requiring inline styles.
+let sheet;
+
+function mountView(root) {
+  if (!('adoptedStyleSheets' in root) || typeof CSSStyleSheet.prototype.replaceSync !== 'function') {
+    // Older browsers can still play on pages that allow inline styles.
+    root.innerHTML = `<style>${CSS}</style>${HTML}`;
+    return;
+  }
+
+  if (!sheet) {
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+  }
+  // Reconnecting the element reuses its shadow root and adopted sheets.
+  if (!root.adoptedStyleSheets.includes(sheet)) {
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  }
+  root.innerHTML = HTML;
+}
+
 // The DOM around the canvas: stopwatch, lives and score on top of the board,
 // messages, pause and game-over cards.
 export function createView(root) {
-  root.innerHTML = `<style>${CSS}</style>${HTML}`;
+  mountView(root);
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
   const el = {
     canvas: $('canvas'),
+    muteButton: $('mute'),
     overlayButton: $('overlay-btn'),
   };
   let lastHud = '';
@@ -114,6 +144,11 @@ export function createView(root) {
 
     hideOverlay() {
       $('overlay').hidden = true;
+    },
+
+    setMuted(muted) {
+      el.muteButton.setAttribute('aria-pressed', String(muted));
+      el.muteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
     },
 
     destroy() {
