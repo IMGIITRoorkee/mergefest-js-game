@@ -7,11 +7,22 @@ const CSS = `
 .board:focus-within{box-shadow:0 0 0 2px var(--accent),0 2px 10px 0 rgba(34,36,38,.15)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .chips{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.left{
+display: flex;
+flex-direction: column;
+align-items: flex-start;
+gap: 6px;
+}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .closing.soon{background:rgba(214,69,69,.9);animation:beat 1s ease-in-out infinite}
 .closing.shut{background:rgba(214,69,69,.9)}
 @keyframes beat{50%{transform:scale(1.06)}}
 .chip{display:inline-flex;align-items:center;gap:10px;padding:4px 12px;border-radius:999px;background:rgba(14,12,34,.72);color:#fff;font-weight:700;font-size:15px;line-height:1.6;white-space:nowrap}
+.area-chip{
+max-width:180px;
+overflow:hidden;
+text-overflow:ellipsis;
+}
 .watch{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;margin-right:-4px}
 .chip .late{color:#ff8a80}
 .lives{display:flex;gap:4px}
@@ -35,8 +46,11 @@ const HTML = `
 <div class="board">
   <canvas data-el="canvas" tabindex="0" role="img" aria-label="Campus at night: the start at the bottom, the mess at the top, and in between roads, dirt tracks, footpaths and LBS ground, with cycles, e-rickshaws, dogs, joggers and monkeys, and campus buildings in the way."></canvas>
   <div class="chips">
+  <div class="left">
     <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
-    <div class="side">
+   <span class="chip area-chip" data-el="area"></span>
+   </div>
+   <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img"></span><b class="score" data-el="score" aria-label="Score">0</b></span>
       <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
     </div>
@@ -65,13 +79,14 @@ export function createView(root) {
 
     hud(state) {
       const { level } = state;
+      const area = level.lanes[Math.min(state.player.row, level.lanes.length - 1)].area;
       const clock = timeText(state.clock);
       const left = Math.max(0, Math.ceil(level.closesAt - state.clock));
-      const key = [clock, state.lives, state.score, level.closed, left].join('|');
+      const key = [clock, state.lives, state.score, level.closed, area, left].join('|');
       if (key === lastHud) return;
       lastHud = key;
       $('clock').textContent = clock;
-      $('clock').classList.toggle('late', level.closed);
+      $('area').textContent = area;$('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
       closing.textContent = level.closed ? 'Mess closed: canteen' : `Mess closes in ${left}s`;
       closing.classList.toggle('soon', !level.closed && left <= 5);
