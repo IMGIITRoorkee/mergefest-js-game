@@ -18,10 +18,11 @@ function isTyping(el) {
 
 export function bindInput({ surface, buttons = [], onMove, onPause }) {
   function onKey(e) {
-    if (surface.getRootNode().activeElement !== surface) return;
+    const active = surface.getRootNode().activeElement;
+    if (!active) return;
     if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
     const move = KEYS[e.code];
-    if (move) {
+    if (move && active === surface) {
       e.preventDefault();
       if (!e.repeat) onMove(move[0], move[1]);
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
@@ -31,7 +32,7 @@ export function bindInput({ surface, buttons = [], onMove, onPause }) {
 
   let start = null;
   function onDown(e) {
-    surface.focus();
+    surface.focus({ preventScroll: true });
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
   }
   function onUp(e) {

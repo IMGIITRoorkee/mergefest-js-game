@@ -144,3 +144,81 @@ test('only the focused game responds when two games are present', () => {
   unbind1();
   unbind2();
 });
+
+test('P resumes the game when the Resume button has focus', () => {
+  globalThis.window = new EventTarget();
+
+  const surface = new FakeSurface();
+  let paused = false;
+  let pauseCalls = 0;
+
+  const resumeButton = {};
+
+  const unbind = bindInput({
+    surface,
+    onMove: () => {},
+    onPause: () => {
+      pauseCalls++;
+      paused = !paused;
+    },
+  });
+
+
+  surface.focus();
+  window.dispatchEvent(new FakeKeyboardEvent('KeyP'));
+
+  assert.equal(paused, true);
+  assert.equal(pauseCalls, 1);
+
+  surface.getRootNode = () => ({
+    activeElement: resumeButton,
+  });
+
+
+  const event = new FakeKeyboardEvent('KeyP');
+  window.dispatchEvent(event);
+
+  assert.equal(paused, false);
+  assert.equal(pauseCalls, 2);
+
+  unbind();
+});
+
+test('Escape resumes the game when the Resume button has focus', () => {
+  globalThis.window = new EventTarget();
+
+  const surface = new FakeSurface();
+  let paused = false;
+  let pauseCalls = 0;
+
+  const resumeButton = {};
+
+  const unbind = bindInput({
+    surface,
+    onMove: () => {},
+    onPause: () => {
+      pauseCalls++;
+      paused = !paused;
+    },
+  });
+
+  // First press: pause the game.
+  surface.focus();
+  window.dispatchEvent(new FakeKeyboardEvent('Escape'));
+
+  assert.equal(paused, true);
+  assert.equal(pauseCalls, 1);
+
+  // Simulate focus moving to the Resume button.
+  surface.getRootNode = () => ({
+    activeElement: resumeButton,
+  });
+
+  // Second press: resume the game.
+  window.dispatchEvent(new FakeKeyboardEvent('Escape'));
+
+  assert.equal(paused, false);
+  assert.equal(pauseCalls, 2);
+
+  unbind();
+});
