@@ -71,6 +71,7 @@ test('scrolling off screen prevents moves and queued input until the board retur
   let Board, intersect;
   const canvas = new EventTarget();
   canvas.getContext = () => null;
+  canvas.setAttribute = () => {};
   canvas.classList = { add() {}, remove() {} };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();

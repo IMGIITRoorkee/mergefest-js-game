@@ -97,6 +97,30 @@ test('every lane leaves room to stand between things', () => {
   }
 });
 
+for (const [kind, { len, speed }] of Object.entries(KINDS)) {
+  for (const dir of [1, -1]) {
+    test(`${kind} wraps off the board moving ${dir > 0 ? 'right' : 'left'}`, () => {
+      const e = { kind, len, x: 0, phase: 0 };
+      const lane = { dir, speed, ents: [e] };
+      const rng = createRng(7);
+      const step = speed / 60;
+      for (let i = 0; i < Math.ceil(SPAN / step); i++) {
+        const before = e.x;
+        advanceLanes([lane], 1 / 60, rng);
+        if ((e.x - before) * dir >= 0) continue;
+
+        // A frame can cross the boundary, but only by one step in total.
+        const left = dir > 0 ? e.x : before;
+        const right = dir > 0 ? before : e.x;
+        const visible = Math.max(0, left + len) + Math.max(0, COLS - right);
+        assert.ok(visible <= step + 1e-9, `${visible} tiles visible across a ${step}-tile step`);
+        return;
+      }
+      assert.fail('did not wrap within one lap');
+    });
+  }
+}
+
 test('gaps stay the same as things move and wrap', () => {
   const { lanes } = generateDay(4, 99);
   const before = lanes.map((l) => (l.ents ? gaps(l).sort() : null));
