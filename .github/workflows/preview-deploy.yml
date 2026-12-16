@@ -1,0 +1,87 @@
+# Has write access, so it must never check out or run code from the PR.
+name: PR preview deploy
+
+on:
+  workflow_run:
+    workflows: ["PR preview build"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: preview
+          path: preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the pull request number
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number="$(cat preview/pr-number)"
+          if ! [[ "$number" =~ ^[0-9]+$ ]]; then
+            echo "Not a pull request number: $number"
+            exit 1
+          fi
+          pr_sha="$(gh api "repos/${{ github.repository }}/pulls/$number" --jq .head.sha)"
+          if [ "$pr_sha" != "$HEAD_SHA" ]; then
+            # The pull request got new commits; their build will deploy instead.
+            echo "Build is for $HEAD_SHA but pull request #$number is at $pr_sha; skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - if: steps.pr.outputs.skip != 'true'
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: preview/site
+          destination_dir: pr-${{ steps.pr.outputs.number }}
+          commit_message: "Preview for #${{ steps.pr.outputs.number }}"
+
+      - name: Comment the preview link
+        if: steps.pr.outputs.skip != 'true'
+        uses: actions/github-script@v9
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const number = Number(process.env.PR_NUMBER);
+            const url = `https://${owner.toLowerCase()}.github.io/${repo}/pr-${number}/`;
+            const marker = '<!-- cross-to-the-mess-preview -->';
+            const body = [
+              marker,
+              `**Preview:** ${url}`,
+              '',
+              `Built from ${process.env.HEAD_SHA.slice(0, 7)}. It can take a minute or two to appear.`,
+            ].join('\n');
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: number,
+            });
+            const existing = comments.find((c) => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number: number, body });
+            }
