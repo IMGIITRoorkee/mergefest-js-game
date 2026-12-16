@@ -102,6 +102,7 @@ class CrossToTheMess extends HTMLElement {
           saveBest(data.best);
           view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
+        syncLoop();
       },
     });
 
@@ -111,11 +112,11 @@ class CrossToTheMess extends HTMLElement {
       renderer.draw(game.state);
     });
 
-    const unbind = bindInput({
+    const input = {
       surface: view.canvas,
       onMove: (dc, dr) => game.move(dc, dr),
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
-    });
+    };
 
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
@@ -128,33 +129,62 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.focus();
     });
 
-    const onHidden = () => {
-      if (document.hidden) {
-        game.pause();
-        synth.suspend();
-      }
-    };
-    document.addEventListener('visibilitychange', onHidden);
+    function finalFrameReached() {
+      return game.state.mode === 'over' && game.state.shake === 0;
+    }
 
     const loop = startLoop({
-      step: (dt) => game.step(dt),
+      step(dt) {
+        game.step(dt);
+        if (finalFrameReached()) loop.stop();
+      },
       draw: () => {
         renderer.draw(game.state);
         view.hud(game.state);
       },
     });
 
+    let visible = false;
+    let unbind;
+    function syncLoop() {
+      const inView = visible && !document.hidden;
+      if (inView && !unbind) unbind = bindInput(input);
+      if (!inView && unbind) {
+        unbind();
+        unbind = null;
+      }
+      if (inView && !game.state.paused && !finalFrameReached()) loop.start();
+      else loop.stop();
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1].isIntersecting;
+      syncLoop();
+    });
+    observer.observe(view.canvas);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        game.pause();
+        synth.suspend();
+      }
+      syncLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     this.game = game;
     this.teardown = () => {
+      observer.disconnect();
+      observer.takeRecords();
       loop.stop();
-      unbind();
+      unbind?.();
       unfit();
       view.destroy();
       synth.suspend();
       window.removeEventListener('keydown', unlockAudio);
       view.canvas.removeEventListener('pointerdown', unlockAudio);
       view.canvas.removeEventListener('touchstart', unlockAudio);
-      document.removeEventListener('visibilitychange', onHidden);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }
 
