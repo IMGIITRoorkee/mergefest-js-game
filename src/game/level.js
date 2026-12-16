@@ -117,7 +117,6 @@ function fillLane(rng, k, guest, gap) {
         len,
         phase: rng.range(0, 6),
         look: rng.int(0, 3),
-        packId,
         packIndex: i
       };
       if (g) e.kind = guest;

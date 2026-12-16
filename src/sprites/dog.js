@@ -13,39 +13,54 @@ const COATS = [
 export function drawDog(ctx, e, lane) {
   const [coat, shade] = COATS[e.look % COATS.length];
 
-  
   if (lane.nap && lane.nap.sleeping) {
-    ellipse(ctx, 0, 0.14, 0.36, 0.15, coat);
-    ellipse(ctx, 0.27, 0.16, 0.13, 0.1, coat);
-    ellipse(ctx, 0.24, 0.08, 0.06, 0.04, shade);
-    line(ctx, [[0.3, 0.14], [0.35, 0.14]], '#1a1210', 0.02);
-    line(ctx, [[-0.34, 0.12], [-0.3, 0.26], [0.0, 0.28]], coat, 0.06);
-    line(ctx, [[0.14, 0.02], [0.14, 0.24]], '#d94b3d', 0.04);
+  ellipse(ctx, 0, 0.14, 0.36, 0.15, coat);
+  ellipse(ctx, 0.27, 0.16, 0.13, 0.1, coat);
+  ellipse(ctx, 0.24, 0.08, 0.06, 0.04, shade);
+  line(ctx, [[0.3, 0.14], [0.35, 0.14]], '#1a1210', 0.02);
+  line(ctx, [[-0.34, 0.12], [-0.3, 0.26], [0.0, 0.28]], coat, 0.06);
+  line(ctx, [[0.14, 0.02], [0.14, 0.24]], '#d94b3d', 0.04);
 
-    const showZzz = e.packIndex === 0;
+  // Only the first dog in each pack shows Zzz.
+  if (e.packIndex === 0) {
+    const t = lane.nap.timer;
+    const cycle = (t * 1.4) % 1;
+    const rise = cycle * 0.22;
+    const opacity = 1 - cycle;
 
-    if (showZzz) {
-      const t = lane.nap.timer;
-      const float = Math.sin(t * 5) * 0.04;
+    ctx.save();
 
-      ctx.save();
-      if (lane.dir < 0) {
-        ctx.scale(-1, 1);
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 0.2px sans-serif';
-      ctx.fillText('Z z z', 0.15, -0.28 + float);
-      ctx.restore();
+    // Keep the text upright and position it above the head.
+    if (lane.dir < 0) {
+      ctx.scale(-1, 1);
     }
 
-    // Raise the ear during the last half-second before waking.
-    if (lane.nap.timer <= 0.5) {
-      line(ctx, [[0.24, 0.08], [0.29, -0.04], [0.34, -0.07]], shade, 0.045);
-    }
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 0.34px sans-serif';
 
-    return;
+    const zX = lane.dir < 0 ? -0.15 : 0.15;
+    ctx.fillText('Z z z', zX, -0.30 - rise);
+
+    ctx.restore();
   }
+
+  // Raise the ear during the final half-second.
+  if (lane.nap.timer <= 0.5) {
+    const earColor =
+      e.look % COATS.length === 1 ? '#e2c9a5' : shade;
+
+    line(
+      ctx,
+      [[0.24, 0.08], [0.29, -0.04], [0.34, -0.07]],
+      earColor,
+      0.06
+    );
+  }
+
+  return;
+}
 
 
   const stride = Math.sin(e.phase * 18) * 0.08;
