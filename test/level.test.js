@@ -81,6 +81,30 @@ test('no scooters on day 1', () => {
   }
 });
 
+test('delivery riders only appear from day 3', () => {
+  let deliveries = 0;
+
+  for (const seed of SEEDS) {
+    for (const day of [1, 2]) {
+      for (const lane of generateDay(day, seed).lanes) {
+        assert.notEqual(lane.kind, 'delivery');
+        for (const e of lane.ents || []) {
+          assert.notEqual(e.kind, 'delivery');
+        }
+      }
+    }
+
+    for (const lane of generateDay(3, seed).lanes) {
+      if (lane.kind === 'delivery') deliveries++;
+      for (const e of lane.ents || []) {
+        if (e.kind === 'delivery') deliveries++;
+      }
+    }
+  }
+
+  assert.ok(deliveries > 0, 'delivery riders should appear from day 3');
+});
+
 test('every lane leaves room to stand between things', () => {
   for (const seed of SEEDS) {
     for (const day of DAYS) {
