@@ -18,15 +18,47 @@ test('cue picker maps each game event to a distinct sound cue', () => {
   assert.equal(cues.pick('hit', 'monkey', playState), 'monkey');
   assert.equal(cues.pick('hit', 'jogger', playState), 'hit');
   assert.equal(cues.pick('wake', undefined, playState), 'bark');
-  assert.equal(cues.pick('snack', 'samosa', playState), 'crunch');
-  assert.equal(cues.pick('snack', 'chai', playState), 'chai');
-  assert.equal(cues.pick('snack', 'life', playState), 'life');
+  assert.equal(cues.pick('snack', { kind: 'samosa', points: 50 }, playState), 'crunch');
+  assert.equal(cues.pick('snack', { kind: 'chai', seconds: 4 }, playState), 'chai');
+  assert.equal(cues.pick('snack', { kind: 'life', lives: 3 }, playState), 'life');
   assert.equal(cues.pick('rush', 2, playState), 'rush');
   assert.equal(cues.pick('tick', 5, playState), 'tick');
   assert.equal(cues.pick('closed', undefined, playState), 'closed');
   assert.equal(cues.pick('arrive', { place: 'mess' }, { mode: 'won', paused: false }), 'messBell');
   assert.equal(cues.pick('arrive', { place: 'canteen' }, { mode: 'won', paused: false }), 'canteenSizzle');
   assert.equal(cues.pick('over', {}, { mode: 'over', paused: false }), 'over');
+});
+
+// Plays a real game up to one step onto a lane, and lists the sounds it made.
+function soundsOn(lane) {
+  const played = [];
+  const cues = createCuePicker();
+  const game = createGame({
+    seed: 5,
+    onEvent(type, data) {
+      const cue = cues.pick(type, data, game.state);
+      if (cue) played.push(cue);
+    },
+  });
+  for (const l of game.state.level.lanes) Object.assign(l, { ents: [], snacks: [], trees: [], blocks: [], nap: null });
+  Object.assign(game.state.level.lanes[ROWS - 2], lane);
+  game.move(0, -1);
+  for (let i = 0; i < 20; i++) game.step(1 / 60);
+  return played;
+}
+
+test('each snack plays its own sound in a real game', () => {
+  const eat = (kind) => soundsOn({ snacks: [{ col: START.col, kind }] });
+  assert.deepEqual(eat('samosa'), ['hop', 'crunch']);
+  assert.deepEqual(eat('chai'), ['hop', 'chai']);
+  assert.deepEqual(eat('life'), ['hop', 'life']);
+});
+
+test('a hit plays one sound', () => {
+  const by = (kind) => soundsOn({ kind, dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0, look: 0 }] });
+  assert.deepEqual(by('rickshaw'), ['hop', 'horn']);
+  assert.deepEqual(by('cycle'), ['hop', 'bell']);
+  assert.deepEqual(by('jogger'), ['hop', 'hit']);
 });
 
 test('nothing plays before first move, while paused, hidden, or muted', () => {

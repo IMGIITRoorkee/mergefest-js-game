@@ -77,6 +77,7 @@ export function drawGround(ctx, T, lanes, r, level) {
 // CLOSED board goes up; the canteen stays lit.
 function drawMess(ctx, T, level) {
   const { bhawan, closed } = level;
+  const dark = level.night === 'powercut';
   const W = COLS * T;
   ctx.fillStyle = '#93402e';
   ctx.fillRect(0, 0, W, T);
@@ -90,7 +91,7 @@ function drawMess(ctx, T, level) {
   const windows = [];
   for (let c = 0; c < COLS; c++) if (Math.abs(c - mid) > 1 && (c < shop || c > shop + 2)) windows.push(c);
   windows.forEach((c, i) => {
-    const lit = (i + bhawan.length) % 3 !== 0 && !(closed && c < mid && i % 2 === 0);
+    const lit = !dark && (i + bhawan.length) % 3 !== 0 && !(closed && c < mid && i % 2 === 0);
     box(ctx, c * T + T * 0.22, T * 0.26, T * 0.56, T * 0.42, T * 0.06, '#4a1f16');
     box(ctx, c * T + T * 0.27, T * 0.31, T * 0.46, T * 0.32, T * 0.04, lit ? '#ffd98a' : '#2a2430');
     ctx.fillStyle = '#4a1f16';
@@ -106,7 +107,7 @@ function drawMess(ctx, T, level) {
   ctx.fillText(sign, T * (mid + 0.5), T * 0.31);
 
   box(ctx, T * (mid - 0.15), T * 0.54, T * 1.3, T * 0.46, T * 0.1, '#4a1f16');
-  box(ctx, T * (mid - 0.07), T * 0.6, T * 1.14, T * 0.4, T * 0.08, closed ? '#2a2026' : '#ffcf7a');
+  box(ctx, T * (mid - 0.07), T * 0.6, T * 1.14, T * 0.4, T * 0.08, closed || dark ? '#2a2026' : '#ffcf7a');
   if (closed) {
     ctx.save();
     ctx.translate(T * (mid + 0.5), T * 0.78);
@@ -122,7 +123,7 @@ function drawMess(ctx, T, level) {
   const x0 = shop * T + T * 0.1;
   const w = T * 2.8;
   box(ctx, x0, T * 0.34, w, T * 0.6, T * 0.06, '#3a1a12');
-  box(ctx, x0 + T * 0.08, T * 0.42, w - T * 0.16, T * 0.42, T * 0.04, '#ffd27a');
+  box(ctx, x0 + T * 0.08, T * 0.42, w - T * 0.16, T * 0.42, T * 0.04, dark ? '#2a2430' : '#ffd27a');
   for (let i = 0; i < 4; i++) box(ctx, x0 + T * (0.25 + i * 0.62), T * 0.5, T * 0.3, T * 0.22, T * 0.04, ['#e8b23a', '#c98a52', '#f4ecd8', '#8f3a22'][i]);
   box(ctx, x0, T * 0.8, w, T * 0.12, T * 0.03, '#6b4630');
   const stripes = 7;
@@ -153,7 +154,7 @@ export function drawTree(ctx) {
   circle(ctx, 0.35, 0.3, 0.1, '#3f9a59');
 }
 
-export function drawLamp(ctx) {
+export function drawLamp(ctx, lit) {
   circle(ctx, 0, 0, 0.09, '#1d2420');
-  circle(ctx, 0, 0, 0.055, '#ffe7a3');
+  circle(ctx, 0, 0, 0.055, lit ? '#ffe7a3' : '#565a66');
 }

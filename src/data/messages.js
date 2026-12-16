@@ -43,6 +43,11 @@ export const HIT = {
     'A monkey took your chips and your dignity.',
     'A monkey grabbed your phone. It is on the MGCL roof now.',
   ],
+  crowd: [
+    'Swept away by the Thomso crowd.',
+    'You walked into a group dancing to the soundcheck.',
+    'The Thomso crowd was going the other way. So are you now.',
+  ],
 };
 
 // What shows up when the student walks into a landmark (keyed by its id in

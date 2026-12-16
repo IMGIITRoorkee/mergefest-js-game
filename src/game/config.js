@@ -24,6 +24,7 @@ export const SNACKS = {
 // board counts it down: "Mess closes in 12s". `early` seconds for the first
 // `earlyDays` days, then `later`.
 export const CLOSES_IN = { early: 15, earlyDays: 2, later: 10 };
+export const SOON = 5; // seconds left when the countdown turns red and is read out
 
 // Points for dinner. In the mess: `mess`, plus `perSecond` for every second
 // to spare. Too late for the mess: the canteen, for `canteen` points.
