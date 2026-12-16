@@ -129,8 +129,15 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.focus();
     });
 
+    function finalFrameReached() {
+      return game.state.mode === 'over' && game.state.shake === 0;
+    }
+
     const loop = startLoop({
-      step: (dt) => game.step(dt),
+      step(dt) {
+        game.step(dt);
+        if (finalFrameReached()) loop.stop();
+      },
       draw: () => {
         renderer.draw(game.state);
         view.hud(game.state);
@@ -146,7 +153,7 @@ class CrossToTheMess extends HTMLElement {
         unbind();
         unbind = null;
       }
-      if (inView && !game.state.paused && game.state.mode !== 'over') loop.start();
+      if (inView && !game.state.paused && !finalFrameReached()) loop.start();
       else loop.stop();
     }
 

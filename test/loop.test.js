@@ -66,19 +66,22 @@ test('stopping during a step draws the final state without queuing another frame
   loop.stop();
 });
 
-test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
-  fakeFrames(t);
-  let Board, intersect;
+// Importing index.js registers the element once. Each test mounts a fresh board.
+let Board;
+async function mountBoard(t) {
+  const frame = fakeFrames(t);
+  let intersect;
   const canvas = new EventTarget();
   canvas.getContext = () => null;
   canvas.setAttribute = () => {};
-  canvas.classList = { add() {}, remove() {} };
+  canvas.focus = () => {};
+  canvas.children = [];
+  canvas.classList = { add() {}, remove() {}, toggle() {} };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
   globalThis.HTMLElement = class {
     style = { setProperty() {} };
     getAttribute(name) { return name === 'seed' ? '40' : null; }
-    attachShadow() { return { querySelector: () => canvas }; }
   };
   globalThis.customElements = { get() {}, define(name, element) { Board = element; } };
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
@@ -98,7 +101,13 @@ test('scrolling off screen prevents moves and queued input until the board retur
 
   await import('../src/index.js');
   const board = new Board();
+  board.shadowRoot = { querySelector: () => canvas };
   board.connectedCallback();
+  return { board, canvas, frame, intersect };
+}
+
+test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
+  const { board, canvas, intersect } = await mountBoard(t);
   const { state } = board.game;
   function up() {
     const key = new Event('keydown', { cancelable: true });
@@ -123,5 +132,33 @@ test('scrolling off screen prevents moves and queued input until the board retur
   intersect(true);
   assert.equal(up(), true);
   assert.deepEqual(state.queued, [0, -1]);
+  board.disconnectedCallback();
+});
+
+test('the last hit finishes shaking before the game loop stops', async (t) => {
+  const { board, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  board.game.start();
+  state.lives = 1;
+  state.level.lanes[state.player.row] = {
+    type: 'road', kind: 'cycle', dir: 1, speed: 0,
+    ents: [{ x: state.player.col, len: 1, phase: 0 }],
+  };
+  frame(0);
+  frame(20);
+  assert.equal(state.mode, 'over');
+  const shake = state.shake;
+  assert.ok(shake > 0);
+  assert.equal(frame(40), 1);
+  assert.ok(state.shake > 0 && state.shake < shake);
+
+  for (let now = 60; now <= 500 && state.shake > 0; now += 20) {
+    assert.equal(frame(now), 1);
+  }
+  assert.equal(state.shake, 0);
+  assert.equal(frame(520), 0);
+  board.game.restart();
+  assert.equal(frame(540), 1);
   board.disconnectedCallback();
 });
