@@ -6,8 +6,12 @@ import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { createRng } from '../engine/rng.js';
 
-// Things in a lane wrap round from x = -2 to x = COLS + 2, just off the board.
-export const SPAN = COLS + 4;
+// Keep the original four off-board tiles unless a longer kind needs more.
+// x is the left edge, so the longest thing must fit entirely to the left.
+const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
+export const SPAN = COLS + Math.max(4, LONGEST);
+const WRAP_LEFT = -LONGEST;
+const WRAP_RIGHT = WRAP_LEFT + SPAN;
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
 
@@ -99,8 +103,10 @@ function placeLandmarks(rng, ids) {
 // than `gap` either.
 function fillLane(rng, k, guest, gap) {
   const ents = [];
-  const end = COLS + 2 - gap;
-  let x = -2 + rng.range(0, 1.5);
+  // Keep the original placement window for existing seeds, one lap wide.
+  const limit = COLS + 2;
+  const end = limit - gap;
+  let x = limit - SPAN + rng.range(0, 1.5);
   let guests = 0;
   for (;;) {
     const g = guest && guests < KINDS[guest].most && rng.next() < KINDS[guest].odds ? KINDS[guest] : null;
@@ -135,8 +141,8 @@ export function advanceLanes(lanes, dt, rng) {
     for (const e of lane.ents) {
       e.x += v * dt;
       if (v) e.phase += dt;
-      if (lane.dir > 0 && e.x >= COLS + 2) e.x -= SPAN;
-      else if (lane.dir < 0 && e.x < -2) e.x += SPAN;
+      if (lane.dir > 0 && e.x >= WRAP_RIGHT) e.x -= SPAN;
+      else if (lane.dir < 0 && e.x < WRAP_LEFT) e.x += SPAN;
     }
   }
 }
