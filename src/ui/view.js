@@ -1,4 +1,5 @@
 import { timeText } from '../game/game.js';
+import { SOON } from '../game/config.js';
 
 const CSS = `
 :host{--accent:#6435c9;--ink:rgba(0,0,0,.87);--mute:rgba(0,0,0,.6);--line:rgba(34,36,38,.15);--soft:#f9fafb;--red:#db2828;--radius:.28571429rem;display:block;color:var(--ink);font:15px/1.4285em Lato,"Helvetica Neue",Arial,Helvetica,sans-serif}
@@ -24,6 +25,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .lives i.on{background:#fff;box-shadow:0 0 0 2px var(--accent)}
 .toast{position:absolute;left:50%;top:96px;width:max-content;max-width:calc(100% - 24px);margin:0;padding:.7em 1em;border-radius:var(--radius);background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 10px rgba(0,0,0,.25);font-size:14px;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-6px);transition:opacity .2s,transform .2s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.live{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}
 .overlay[hidden]{display:none}
 .card{max-width:320px;padding:1.25rem 1.5rem;border-radius:var(--radius);background:#fff;box-shadow:0 1px 3px 0 #d4d4d5,0 0 0 1px #d4d4d5;text-align:center}
@@ -49,7 +51,8 @@ const HTML = `
       <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
     </div>
   </div>
-  <p class="toast" data-el="toast" role="status" aria-live="polite"></p>
+  <p class="toast" data-el="toast" aria-hidden="true"></p>
+  <p class="live" data-el="live" role="status" aria-live="polite"></p>
   <div class="overlay" data-el="overlay" hidden>
     <div class="card"><h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p><button class="btn" type="button" data-el="overlay-btn"></button></div>
   </div>
@@ -104,13 +107,19 @@ export function createView(root) {
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
       closing.textContent = level.closed ? 'Mess closed: canteen' : `Mess closes in ${left}s`;
-      closing.classList.toggle('soon', !level.closed && left <= 5);
+      closing.classList.toggle('soon', !level.closed && left <= SOON);
       closing.classList.toggle('shut', level.closed);
       const lives = $('lives');
       lives.innerHTML = '<i></i><i></i><i></i>';
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
       lives.setAttribute('aria-label', `${state.lives} lives left`);
       $('score').textContent = String(state.score);
+    },
+
+    // Text for screen readers only. It's the one live region on the board, so
+    // messages can't compete; src/ui/announcer.js decides what goes in and when.
+    announce(text) {
+      $('live').textContent = text;
     },
 
     // A message that stays up until the next toast, like "press a key to start".

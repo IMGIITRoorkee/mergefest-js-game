@@ -5,6 +5,7 @@ import { generateDay, advanceLanes, hasRoute, isBlocked } from '../src/game/leve
 import { createGame, playerPosition } from '../src/game/game.js';
 import { COLS, ROWS, START, LIVES, HOP_TIME, SNACKS, CLOSES_IN } from '../src/game/config.js';
 import { createCuePicker } from '../src/audio/cue.js';
+import { createAnnouncer } from '../src/ui/announcer.js';
 import { litSpots } from '../src/sprites/nights.js';
 import { HIT } from '../src/data/messages.js';
 import { createRng } from '../src/engine/rng.js';
@@ -77,7 +78,7 @@ test('take the event away and every day is what it was before there were events'
   const hash = createHash('sha256');
   for (const seed of SEEDS) {
     for (const day of DAYS) {
-      const { night, ...level } = generateDay(day, seed);
+      const { night, soon, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
         delete lane.puddles;
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
@@ -101,6 +102,27 @@ test('the banner and a toast name the event', () => {
 test('an event on the day the mess starts shutting sooner shares its toast', () => {
   const { toasts } = gameOn(3, 74);
   assert.deepEqual(toasts, [`${nightSays('thomso')} From today the mess shuts after ${CLOSES_IN.later} seconds.`]);
+});
+
+// The day's message takes the place of the toast sent just before it, so it has
+// to name the event itself.
+test('screen readers hear the event in the message for the day', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const heardOn = (day) => {
+    const writes = [];
+    const announcer = createAnnouncer((text) => writes.push(text));
+    const game = createGame({ seed: 74, onEvent: (type, data) => announcer.handle(type, data) });
+    game.start();
+    Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
+    game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
+    game.step(FRAME);
+    t.mock.timers.tick(1000);
+    return writes.filter(Boolean);
+  };
+  assert.deepEqual(heardOn(2), ["Day 2. Sarojini mess. It's raining. 15 seconds."]);
+  assert.deepEqual(heardOn(3), ["Day 3. Kasturba mess. It's Thomso night. Now only 10 seconds."]);
+  assert.deepEqual(heardOn(4).map((text) => /^Day 4\. \w+ mess\. 10 seconds\.$/.test(text)), [true]);
+  assert.deepEqual(heardOn(5), ['Day 5. Himalaya mess. The power has gone. 10 seconds.']);
 });
 
 const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];

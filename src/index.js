@@ -1,6 +1,7 @@
 import { createGame } from './game/game.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
+import { createAnnouncer } from './ui/announcer.js';
 import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
@@ -51,6 +52,7 @@ class CrossToTheMess extends HTMLElement {
     if (this.teardown) return;
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
+    const announcer = createAnnouncer(view.announce);
     this.style.setProperty('--accent', themeColor(this.getAttribute('theme')));
 
     const seedAttr = Number(this.getAttribute('seed'));
@@ -81,6 +83,7 @@ class CrossToTheMess extends HTMLElement {
       seed,
       best: loadBest(),
       onEvent(type, data) {
+        announcer.handle(type, data);
         const cue = cues.pick(type, data, game.state, document.hidden);
         if (cue) synth.play(cue);
 
@@ -121,7 +124,9 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
+    const prompt = touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running';
+    view.prompt(prompt);
+    announcer.handle('toast', prompt);
 
     view.overlayButton.addEventListener('click', () => {
       if (game.state.mode === 'over') game.restart();
@@ -179,6 +184,7 @@ class CrossToTheMess extends HTMLElement {
       loop.stop();
       unbind?.();
       unfit();
+      announcer.stop();
       view.destroy();
       synth.suspend();
       window.removeEventListener('keydown', unlockAudio);
