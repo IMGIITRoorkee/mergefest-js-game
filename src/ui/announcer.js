@@ -1,3 +1,5 @@
+import { BUMP } from '../data/messages.js';
+
 // What screen readers hear. They queue polite messages and read them one by
 // one, and a message can't be taken back once it's on the page. So messages
 // are short, start with the word that matters, and wait here before they're
@@ -6,6 +8,10 @@
 const AREA_WAIT = 1000; // ms; walk through an area faster than this and it isn't read out
 const WRITE_WAIT = 100; // ms the region stays empty, so the same text twice is read twice
 const READ_TIME = 65; // ms a screen reader needs per letter, roughly; a hit is left alone this long
+
+// Toasts about walking into a tree or a building. They're the least important:
+// they're only read if nothing else is about to be.
+const BUMPS = new Set(Object.values(BUMP).flat());
 
 export function createAnnouncer(write) {
   let area = null; // waiting to be read out
@@ -41,7 +47,7 @@ export function createAnnouncer(write) {
       endHit();
       if (rest) say('held', rest);
     }, WRITE_WAIT + text.length * READ_TIME);
-    if (before && before.type !== 'area' && before.type !== 'hit') hold(before.type, before.text);
+    if (before && !['area', 'hit', 'bump'].includes(before.type)) hold(before.type, before.text);
   }
 
   function hold(type, text) {
@@ -95,12 +101,16 @@ export function createAnnouncer(write) {
       if (type === 'start' || type === 'over') return stop();
       // The student is somewhere else now, so a waiting area is out of date.
       if (type === 'hit' || type === 'arrive' || type === 'day') forgetArea();
-      if (type === 'hit') hitNext = true; // its words come in the toast that follows
+      // Its words come in the toast the game sends right after. The hit that
+      // ends the run has none: `over` comes instead, and stop() clears this.
+      if (type === 'hit') hitNext = true;
       const text = phrase(type, data);
       if (!text) return;
       if (type === 'toast' && hitNext) {
         hitNext = false;
         sayHit(text);
+      } else if (BUMPS.has(text)) {
+        if (!hitTimer && (!unwritten || unwritten.type === 'bump')) say('bump', text);
       } else if (hitTimer) hold(type, text);
       else say(type, text);
     },

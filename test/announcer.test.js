@@ -4,6 +4,7 @@ import { createAnnouncer, phrase } from '../src/ui/announcer.js';
 import { createView } from '../src/ui/view.js';
 import { createGame } from '../src/game/game.js';
 import { CLOSES_IN, WIN_PAUSE } from '../src/game/config.js';
+import { BUMP } from '../src/data/messages.js';
 
 // An announcer on a fake clock. `writes` is everything put in the live region,
 // `heard` leaves out the times it was emptied.
@@ -92,7 +93,7 @@ test('an area waits its turn after another message', (t) => {
 test('a hit, dinner, a new day and the end of a run drop a waiting area', (t) => {
   const { announcer, heard, wait } = setup(t);
   const events = [
-    ['hit'],
+    ['hit', 'cycle'],
     ['arrive', { place: 'mess', menu: 'kheer' }],
     ['day', { day: 2, bhawan: 'Cautley', closesAt: 15 }],
     ['over', {}],
@@ -109,8 +110,9 @@ test('a hit, dinner, a new day and the end of a run drop a waiting area', (t) =>
 const HIT = 'A cycle got you. Nobody rang the bell. Back to LHC.';
 const SHUT = 'The mess just shut. The canteen is still open. Keep going.';
 
+// The game sends a hit with what it was, then the toast, with nothing between.
 function hit(announcer) {
-  announcer.handle('hit');
+  announcer.handle('hit', 'cycle');
   announcer.handle('toast', HIT);
 }
 
@@ -188,13 +190,54 @@ test('a second hit replaces the first, and a new run drops what was waiting', (t
   const { announcer, heard, wait } = setup(t);
   hit(announcer);
   wait(2500);
-  announcer.handle('hit');
+  announcer.handle('hit', 'dog');
   announcer.handle('toast', 'Never wake a sleeping dog. Back to LHC.');
   wait(300);
   announcer.handle('toast', SHUT);
   announcer.handle('start');
   wait(8000);
   assert.deepEqual(heard(), [HIT, 'Never wake a sleeping dog. Back to LHC.']);
+});
+
+test('the hit that ends a run has no toast, so the next toast is an ordinary one', (t) => {
+  const { announcer, heard, wait } = setup(t);
+  announcer.handle('hit', 'cycle');
+  announcer.handle('over', {});
+  announcer.handle('start');
+  announcer.handle('toast', SHUT);
+  wait(500);
+  announcer.handle('snack', { kind: 'chai' });
+  wait(500);
+  assert.deepEqual(heard(), [SHUT, 'Chai.'], 'not held back as if it were a hit');
+});
+
+test('walking into a tree never takes the place of another message', (t) => {
+  const { game, heard, run } = setupGame(t);
+  const { level, player } = game.state;
+  level.lanes[player.row - 1].trees = [player.col];
+  game.move(0, -1); // the first move: day 1 starts and the student bumps at once
+  run(1);
+  assert.deepEqual(heard(), [`Day 1. ${level.bhawan} mess. ${CLOSES_IN.early} seconds.`]);
+});
+
+test('walking into a tree is read out, but not while a hit is', (t) => {
+  const { announcer, heard, wait } = setup(t);
+  const tree = BUMP.tree[0];
+  announcer.handle('toast', tree);
+  wait(3000);
+  assert.deepEqual(heard(), [tree]);
+
+  hit(announcer);
+  wait(2000);
+  announcer.handle('bump', 'tree');
+  announcer.handle('toast', tree);
+  wait(8000);
+  assert.deepEqual(heard(), [tree, HIT], 'old news by the time the hit is read');
+
+  announcer.handle('toast', tree);
+  hit(announcer);
+  wait(8000);
+  assert.deepEqual(heard(), [tree, HIT, HIT], 'a hit just after it wins');
 });
 
 test('nothing is written after it stops', (t) => {
