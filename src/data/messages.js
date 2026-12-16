@@ -45,6 +45,33 @@ export const HIT = {
   ],
 };
 
+// What shows up when the student walks into a landmark (keyed by its id in
+// src/data/places.js) or a tree. The code picks one line at random.
+export const BUMP = {
+  tree: [
+    'A tree. It was here before you and it is not moving.',
+    'You walked into a tree. The tree was fine.',
+    'Trees do not give way. Try the other side.',
+    'Campus trees have been here since before your Wi-Fi.',
+  ],
+  apj: [
+    'That is the APJ block. Lectures are inside, not through.',
+    'The APJ block has a door. You found the wall.',
+  ],
+  gargi: [
+    'That is the Gargi block. Walk round, not through.',
+    'The Gargi block has been standing a while. It will win.',
+  ],
+  mgcl: [
+    "That's MGCL. The library doesn't have a back door.",
+    'MGCL is silent. So is that wall.',
+  ],
+  thomason: [
+    'The Main Building has stood here for ages. It is not moving for you.',
+    'That is the Main Building. Go round, the clock is ticking.',
+  ],
+};
+
 // Said the moment the mess shuts. The run goes on: the canteen is open.
 export const CLOSED = [
   'The mess just shut. The canteen is still open. Keep going.',

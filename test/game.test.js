@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, timeText } from '../src/game/game.js';
-import { ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER } from '../src/game/config.js';
+import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, BUMP_GAP } from '../src/game/config.js';
+import { PLACES } from '../src/data/places.js';
+import { BUMP } from '../src/data/messages.js';
 
 // Clears the board so a test can place exactly what it needs.
 function emptyBoard(game) {
@@ -31,6 +33,56 @@ test('a tree blocks the way', () => {
   game.state.level.lanes[ROWS - 2] = { type: 'grass', trees: [START.col], tufts: [] };
   game.move(0, -1);
   assert.equal(game.state.player.row, ROWS - 1);
+});
+
+// Sets up a game with a tree or a landmark right in front of the student.
+function bumpGame(what) {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push({ type, data }) });
+  emptyBoard(game);
+  const lane = { type: 'grass', trees: [], blocks: [], tufts: [] };
+  if (what === 'tree') lane.trees.push(START.col);
+  else lane.blocks.push({ id: what, w: PLACES[what].w, col: START.col });
+  game.state.level.lanes[ROWS - 2] = lane;
+  return { game, events };
+}
+
+test('walking into a tree or a landmark sends a bump with what it was, and a toast', () => {
+  for (const what of ['tree', ...Object.keys(PLACES).filter((id) => PLACES[id].w)]) {
+    const { game, events } = bumpGame(what);
+    game.move(0, -1);
+    assert.equal(game.state.player.row, ROWS - 1, `${what} blocks the way`);
+    assert.deepEqual(events.filter((e) => e.type === 'bump'), [{ type: 'bump', data: what }]);
+    const toast = events.find((e) => e.type === 'toast');
+    assert.ok(BUMP[what].includes(toast.data), `${what} has its own lines`);
+  }
+});
+
+test('a bump toast shows at most once every two seconds', () => {
+  const { game, events } = bumpGame('mgcl');
+  const count = (type) => events.filter((e) => e.type === type).length;
+  game.move(0, -1);
+  run(game, 0.5);
+  game.move(0, -1);
+  run(game, 0.5);
+  game.move(0, -1);
+  assert.equal(count('bump'), 3, 'every bump still counts');
+  assert.equal(count('toast'), 1, 'holding the key against the wall does not spam');
+  run(game, BUMP_GAP);
+  game.move(0, -1);
+  assert.equal(count('toast'), 2, 'a new toast once the wait is over');
+});
+
+test('walking off the edge of the board is silent', () => {
+  const { game, events } = bumpGame('mgcl');
+  game.start();
+  for (let i = 0; i < COLS; i++) {
+    game.move(1, 0);
+    run(game, 0.15);
+  }
+  game.move(0, 1);
+  assert.equal(game.state.player.col, COLS - 1);
+  assert.deepEqual(events.filter((e) => e.type === 'bump' || e.type === 'toast'), []);
 });
 
 test('reaching the mess scores and starts the next day', () => {

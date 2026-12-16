@@ -157,11 +157,18 @@ export function hitAt(lane, col) {
   return lane.ents.find((e) => right > e.x + 0.1 && left < e.x + e.len - 0.1) || null;
 }
 
+// Says what blocks a tile: a landmark's id (see src/data/places.js), 'tree',
+// or null when the way is clear.
+export function blockerAt(lane, col) {
+  if (!lane) return null;
+  const block = lane.blocks && lane.blocks.find((b) => col >= b.col && col < b.col + b.w);
+  if (block) return block.id;
+  return lane.trees && lane.trees.includes(col) ? 'tree' : null;
+}
+
 // Trees and landmarks can't be walked through.
 export function isBlocked(lane, col) {
-  if (!lane) return false;
-  if (lane.trees && lane.trees.includes(col)) return true;
-  return !!(lane.blocks && lane.blocks.some((b) => col >= b.col && col < b.col + b.w));
+  return blockerAt(lane, col) !== null;
 }
 
 // True if trees and landmarks leave some way from the start to the mess.

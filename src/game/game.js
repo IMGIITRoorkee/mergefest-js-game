@@ -1,7 +1,7 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, SNACKS, DINNER } from './config.js';
-import { generateDay, advanceLanes, hitAt, isBlocked } from './level.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER } from './config.js';
+import { generateDay, advanceLanes, hitAt, blockerAt } from './level.js';
 import { createRng } from '../engine/rng.js';
-import { HIT, CLOSED } from '../data/messages.js';
+import { HIT, CLOSED, BUMP } from '../data/messages.js';
 import { CANTEEN } from '../data/menus.js';
 import { placeName } from '../data/places.js';
 
@@ -36,6 +36,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     hurt: 0,
     hurtAt: null,
     shake: 0,
+    bumpWait: 0,
     rush: { streak: 0, mult: 1, at: -9 },
     banner: null,
     fx: [],
@@ -67,6 +68,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       hurt: 0,
       hurtAt: null,
       shake: 0,
+      bumpWait: 0,
       rush: { streak: 0, mult: 1, at: -9 },
       fx: [],
     });
@@ -101,14 +103,25 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     p.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
     const col = p.col + dc;
     const row = p.row + dr;
-    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
-    if (isBlocked(state.level.lanes[row], col)) return;
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return; // off the edge of the board, the program just ignores the step
+    const blocker = blockerAt(state.level.lanes[row], col);
+    if (blocker) return bump(blocker);
 
     Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0 });
     emit('hop');
     if (row < state.furthest) gain(state.furthest - row, col, row);
     eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
+  }
+
+  // The code sends a bump event every time the student walks into a tree or a
+  // landmark, but shows a toast only once per BUMP_GAP seconds, so holding a
+  // key against a wall doesn't spam the screen.
+  function bump(what) {
+    emit('bump', what);
+    if (state.bumpWait > 0) return;
+    state.bumpWait = BUMP_GAP;
+    emit('toast', rng.pick(BUMP[what] || BUMP.tree));
   }
 
   function addFx(type, x, y, extra) {
@@ -252,6 +265,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     for (const f of state.fx) f.age += dt;
     state.fx = state.fx.filter((f) => f.age < f.life);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
+    if (state.bumpWait > 0) state.bumpWait = Math.max(0, state.bumpWait - dt);
     if (state.banner) {
       state.banner.age += dt;
       if (state.banner.age > 2.4) state.banner = null;
