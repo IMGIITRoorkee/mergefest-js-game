@@ -16,16 +16,16 @@ import { placeName } from '../data/places.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5 };
-export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
+export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
     mode: 'ready',
     paused: false,
-    day: 1,
+    day,
     lives: LIVES,
     score: 0,
     best,
-    level: generateDay(1, seed),
+    level: generateDay(day, seed),
     player: newPlayer(),
     clock: 0,
     safe: 0,
@@ -41,6 +41,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     fx: [],
   };
   const emit = (type, data) => onEvent(type, data);
+  let lastTick = Math.ceil(state.level.closesAt);
 
   function start() {
     if (state.mode !== 'ready') return;
@@ -69,6 +70,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
       rush: { streak: 0, mult: 1, at: -9 },
       fx: [],
     });
+    lastTick = Math.ceil(state.level.closesAt);
     showBanner();
     emit('start');
   }
@@ -103,6 +105,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     if (isBlocked(state.level.lanes[row], col)) return;
 
     Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0 });
+    emit('hop');
     if (row < state.furthest) gain(state.furthest - row, col, row);
     eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
@@ -119,7 +122,10 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     rush.streak = state.clock - rush.at < RUSH_GAP ? rush.streak + 1 : 1;
     rush.at = state.clock;
     const mult = rush.streak >= 8 ? 3 : rush.streak >= 4 ? 2 : 1;
-    if (mult > rush.mult) addFx('text', col + 0.5, row - 0.2, { text: `Rush x${mult}!`, big: true });
+    if (mult > rush.mult) {
+      addFx('text', col + 0.5, row - 0.2, { text: `Rush x${mult}!`, big: true });
+      emit('rush', mult);
+    }
     rush.mult = mult;
     const points = 10 * rows * mult;
     state.score += points;
@@ -196,6 +202,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     state.fx = [];
     state.rush = { streak: 0, mult: 1, at: -9 };
     state.mode = 'play';
+    lastTick = Math.ceil(state.level.closesAt);
     showBanner();
     emit('day', state.day);
   }
@@ -212,6 +219,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     state.shake = 0.35;
     state.rush = { streak: 0, mult: 1, at: -9 };
     addFx('bonk', p.col + 0.5, p.row + 0.5);
+    emit('hit', kind);
     if (state.lives <= 0) return end('Out of lives', text);
     emit('toast', `${text} Back to ${placeName(state.level.start)}.`);
   }
@@ -236,7 +244,9 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
 
   function step(dt) {
     if (state.paused) return;
-    advanceLanes(state.level.lanes, dt, rng);
+    advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
+      if (Math.abs(row - state.player.row) <= 4) emit('wake');
+    });
     for (const f of state.fx) f.age += dt;
     state.fx = state.fx.filter((f) => f.age < f.life);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
@@ -264,6 +274,15 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     if (state.mode !== 'play') return;
     state.clock += dt; // a knock-down costs time too
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
+    if (!state.level.closed) {
+      const left = Math.ceil(state.level.closesAt - state.clock);
+      if (left <= 5 && left > 0 && left < lastTick) {
+        lastTick = left;
+        emit('tick', left);
+      } else if (left > lastTick) {
+        lastTick = left; // e.g. chai extended the countdown
+      }
+    }
     if (state.hurt > 0) {
       state.hurt -= dt;
       if (state.hurt <= 0) getUp();
