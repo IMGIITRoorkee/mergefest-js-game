@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateDay, advanceLanes, hasRoute, isBlocked, SPAN } from '../src/game/level.js';
+import { generateDay, advanceLanes, hasRoute, isBlocked, hitAt, SPAN } from '../src/game/level.js';
 import { ROWS, COLS, dayDifficulty } from '../src/game/config.js';
 import { createRng } from '../src/engine/rng.js';
 import { KINDS } from '../src/game/kinds.js';
@@ -124,4 +124,38 @@ test('snacks lie on open grass or LBS field, never under a tree or building', ()
     });
   }
   assert.ok(count > SEEDS.length, 'most days have a few snacks');
+});
+
+test('hitAt respects grace, overlaps, and edge wrapping', () => {
+  const lane = (ents) => ({ ents });
+  assert.equal(hitAt(null, 3), null);
+  assert.equal(hitAt({}, 3), null);
+
+  // Student at col=3 occupies [3.2, 3.8]; thing has 0.1 grace on each end.
+  assert.equal(hitAt(lane([{ x: 4, len: 1 }]), 3), null);
+  assert.equal(hitAt(lane([{ x: 3.7, len: 1 }]), 3), null);
+  assert.equal(hitAt(lane([{ x: 2.3, len: 1 }]), 3), null);
+
+  const mid = { x: 3.69, len: 1 };
+  assert.equal(hitAt(lane([mid]), 3), mid);
+  const leftOverlap = { x: 2.31, len: 1 };
+  assert.equal(hitAt(lane([leftOverlap]), 3), leftOverlap);
+
+  // Wrapping around the left and right edges of the board.
+  const wrapLeft = { x: -1.2, len: 2 };
+  assert.equal(hitAt(lane([wrapLeft]), 0), wrapLeft);
+  const wrapRight = { x: COLS - 0.5, len: 1.5 };
+  assert.equal(hitAt(lane([wrapRight]), COLS - 1), wrapRight);
+});
+
+test('isBlocked covers the first and last tile of a landmark, not its neighbours', () => {
+  const lane = { blocks: [{ id: 'mgcl', col: 4, w: 3 }], trees: [1] };
+  assert.equal(isBlocked(null, 4), false);
+  assert.equal(isBlocked(lane, 3), false);
+  assert.equal(isBlocked(lane, 4), true);
+  assert.equal(isBlocked(lane, 5), true);
+  assert.equal(isBlocked(lane, 6), true);
+  assert.equal(isBlocked(lane, 7), false);
+  assert.equal(isBlocked(lane, 1), true);
+  assert.equal(isBlocked(lane, 0), false);
 });

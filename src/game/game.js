@@ -271,9 +271,15 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     }
     if (state.safe > 0) state.safe -= dt;
     if (state.safe <= 0) {
-      const lane = state.level.lanes[p.row];
-      const thing = hitAt(lane, p.col);
-      if (thing) hit(lane, thing);
+      // Switch lanes halfway across the drawn hop. Sideways hits use the exact column.
+      const pos = playerPosition(p);
+      const row = Math.round(pos.row);
+      const lane = state.level.lanes[row];
+      const thing = hitAt(lane, pos.col);
+      if (thing) {
+        Object.assign(p, { col: pos.col, row, hop: 1 });
+        hit(lane, thing);
+      }
     }
   }
 
@@ -282,6 +288,14 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
 
 function newPlayer() {
   return { col: START.col, row: START.row, fromCol: START.col, fromRow: START.row, hop: 1, face: 0 };
+}
+
+export function playerPosition(p) {
+  const t = 1 - (1 - p.hop) ** 2;
+  return {
+    col: p.fromCol + (p.col - p.fromCol) * t,
+    row: p.fromRow + (p.row - p.fromRow) * t,
+  };
 }
 
 // The stopwatch: "0:07", "1:02".

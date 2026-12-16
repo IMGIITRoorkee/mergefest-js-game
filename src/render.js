@@ -1,4 +1,5 @@
 import { COLS, ROWS, WIN_PAUSE } from './game/config.js';
+import { playerPosition } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
@@ -45,9 +46,9 @@ export function createRenderer(canvas) {
     const { lanes } = state.level;
 
     const p = state.player;
-    const t = 1 - (1 - p.hop) ** 2;
-    const px = p.fromCol + (p.col - p.fromCol) * t + 0.5;
-    const py = p.fromRow + (p.row - p.fromRow) * t + 0.5;
+    const pos = playerPosition(p);
+    const px = pos.col + 0.5;
+    const py = pos.row + 0.5;
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
     const ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
@@ -106,10 +107,11 @@ export function createRenderer(canvas) {
       if (h) {
         inTiles(T, h.col + 0.5, h.row + 0.5, false, () => drawKnocked(ctx, h.face, now - knock.start));
       } else {
-        const blink = state.safe > 0 && Math.floor(state.safe * 10) % 2 === 1;
+        const blink = !still && state.safe > 0 && Math.floor(state.safe * 10) % 2 === 1;
         const arc = Math.sin(p.hop * Math.PI);
         if (!blink) {
           inTiles(T, px, py, false, () => {
+            if (still && state.safe > 0) ctx.globalAlpha = 0.5;
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
             drawStudent(ctx, p.face, arc * 0.16);
           });
