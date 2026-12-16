@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { generateDay, advanceLanes, hasRoute, isBlocked } from '../src/game/level.js';
 import { createGame, playerPosition } from '../src/game/game.js';
 import { COLS, ROWS, START, LIVES, HOP_TIME, SNACKS, CLOSES_IN } from '../src/game/config.js';
+import { createCuePicker } from '../src/audio/cue.js';
 import { litSpots } from '../src/sprites/nights.js';
 import { HIT } from '../src/data/messages.js';
 import { createRng } from '../src/engine/rng.js';
@@ -106,13 +107,15 @@ const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 
 // A bare board with one puddle, and the student one step away from it.
 function puddleGame([dc, dr]) {
-  const game = createGame({ seed: 5 });
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push([type, data]) });
   const row = 18; // the main road
   const col = START.col;
   game.state.level.lanes.forEach((lane) => Object.assign(lane, { trees: [], blocks: [], snacks: [], ents: [] }));
   game.state.level.lanes[row].puddles = [col];
   Object.assign(game.state.player, { col: col - dc, row: row - dr, fromCol: col - dc, fromRow: row - dr });
-  return { game, row, col, lanes: game.state.level.lanes };
+  const of = (type) => events.filter(([t]) => t === type).map(([, data]) => data);
+  return { game, row, col, lanes: game.state.level.lanes, of };
 }
 
 test('a puddle slides you exactly one tile on, whichever way you step in', () => {
@@ -153,6 +156,31 @@ test('sliding into something that moves is a hit', () => {
   run(game, HOP_TIME + 0.05);
   assert.equal(game.state.lives, LIVES - 1);
   assert.equal(game.state.hurtAt.row, row - 1);
+});
+
+test('a slide is part of one step: one hop, not two', () => {
+  const { game, of } = puddleGame([0, -1]);
+  game.move(0, -1);
+  run(game, 1);
+  assert.equal(of('hop').length, 1);
+});
+
+// The level builder never puts a puddle there, but the rules should cope.
+test('a slide into a tree or a building stops on the puddle, with one bump and one toast', () => {
+  for (const what of ['tree', 'mgcl']) {
+    const { game, row, col, lanes, of } = puddleGame([0, -1]);
+    if (what === 'tree') lanes[row - 1].trees = [col];
+    else lanes[row - 1].blocks = [{ id: what, w: 4, col }];
+    game.move(0, -1);
+    run(game, 1);
+    assert.deepEqual([game.state.player.col, game.state.player.row], [col, row]);
+    assert.deepEqual(of('bump'), [what]);
+    assert.equal(of('toast').length, 1);
+    assert.equal(of('hop').length, 1);
+    game.move(1, 0);
+    run(game, 1);
+    assert.deepEqual([game.state.player.col, game.state.player.row], [col + 1, row], 'and can walk off it');
+  }
 });
 
 test('with reduced motion a slide is drawn as one jump, when the rules change lanes', () => {
@@ -238,8 +266,11 @@ test('on Thomso night groups cross LBS field both ways, and wrap round', () => {
     const was = lane.ents.map((e) => e.x);
     advanceLanes([lane], FRAME, rng);
     lane.ents.forEach((e, j) => {
-      if (Math.abs(e.x - was[j]) > 5) wrapped.add(j);
-      assert.ok(e.x >= -2 && e.x < COLS + 2);
+      if (Math.abs(e.x - was[j]) < 5) return;
+      wrapped.add(j);
+      // Like everything else: out of sight on both sides, give or take a frame.
+      const [left, right] = e.dir > 0 ? [e.x, was[j]] : [was[j], e.x];
+      assert.ok(left + e.len <= lane.speed * FRAME && right >= COLS - lane.speed * FRAME);
     });
   }
   assert.equal(wrapped.size, lane.ents.length);
@@ -278,4 +309,51 @@ test('walking into a group is a hit', () => {
   run(game, 0.2);
   assert.equal(game.state.lives, LIVES - 1);
   assert.ok(HIT.crowd.some((text) => toasts[0].startsWith(text)));
+});
+
+// Seed 74 has each event once; `day` starts the game right on it.
+const EVENT_DAYS = { rain: 2, thomso: 3, powercut: 5 };
+
+function startOn(day, options) {
+  const events = [];
+  const game = createGame({ seed: 74, day, ...options, onEvent: (type, data) => events.push([type, data]) });
+  return { game, of: (type) => events.filter(([t]) => t === type).map(([, data]) => data) };
+}
+
+test('a game can start right on an event day, and dogs waking up nearby are heard', () => {
+  for (const [night, day] of Object.entries(EVENT_DAYS)) {
+    const { game, of } = startOn(day);
+    assert.deepEqual(game.state.level, generateDay(day, 74));
+    assert.equal(game.state.level.night, night);
+    game.start();
+    const row = game.state.level.lanes.findIndex((lane) => lane.nap) + 1;
+    Object.assign(game.state.player, { row, fromRow: row });
+    game.state.safe = 99;
+    run(game, 6);
+    assert.ok(of('wake').length > 0, night);
+  }
+});
+
+test('the crowd and snacks send the same events as on any other day', () => {
+  const { game, of } = startOn(EVENT_DAYS.thomso, { best: 10 });
+  const { level, player } = game.state;
+  const row = level.lanes.findIndex((lane) => lane.kind === 'crowd');
+  level.lanes[row + 1].ents = [];
+  level.lanes[row].ents = [{ ...level.lanes[row].ents[0], x: player.col }];
+  level.lanes[row].snacks = [{ col: player.col, kind: 'samosa' }];
+  Object.assign(player, { row: row + 1, fromRow: row + 1 });
+  game.state.lives = 1;
+  game.move(0, -1);
+  run(game, 0.2);
+  const cues = createCuePicker();
+  assert.deepEqual(of('snack').map((data) => cues.pick('snack', data, { mode: 'play' })), ['crunch']);
+  assert.deepEqual(of('hit'), ['crowd']);
+  assert.equal(cues.pick('hit', 'crowd', { mode: 'play' }), 'hit');
+
+  // A run that ends in the crowd still knows it beat the best.
+  const [over] = of('over');
+  assert.ok(game.state.score > 10);
+  assert.equal(over.best, game.state.score);
+  assert.equal(over.newBest, true);
+  assert.ok(HIT.crowd.some((text) => over.text.startsWith(text)));
 });

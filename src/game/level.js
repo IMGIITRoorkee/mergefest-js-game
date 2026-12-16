@@ -7,8 +7,12 @@ import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { createRng } from '../engine/rng.js';
 
-// Things in a lane wrap round from x = -2 to x = COLS + 2, just off the board.
-export const SPAN = COLS + 4;
+// Keep the original four off-board tiles unless a longer kind needs more.
+// x is the left edge, so the longest thing must fit entirely to the left.
+const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
+export const SPAN = COLS + Math.max(4, LONGEST);
+const WRAP_LEFT = -LONGEST;
+const WRAP_RIGHT = WRAP_LEFT + SPAN;
 const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
@@ -162,8 +166,10 @@ function placeLandmarks(rng, ids) {
 // than `gap` either.
 function fillLane(rng, k, guest, gap) {
   const ents = [];
-  const end = COLS + 2 - gap;
-  let x = -2 + rng.range(0, 1.5);
+  // Keep the original placement window for existing seeds, one lap wide.
+  const limit = COLS + 2;
+  const end = limit - gap;
+  let x = limit - SPAN + rng.range(0, 1.5);
   let guests = 0;
   for (;;) {
     const g = guest && guests < KINDS[guest].most && rng.next() < KINDS[guest].odds ? KINDS[guest] : null;
@@ -184,8 +190,9 @@ function fillLane(rng, k, guest, gap) {
 
 // Moves everything on the board forward by dt seconds. A lane goes one way,
 // except for things with a `dir` of their own.
-export function advanceLanes(lanes, dt, rng) {
-  for (const lane of lanes) {
+export function advanceLanes(lanes, dt, rng, onWake) {
+  for (let r = 0; r < lanes.length; r++) {
+    const lane = lanes[r];
     if (!lane.ents) continue;
     let speed = lane.speed;
     if (lane.nap) {
@@ -193,6 +200,7 @@ export function advanceLanes(lanes, dt, rng) {
       if (lane.nap.timer <= 0) {
         lane.nap.sleeping = !lane.nap.sleeping;
         lane.nap.timer = lane.nap.sleeping ? rng.range(1.2, 2.8) : rng.range(1, 2.4);
+        if (!lane.nap.sleeping && onWake) onWake(lane, r);
       }
       if (lane.nap.sleeping) speed = 0;
     }
@@ -200,8 +208,8 @@ export function advanceLanes(lanes, dt, rng) {
       const dir = e.dir || lane.dir;
       e.x += speed * dir * dt;
       if (speed) e.phase += dt;
-      if (dir > 0 && e.x >= COLS + 2) e.x -= SPAN;
-      else if (dir < 0 && e.x < -2) e.x += SPAN;
+      if (dir > 0 && e.x >= WRAP_RIGHT) e.x -= SPAN;
+      else if (dir < 0 && e.x < WRAP_LEFT) e.x += SPAN;
     }
   }
 }
@@ -214,11 +222,18 @@ export function hitAt(lane, col) {
   return lane.ents.find((e) => right > e.x + 0.1 && left < e.x + e.len - 0.1) || null;
 }
 
+// Says what blocks a tile: a landmark's id (see src/data/places.js), 'tree',
+// or null when the way is clear.
+export function blockerAt(lane, col) {
+  if (!lane) return null;
+  const block = lane.blocks && lane.blocks.find((b) => col >= b.col && col < b.col + b.w);
+  if (block) return block.id;
+  return lane.trees && lane.trees.includes(col) ? 'tree' : null;
+}
+
 // Trees and landmarks can't be walked through.
 export function isBlocked(lane, col) {
-  if (!lane) return false;
-  if (lane.trees && lane.trees.includes(col)) return true;
-  return !!(lane.blocks && lane.blocks.some((b) => col >= b.col && col < b.col + b.w));
+  return blockerAt(lane, col) !== null;
 }
 
 export function isPuddle(lane, col) {

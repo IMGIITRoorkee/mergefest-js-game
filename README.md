@@ -55,6 +55,12 @@ Copy `dist/cross-to-the-mess.js` to the site and add two lines to its 404 page:
 <script src="/cross-to-the-mess.js"></script>
 ```
 
+If your site uses a Content Security Policy, allow the game script to load from your site.
+With the same-origin setup above, `default-src 'self'` is enough in browsers that support
+constructed stylesheets (`CSSStyleSheet.replaceSync()` and `ShadowRoot.adoptedStyleSheets`).
+The game needs no `'unsafe-inline'` exception in those browsers. Older browsers fall back
+to a `<style>` element, which only works if the policy allows inline styles.
+
 Keep a normal "Back to home" link on the page too; not everyone who lands there wants to play. `index.html` in this repo is a complete example 404 page.
 
 The element takes two optional attributes:
