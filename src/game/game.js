@@ -1,9 +1,10 @@
 import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
-import { generateDay, advanceLanes, hitAt, blockerAt } from './level.js';
+import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
 import { CANTEEN } from '../data/menus.js';
 import { placeName } from '../data/places.js';
+import { nightSays } from '../data/nights.js';
 
 // The rules of the game, with no drawing and no DOM, so they can be tested.
 // Modes: ready (traffic runs, waiting for the first move), play, won (eating),
@@ -15,7 +16,7 @@ import { placeName } from '../data/places.js';
 //
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
-const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5 };
+const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4 };
 export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
@@ -103,6 +104,12 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       return;
     }
     p.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
+    go(dc, dr, false);
+  }
+
+  // One tile in some direction, if nothing is in the way.
+  function go(dc, dr, slide) {
+    const p = state.player;
     const col = p.col + dc;
     const row = p.row + dr;
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return; // off the edge of the board, the program just ignores the step
@@ -111,12 +118,22 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
     const from = state.level.lanes[p.row].area;
     const { area } = state.level.lanes[row];
-    Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0 });
-    emit('hop');
+    Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0, slide });
+    if (!slide) emit('hop'); // one per step taken; feet stay down in a slide
     if (row < state.furthest) gain(state.furthest - row, col, row);
     eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
     else if (area && area !== from) emit('area', area);
+  }
+
+  // A step that ends on a puddle carries on one more tile the same way. It's a
+  // move like any other: it scores, picks up snacks, and can end in a hit or
+  // against a tree, where the student stops on the puddle.
+  function slip() {
+    const p = state.player;
+    if (p.slide || !isPuddle(state.level.lanes[p.row], p.col)) return;
+    addFx('splash', p.col + 0.5, p.row + 0.5);
+    go(p.col - p.fromCol, p.row - p.fromRow, true);
   }
 
   // The code sends a bump event every time the student walks into a tree or a
@@ -186,12 +203,16 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   }
 
   function showBanner() {
-    state.banner = { text: `Day ${state.day}: ${state.level.bhawan} mess`, age: 0 };
+    const day = `Day ${state.day}: ${state.level.bhawan} mess`;
+    const says = nightSays(state.level.night);
+    state.banner = { text: says ? `${day}. ${says}` : day, age: 0, long: Boolean(says) };
   }
 
   function emitDay(sooner = false) {
-    const { bhawan, closesAt } = state.level;
-    emit('day', { day: state.day, bhawan, closesAt, sooner });
+    const { bhawan, closesAt, night } = state.level;
+    const news = { day: state.day, bhawan, closesAt, sooner };
+    if (night) news.says = nightSays(night);
+    emit('day', news);
   }
 
   function arrive() {
@@ -222,7 +243,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.day += 1;
     state.level = generateDay(state.day, state.level.seed);
     const sooner = state.level.closesAt < before;
-    if (sooner) emit('toast', `From today the mess shuts after ${state.level.closesAt} seconds.`);
+    // One toast for all the news: a second one would replace the first.
+    const news = [nightSays(state.level.night)];
+    if (sooner) news.push(`From today the mess shuts after ${state.level.closesAt} seconds.`);
+    const text = news.filter(Boolean).join(' ');
+    if (text) emit('toast', text);
     state.player = newPlayer();
     state.clock = 0;
     state.safe = 0;
@@ -291,7 +316,10 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const p = state.player;
     if (p.hop < 1) {
       p.hop = Math.min(1, p.hop + dt / HOP_TIME);
-      if (p.hop === 1) addFx('dust', p.col + 0.5, p.row + 0.75);
+      if (p.hop === 1) {
+        addFx('dust', p.col + 0.5, p.row + 0.75);
+        slip();
+      }
       if (p.hop === 1 && state.queued) {
         const [dc, dr] = state.queued;
         state.queued = null;
@@ -343,11 +371,14 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 }
 
 function newPlayer() {
-  return { col: START.col, row: START.row, fromCol: START.col, fromRow: START.row, hop: 1, face: 0 };
+  return { col: START.col, row: START.row, fromCol: START.col, fromRow: START.row, hop: 1, slide: false, face: 0 };
 }
 
-export function playerPosition(p) {
-  const t = 1 - (1 - p.hop) ** 2;
+// Where the student is between two tiles. With `snap`, for reduced motion, a
+// slide is drawn as one jump, halfway: that's when the rules change lanes too.
+export function playerPosition(p, snap = false) {
+  let t = 1 - (1 - p.hop) ** 2;
+  if (snap && p.slide) t = Math.round(t);
   return {
     col: p.fromCol + (p.col - p.fromCol) * t,
     row: p.fromRow + (p.row - p.fromRow) * t,

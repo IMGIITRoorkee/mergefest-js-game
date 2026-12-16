@@ -1,5 +1,5 @@
 import { createGame } from '../src/game/game.js';
-import { hitAt, isBlocked } from '../src/game/level.js';
+import { hitAt, isBlocked, isPuddle } from '../src/game/level.js';
 import { COLS, ROWS, START, LIVES, SNACKS } from '../src/game/config.js';
 
 export const DT = 1 / 60;
@@ -53,7 +53,9 @@ export function solveDay(day, seed) {
   let chaiCount = 0;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-      if (isBlocked(lanes[r], c)) blocked[r * COLS + c] = 1;
+      // Puddles slide the student on, which this search doesn't model, so it walks
+      // round them. A day it wins that way is winnable with the slides too.
+      if (isBlocked(lanes[r], c) || isPuddle(lanes[r], c)) blocked[r * COLS + c] = 1;
     }
     for (const s of lanes[r].snacks || []) {
       if (s.kind === 'chai' && chaiCount < 16) {

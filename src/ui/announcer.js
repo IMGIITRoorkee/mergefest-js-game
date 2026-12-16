@@ -125,7 +125,7 @@ export function phrase(type, data) {
   if (type === 'soon') return `${data} seconds left.`;
   if (type === 'snack') return snackPhrase(data);
   if (type === 'arrive') return `${capital(data.place)} reached. Dinner: ${data.menu}.`;
-  if (type === 'day') return `Day ${data.day}. ${data.bhawan} mess. ${data.sooner ? 'Now only ' : ''}${data.closesAt} seconds.`;
+  if (type === 'day') return `Day ${data.day}. ${data.bhawan} mess. ${data.says ? `${data.says} ` : ''}${data.sooner ? 'Now only ' : ''}${data.closesAt} seconds.`;
   return '';
 }
 

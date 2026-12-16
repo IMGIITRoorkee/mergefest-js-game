@@ -9,13 +9,16 @@
 //          lane of this kind instead
 //   odds:  how often it does that
 //   most:  the most of it in one lane
+// The crowd is never picked for a lane: it only comes on Thomso night. One
+// "thing" in its lane is a whole group of students.
 export const KINDS = {
   cycle: { lanes: ['road'], len: 1, speed: 2.3, from: 1 },
   rickshaw: { lanes: ['road'], len: 1.45, speed: 1.5, from: 1 },
   scooter: { lanes: ['road'], len: 1.3, speed: 3.2, from: 2 },
-  delivery: {lanes: ['road'], len: 2, speed: 4.5, from: 3 },
+  delivery: { lanes: ['road'], len: 1.5, speed: 4.5, from: 3 },
   buggy: { lanes: ['road'], len: 2.6, speed: 1.5, from: 1, joins: 'rickshaw', odds: 0.12, most: 1 },
   dog: { lanes: ['track', 'lawn'], len: 1, speed: 3.2, from: 1, pack: 3, naps: true },
   monkey: { lanes: ['path'], len: 0.8, speed: 2.6, from: 1 },
   jogger: { lanes: ['ground'], len: 0.7, speed: 1.9, from: 1, pack: 2 },
+  crowd: { lanes: [], len: 1.6, speed: 0.95, from: 3, most: 4 },
 };

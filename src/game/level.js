@@ -4,6 +4,7 @@ import { BHAWANS } from '../data/bhawans.js';
 import { MENUS } from '../data/menus.js';
 import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
+import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { createRng } from '../engine/rng.js';
 
 // Keep the original four off-board tiles unless a longer kind needs more.
@@ -12,6 +13,7 @@ const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
 export const SPAN = COLS + Math.max(4, LONGEST);
 const WRAP_LEFT = -LONGEST;
 const WRAP_RIGHT = WRAP_LEFT + SPAN;
+const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
 
@@ -59,6 +61,10 @@ export function generateDay(day, seed) {
   placeSnacks(rng, lanes);
 
   const s = seed >>> 0;
+  const nights = nightRng(day, s);
+  const night = pickNight(day, nights);
+  if (night === 'rain') placePuddles(nights, lanes);
+  if (night === 'thomso') placeCrowd(nights, lanes, diff);
   return {
     day,
     seed: s,
@@ -68,8 +74,27 @@ export function generateDay(day, seed) {
     closed: false,
     soon: false, // true once the countdown has reached SOON
     start: 'lhc',
+    night, // an id from src/data/nights.js, or null
     lanes,
   };
+}
+
+// Night events have their own random numbers, so a day without one comes out
+// the same as if events didn't exist. The seed is mixed well first: the
+// generator's first number moves only a little from one day to the next, and
+// events would come in runs.
+function nightRng(day, seed) {
+  let h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  return createRng((h ^ (h >>> 16)) >>> 0);
+}
+
+function pickNight(day, rng) {
+  if (day < 2 || rng.next() >= EVENT_CHANCE) return null;
+  const list = NIGHTS.filter((n) => (n.from || 1) <= day);
+  let left = rng.next() * list.reduce((sum, n) => sum + n.odds, 0);
+  return list.find((n) => (left -= n.odds) < 0).id;
 }
 
 // Leaves a snack on some of the grass and on LBS field: mostly samosas,
@@ -85,6 +110,44 @@ function placeSnacks(rng, lanes) {
     const kind = roll < 0.12 ? 'life' : roll < 0.45 ? 'chai' : 'samosa';
     lane.snacks = [{ col: rng.pick(free), kind }];
   });
+}
+
+// Leaves two or three puddles on each road and path. A puddle slides the
+// student one tile on, so all four tiles round it must be open ground with no
+// puddle, whichever way they come in. That also means a slide never goes on
+// into a second one, and ends at most two rows from where the student stood:
+// near enough to be on screen, though the rules can't see the screen.
+function placePuddles(rng, lanes) {
+  lanes.forEach((lane, r) => {
+    if (lane.type !== 'road' && lane.type !== 'path') return;
+    if (r <= 1 || r >= ROWS - 2) return; // not beside the mess or the start
+    lane.puddles = [];
+    const count = rng.int(2, 3);
+    for (let tries = 0; lane.puddles.length < count && tries < 50; tries++) {
+      const col = rng.int(0, COLS - 1);
+      if (!isPuddle(lane, col) && SIDES.every(([dc, dr]) => isOpen(lanes, col + dc, r + dr))) lane.puddles.push(col);
+    }
+  });
+  if (!hasRoute(lanes)) for (const lane of lanes) delete lane.puddles;
+}
+
+// Fills LBS field with groups of students drifting both ways. They start with
+// the usual gaps, but groups going opposite ways pass through each other, so
+// those gaps can't last. With no more than `most` groups it doesn't matter:
+// four of 1.6 tiles cover at most 6.4 of the board's 15, and leave at most five
+// gaps, so the widest is always (15 - 6.4) / 5 = 1.7 tiles or more.
+function placeCrowd(rng, lanes, diff) {
+  const k = KINDS.crowd;
+  const lane = lanes.find((l) => l.type === 'field');
+  lane.kind = 'crowd';
+  lane.dir = rng.next() < 0.5 ? 1 : -1;
+  lane.speed = k.speed * diff.speed * rng.range(0.85, 1.15);
+  lane.ents = fillLane(rng, k, null, diff.gap).slice(0, k.most);
+  lane.ents.forEach((e, i) => (e.dir = i % 2 ? -lane.dir : lane.dir));
+}
+
+function isOpen(lanes, col, row) {
+  return col >= 0 && col < COLS && row >= 0 && row < ROWS && !isBlocked(lanes[row], col) && !isPuddle(lanes[row], col);
 }
 
 // Spreads a lane's landmarks across it: one gets a spot anywhere, two get
@@ -126,12 +189,13 @@ function fillLane(rng, k, guest, gap) {
   return ents;
 }
 
-// Moves everything on the board forward by dt seconds.
+// Moves everything on the board forward by dt seconds. A lane goes one way,
+// except for things with a `dir` of their own.
 export function advanceLanes(lanes, dt, rng, onWake) {
   for (let r = 0; r < lanes.length; r++) {
     const lane = lanes[r];
     if (!lane.ents) continue;
-    let v = lane.speed * lane.dir;
+    let speed = lane.speed;
     if (lane.nap) {
       lane.nap.timer -= dt;
       if (lane.nap.timer <= 0) {
@@ -139,13 +203,14 @@ export function advanceLanes(lanes, dt, rng, onWake) {
         lane.nap.timer = lane.nap.sleeping ? rng.range(1.2, 2.8) : rng.range(1, 2.4);
         if (!lane.nap.sleeping && onWake) onWake(lane, r);
       }
-      if (lane.nap.sleeping) v = 0;
+      if (lane.nap.sleeping) speed = 0;
     }
     for (const e of lane.ents) {
-      e.x += v * dt;
-      if (v) e.phase += dt;
-      if (lane.dir > 0 && e.x >= WRAP_RIGHT) e.x -= SPAN;
-      else if (lane.dir < 0 && e.x < WRAP_LEFT) e.x += SPAN;
+      const dir = e.dir || lane.dir;
+      e.x += speed * dir * dt;
+      if (speed) e.phase += dt;
+      if (dir > 0 && e.x >= WRAP_RIGHT) e.x -= SPAN;
+      else if (dir < 0 && e.x < WRAP_LEFT) e.x += SPAN;
     }
   }
 }
@@ -172,16 +237,22 @@ export function isBlocked(lane, col) {
   return blockerAt(lane, col) !== null;
 }
 
-// True if trees and landmarks leave some way from the start to the mess.
+export function isPuddle(lane, col) {
+  return !!(lane && lane.puddles && lane.puddles.includes(col));
+}
+
+// True if trees, landmarks and puddles leave some way from the start to the
+// mess. Nobody can stop on a puddle, so a step onto one ends a tile further on.
 export function hasRoute(lanes) {
   const seen = new Set([`${START.col},${START.row}`]);
   const queue = [[START.col, START.row]];
   while (queue.length) {
     const [c, r] = queue.shift();
     if (r === 0) return true;
-    for (const [dc, dr] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
-      const nc = c + dc;
-      const nr = r + dr;
+    for (const [dc, dr] of SIDES) {
+      const slide = isPuddle(lanes[r + dr], c + dc) ? 2 : 1;
+      const nc = c + dc * slide;
+      const nr = r + dr * slide;
       const key = `${nc},${nr}`;
       if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(key) || isBlocked(lanes[nr], nc)) continue;
       seen.add(key);
