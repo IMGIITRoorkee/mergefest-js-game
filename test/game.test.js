@@ -239,6 +239,52 @@ test('a high score carries over', () => {
   assert.equal(best, 500);
 });
 
+// Walks into a monkey on the first path lane until the run is over, with the
+// score left exactly as the test set it (the hops earn no new-ground points).
+function loseAllLives(game) {
+  emptyBoard(game);
+  game.state.furthest = 0;
+  game.state.level.lanes[ROWS - 2] = { type: 'path', kind: 'monkey', dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0, look: 0 }], tufts: [] };
+  for (let i = 0; i < LIVES; i++) {
+    game.move(0, -1);
+    run(game, 2.5);
+  }
+}
+
+test('a run that beats the best says so', () => {
+  let over = null;
+  const game = createGame({ seed: 5, best: 500, onEvent: (type, data) => type === 'over' && (over = data) });
+  game.state.score = 600;
+  loseAllLives(game);
+  assert.equal(over.newBest, true);
+  assert.equal(over.best, 600);
+});
+
+test('a run that does not beat the best, or only ties it, is not a new best', () => {
+  for (const score of [200, 500]) {
+    let over = null;
+    const game = createGame({ seed: 5, best: 500, onEvent: (type, data) => type === 'over' && (over = data) });
+    game.state.score = score;
+    loseAllLives(game);
+    assert.equal(over.newBest, false);
+    assert.equal(over.best, 500);
+  }
+});
+
+test('the next run is measured against the best just set', () => {
+  let over = null;
+  const game = createGame({ seed: 5, best: 0, onEvent: (type, data) => type === 'over' && (over = data) });
+  game.state.score = 300;
+  loseAllLives(game);
+  assert.equal(over.newBest, true);
+
+  game.restart();
+  game.state.score = 100;
+  loseAllLives(game);
+  assert.equal(over.newBest, false);
+  assert.equal(over.best, 300);
+});
+
 function snackGame(kind) {
   const game = createGame({ seed: 5 });
   emptyBoard(game);

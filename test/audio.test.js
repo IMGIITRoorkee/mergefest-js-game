@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCuePicker, COOLDOWNS } from '../src/audio/cue.js';
+import { createGame } from '../src/game/game.js';
+import { ROWS, START, CLOSES_IN } from '../src/game/config.js';
+
+const playState = { mode: 'play', paused: false };
+
+test('cue picker maps each game event to a distinct sound cue', () => {
+  let now = 1000;
+  const cues = createCuePicker({ now: () => (now += 2000) });
+
+  assert.equal(cues.pick('hop', undefined, playState), 'hop');
+  assert.equal(cues.pick('hit', 'rickshaw', playState), 'horn');
+  assert.equal(cues.pick('hit', 'buggy', playState), 'horn');
+  assert.equal(cues.pick('hit', 'cycle', playState), 'bell');
+  assert.equal(cues.pick('hit', 'dog', playState), 'bark');
+  assert.equal(cues.pick('hit', 'monkey', playState), 'monkey');
+  assert.equal(cues.pick('hit', 'jogger', playState), 'hit');
+  assert.equal(cues.pick('wake', undefined, playState), 'bark');
+  assert.equal(cues.pick('snack', 'samosa', playState), 'crunch');
+  assert.equal(cues.pick('snack', 'chai', playState), 'chai');
+  assert.equal(cues.pick('snack', 'life', playState), 'life');
+  assert.equal(cues.pick('rush', 2, playState), 'rush');
+  assert.equal(cues.pick('tick', 5, playState), 'tick');
+  assert.equal(cues.pick('closed', undefined, playState), 'closed');
+  assert.equal(cues.pick('arrive', { place: 'mess' }, { mode: 'won', paused: false }), 'messBell');
+  assert.equal(cues.pick('arrive', { place: 'canteen' }, { mode: 'won', paused: false }), 'canteenSizzle');
+  assert.equal(cues.pick('over', {}, { mode: 'over', paused: false }), 'over');
+});
+
+test('nothing plays before first move, while paused, hidden, or muted', () => {
+  let now = 1000;
+  const cues = createCuePicker({ now: () => (now += 2000) });
+
+  assert.equal(cues.pick('wake', undefined, { mode: 'ready', paused: false }), null);
+  assert.equal(cues.pick('hop', undefined, { mode: 'play', paused: true }), null);
+  assert.equal(cues.pick('hop', undefined, playState, true), null);
+
+  cues.setMuted(true);
+  assert.equal(cues.isMuted(), true);
+  assert.equal(cues.pick('hop', undefined, playState, false), null);
+  cues.setMuted(false);
+  assert.equal(cues.pick('hop', undefined, playState, false), 'hop');
+});
+
+test('cooldowns prevent the same sound from spamming', () => {
+  let now = 1000;
+  const cues = createCuePicker({ now: () => now });
+
+  assert.equal(cues.pick('hop', undefined, playState), 'hop');
+  now += COOLDOWNS.hop - 10;
+  assert.equal(cues.pick('hop', undefined, playState), null);
+  now += 15;
+  assert.equal(cues.pick('hop', undefined, playState), 'hop');
+});
+
+test('game emits hop, wake, hit, and last-5-second tick events', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push([type, data]) });
+  for (const lane of game.state.level.lanes) {
+    if (lane.ents) lane.ents = [];
+    if (lane.snacks) lane.snacks = [];
+    if (lane.trees) lane.trees = [];
+  }
+  game.state.level.lanes[ROWS - 3] = {
+    type: 'track',
+    kind: 'dog',
+    dir: 1,
+    speed: 1,
+    ents: [],
+    nap: { sleeping: true, timer: 0.05 },
+    tufts: [],
+  };
+  game.state.level.lanes[5] = {
+    type: 'track',
+    kind: 'dog',
+    dir: 1,
+    speed: 1,
+    ents: [],
+    nap: { sleeping: true, timer: 0.05 },
+    tufts: [],
+  };
+
+  game.move(0, -1);
+  assert.ok(events.some(([t]) => t === 'hop'));
+
+  for (let t = 0; t < CLOSES_IN.early; t += 1 / 60) game.step(1 / 60);
+
+  const wakes = events.filter(([t]) => t === 'wake');
+  assert.equal(wakes.length > 0, true);
+  // Only the nearby dog lane (ROWS - 3) should wake-bark, not row 5.
+  const farOnly = createGame({ seed: 5, onEvent: (t) => t === 'wake' && farWakes.push(t) });
+  const farWakes = [];
+  for (const lane of farOnly.state.level.lanes) {
+    if (lane.ents) lane.ents = [];
+    if (lane.nap) delete lane.nap;
+  }
+  farOnly.state.level.lanes[5] = {
+    type: 'track',
+    kind: 'dog',
+    dir: 1,
+    speed: 1,
+    ents: [],
+    nap: { sleeping: true, timer: 0.05 },
+    tufts: [],
+  };
+  farOnly.move(0, -1);
+  farOnly.step(0.1);
+  assert.equal(farWakes.length, 0);
+  const ticks = events.filter(([t]) => t === 'tick').map(([, d]) => d);
+  assert.deepEqual(ticks, [5, 4, 3, 2, 1]);
+  assert.ok(events.some(([t]) => t === 'closed'));
+});

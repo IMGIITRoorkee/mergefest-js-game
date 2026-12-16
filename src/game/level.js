@@ -126,8 +126,9 @@ function fillLane(rng, k, guest, gap) {
 }
 
 // Moves everything on the board forward by dt seconds.
-export function advanceLanes(lanes, dt, rng) {
-  for (const lane of lanes) {
+export function advanceLanes(lanes, dt, rng, onWake) {
+  for (let r = 0; r < lanes.length; r++) {
+    const lane = lanes[r];
     if (!lane.ents) continue;
     let v = lane.speed * lane.dir;
     if (lane.nap) {
@@ -135,6 +136,7 @@ export function advanceLanes(lanes, dt, rng) {
       if (lane.nap.timer <= 0) {
         lane.nap.sleeping = !lane.nap.sleeping;
         lane.nap.timer = lane.nap.sleeping ? rng.range(1.2, 2.8) : rng.range(1, 2.4);
+        if (!lane.nap.sleeping && onWake) onWake(lane, r);
       }
       if (lane.nap.sleeping) v = 0;
     }
