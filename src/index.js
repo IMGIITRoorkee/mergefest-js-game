@@ -55,7 +55,7 @@ class CrossToTheMess extends HTMLElement {
           view.canvas.focus();
         } else if (type === 'over') {
           saveBest(data.best);
-          view.showOverlay(data.title, `${data.text} Best: ${data.best}.`, 'Run again');
+          view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
       },
     });
