@@ -42,7 +42,7 @@ export function createCuePicker({ now = () => Date.now(), muted = false } = {}) 
     else if (type === 'rush') cue = 'rush';
     else if (type === 'closed') cue = 'closed';
     else if (type === 'over') cue = 'over';
-    else if (type === 'snack') cue = data === 'samosa' ? 'crunch' : data === 'chai' ? 'chai' : 'life';
+    else if (type === 'snack') cue = data.kind === 'samosa' ? 'crunch' : data.kind === 'chai' ? 'chai' : 'life';
     else if (type === 'arrive') cue = data && data.place === 'canteen' ? 'canteenSizzle' : 'messBell';
     else if (type === 'hit') cue = HIT_CUE[data] || 'hit';
 

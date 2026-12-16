@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, timeText } from '../src/game/game.js';
-import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, BUMP_GAP } from '../src/game/config.js';
+import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import { BUMP } from '../src/data/messages.js';
 
@@ -406,4 +406,85 @@ test('after two days the mess shuts sooner, and traffic speeds up 5% a day', asy
   assert.equal(game.state.day, 3);
   assert.equal(game.state.level.closesAt, CLOSES_IN.later);
   assert.match(said.at(-1), /10 seconds/);
+});
+
+function listen(seed = 5) {
+  const events = [];
+  const game = createGame({ seed, onEvent: (type, data) => events.push({ type, data }) });
+  const of = (type) => events.filter((e) => e.type === type).map((e) => e.data);
+  return { game, events, of };
+}
+
+test('each new part of campus is an event, but not every step', () => {
+  const { game, of } = listen();
+  emptyBoard(game);
+  walkToTheTop(game);
+  assert.deepEqual(of('area'), ['MGCL', 'the main road', 'the Main Building', 'LBS ground', 'the bhawan gate']);
+  assert.equal(of('arrive').length, 1, 'the top row is an arrival, not an area');
+});
+
+test('going back to the start after a hit is not a new area', () => {
+  const { game, of } = listen();
+  emptyBoard(game);
+  for (const lane of game.state.level.lanes) if (lane.blocks) lane.blocks = [];
+  const row = game.state.level.lanes.findLastIndex((lane) => lane.area === 'MGCL');
+  game.state.level.lanes[row].ents = [{ x: START.col, len: 1, phase: 0, look: 0 }];
+  game.state.level.lanes[row].speed = 0;
+  while (game.state.player.row > row) {
+    game.move(0, -1);
+    run(game, 0.15);
+  }
+  run(game, 1);
+  assert.equal(game.state.player.row, START.row);
+  assert.equal(of('hit').length, 1);
+  assert.deepEqual(of('area'), ['MGCL']);
+});
+
+test('the countdown running low is said once, and again if chai pushed it back', () => {
+  const { game, of } = listen();
+  emptyBoard(game);
+  game.start();
+  run(game, CLOSES_IN.early - SOON - 0.2);
+  assert.deepEqual(of('soon'), []);
+  run(game, 1);
+  assert.deepEqual(of('soon'), [SOON]);
+
+  game.state.level.lanes[ROWS - 2].snacks = [{ col: START.col, kind: 'chai' }];
+  game.move(0, -1);
+  run(game, SNACKS.chai.seconds - 1.2);
+  assert.deepEqual(of('soon'), [SOON]);
+  run(game, 1);
+  assert.deepEqual(of('soon'), [SOON, SOON]);
+});
+
+test('a snack event says what the snack gave', () => {
+  const eat = (kind, change = () => {}) => {
+    const { game, of } = listen();
+    emptyBoard(game);
+    game.state.level.lanes[ROWS - 2].snacks = [{ col: START.col, kind }];
+    change(game.state);
+    game.move(0, -1);
+    return of('snack');
+  };
+  assert.deepEqual(eat('samosa'), [{ kind: 'samosa', points: SNACKS.samosa.points }]);
+  assert.deepEqual(eat('chai'), [{ kind: 'chai', seconds: SNACKS.chai.seconds }]);
+  assert.deepEqual(eat('chai', (s) => (s.level.closed = true)), [{ kind: 'chai' }]);
+  assert.deepEqual(eat('life'), [{ kind: 'life', points: SNACKS.life.points }]);
+  assert.deepEqual(eat('life', (s) => (s.lives = LIVES - 1)), [{ kind: 'life', lives: LIVES }]);
+});
+
+test('every day starts with an event, the first one and a new run too', () => {
+  const { game, of } = listen();
+  for (let day = 1; day <= 2; day++) {
+    emptyBoard(game);
+    walkToTheTop(game);
+    run(game, WIN_PAUSE + 0.2);
+  }
+  assert.deepEqual(of('day').map((d) => [d.day, d.closesAt, d.sooner]), [
+    [1, CLOSES_IN.early, false],
+    [2, CLOSES_IN.early, false],
+    [3, CLOSES_IN.later, true],
+  ]);
+  game.restart();
+  assert.deepEqual(of('day').at(-1), { day: 1, bhawan: game.state.level.bhawan, closesAt: CLOSES_IN.early, sooner: false });
 });
