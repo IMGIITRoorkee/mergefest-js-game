@@ -224,7 +224,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.wait = WIN_PAUSE;
     state.meal = {
       place: late ? 'canteen' : 'mess',
-      menu: late ? rng.pick(CANTEEN) : level.menu,
+      menu: late ? rng.pick(CANTEEN).name : level.menu,
       bhawan: level.bhawan,
       bonus,
       time: state.clock,
