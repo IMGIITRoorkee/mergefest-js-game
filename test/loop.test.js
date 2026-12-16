@@ -72,9 +72,14 @@ async function mountBoard(t) {
   const frame = fakeFrames(t);
   let intersect;
   const canvas = new EventTarget();
+  const root = { activeElement: null };
+
+  canvas.getRootNode = () => root;
   canvas.getContext = () => null;
   canvas.setAttribute = () => {};
-  canvas.focus = () => {};
+  canvas.focus = () => {
+    root.activeElement = canvas;
+  };
   canvas.children = [];
   canvas.classList = { add() {}, remove() {}, toggle() {} };
   globalThis.window = new EventTarget();
@@ -120,6 +125,7 @@ test('scrolling off screen prevents moves and queued input until the board retur
   assert.equal(up(), false);
   assert.equal(state.mode, 'ready');
   intersect(true);
+  canvas.focus();
   assert.equal(up(), true);
   assert.equal(state.mode, 'play');
   assert.equal(state.player.hop, 0);
@@ -130,6 +136,7 @@ test('scrolling off screen prevents moves and queued input until the board retur
   canvas.dispatchEvent(new Event('pointerup'));
   assert.equal(state.queued, null);
   intersect(true);
+  canvas.focus();
   assert.equal(up(), true);
   assert.deepEqual(state.queued, [0, -1]);
   board.disconnectedCallback();
