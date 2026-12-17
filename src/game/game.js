@@ -17,7 +17,7 @@ import { nightSays } from '../data/nights.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4 };
-export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,onEvent = () => {}} = {}) {
+export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,usedLifeRows = [],onEvent = () => {}} = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
     mode: 'ready',
@@ -42,6 +42,15 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,on
     banner: null,
     fx: [],
   };
+  for (const row of usedLifeRows) {
+    const lane = state.level.lanes[row];
+
+    if (lane?.snacks) {
+      lane.snacks = lane.snacks.filter(
+        snack => snack.kind !== 'life'
+      );
+    }
+  }
   const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
 
@@ -164,6 +173,7 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,on
     rush.mult = mult;
     const points = 10 * rows * mult;
     state.score += points;
+    emit('score', state.score);
     state.furthest = row;
     if (mult > 1) addFx('text', col + 0.5, row + 0.1, { text: `+${points}` });
   }
