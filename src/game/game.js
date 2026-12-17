@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
@@ -33,6 +33,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     wait: 0,
     furthest: START.row,
     queued: null,
+    held: null,
+    holdT: 0,
     meal: null,
     hurt: 0,
     hurtAt: null,
@@ -93,18 +95,52 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     emit('resume');
   }
 
+  // Says what came of the move: 'moved', 'blocked' (a tree, a landmark or the
+  // edge of the board), 'queued' (made mid-hop, so it waits) or 'rejected'
+  // (paused, hurt, or the day is over).
   function move(dc, dr) {
-    if (state.paused) return;
+    if (state.paused) return 'rejected';
     if (state.mode === 'ready') start();
-    if (state.mode !== 'play' || state.hurt > 0) return;
+    if (state.mode !== 'play' || state.hurt > 0) return 'rejected';
 
-    const p = state.player;
-    if (p.hop < 1) {
+    if (state.player.hop < 1) {
       state.queued = [dc, dr]; // remember one move made mid-hop
+      return 'queued';
+    }
+    return walk(dc, dr);
+  }
+
+  function walk(dc, dr) {
+    state.player.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
+    return go(dc, dr, false);
+  }
+
+  // The direction a key or finger is being held in, or `hold(null)` once it
+  // is let go. The press itself is a `move`; this only keeps the student
+  // walking, one step every HOLD_STEP seconds of game time. The clock starts
+  // at the press, and carries on if the same direction is reported again.
+  function hold(dc, dr) {
+    if (dc === null || dc === undefined) {
+      state.held = null;
       return;
     }
-    p.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
-    go(dc, dr, false);
+    const [hc, hr] = state.held || [];
+    if (hc === dc && hr === dr) return;
+    state.held = [dc, dr];
+    state.holdT = 0;
+  }
+
+  // Called once per step, after the hop. A step that falls due while the
+  // student is still hopping waits for the hop to end. It is never queued,
+  // so holding can't pile up moves.
+  function repeatHold(dt) {
+    if (!state.held || state.mode !== 'play' || state.hurt > 0) return;
+    state.holdT += dt;
+    if (state.holdT + 1e-9 < HOLD_STEP || state.player.hop < 1) return;
+    // The step is paid for; any time it was late is kept, but never enough
+    // to be due again before the new hop could end.
+    state.holdT = Math.min(state.holdT - HOLD_STEP, HOLD_STEP - HOP_TIME);
+    walk(state.held[0], state.held[1]);
   }
 
   // One tile in some direction, if nothing is in the way.
@@ -112,9 +148,12 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const p = state.player;
     const col = p.col + dc;
     const row = p.row + dr;
-    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return; // off the edge of the board, the program just ignores the step
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return 'blocked'; // off the edge of the board, the program just ignores the step
     const blocker = blockerAt(state.level.lanes[row], col);
-    if (blocker) return bump(blocker);
+    if (blocker) {
+      bump(blocker);
+      return 'blocked';
+    }
 
     const from = state.level.lanes[p.row].area;
     const { area } = state.level.lanes[row];
@@ -124,6 +163,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
     else if (area && area !== from) emit('area', area);
+    return 'moved';
   }
 
   // A step that ends on a puddle carries on one more tile the same way. It's a
@@ -326,6 +366,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
         move(dc, dr);
       }
     }
+    repeatHold(dt);
 
     if (state.mode === 'won') {
       state.wait -= dt;
@@ -367,7 +408,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
   }
 
-  return { state, start, restart, pause, resume, move, step };
+  return { state, start, restart, pause, resume, move, hold, step };
 }
 
 function newPlayer() {
