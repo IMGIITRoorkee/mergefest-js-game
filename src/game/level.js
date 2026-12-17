@@ -209,10 +209,33 @@ export function advanceLanes(lanes, dt, rng, onWake) {
       const dir = e.dir || lane.dir;
       e.x += speed * dir * dt;
       if (speed) e.phase += dt;
-      if (dir > 0 && e.x >= WRAP_RIGHT) e.x -= SPAN;
-      else if (dir < 0 && e.x < WRAP_LEFT) e.x += SPAN;
+      if (dir > 0 ? e.x >= WRAP_RIGHT : e.x < WRAP_LEFT) {
+        e.x -= dir * SPAN;
+        if (e.warned) e.warned--;
+      }
     }
   }
+}
+
+// Use the same inset edges as hitAt. Near the board edge the next approach
+// can start before the vehicle wraps, so count that warning for the next lap.
+export function approachingTraffic(lanes, row, col) {
+  let first = null;
+  for (let r = row; r >= row - 1; r--) {
+    const lane = lanes[r];
+    if (lane?.type !== 'road' || !lane.speed) continue;
+    for (const e of lane.ents) {
+      const dir = e.dir || lane.dir;
+      const gap = dir > 0 ? col + 0.3 - (e.x + e.len) : e.x - (col + 0.7);
+      const pass = gap < 0 ? 2 : 1;
+      const seconds = (gap < 0 ? gap + SPAN : gap) / lane.speed;
+      if (e.warned >= pass || seconds <= 0 || seconds > 0.7) continue;
+      if (!first || seconds < first.seconds) {
+        first = { vehicle: e, pass, seconds, row: r, dir, kind: e.kind || lane.kind };
+      }
+    }
+  }
+  return first;
 }
 
 // The thing in this lane that overlaps a student standing in `col`, if any.
