@@ -84,8 +84,8 @@ class CrossToTheMess extends HTMLElement {
       best: loadBest(),
       onEvent(type, data) {
         announcer.handle(type, data);
-        const cue = cues.pick(type, data, game.state, document.hidden);
-        if (cue) synth.play(cue);
+        const cue = cues.pick(type, data, game.state, document.hidden || !visible);
+        if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
           view.hideToast();
@@ -157,6 +157,7 @@ class CrossToTheMess extends HTMLElement {
       if (!inView && unbind) {
         unbind();
         unbind = null;
+        synth.silence();
       }
       if (inView && !game.state.paused && !finalFrameReached()) loop.start();
       else loop.stop();
