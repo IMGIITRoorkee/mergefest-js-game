@@ -5,7 +5,7 @@ import { createAnnouncer } from './ui/announcer.js';
 import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
-import { themeColor } from './ui/theme.js';
+import { themeColor, themeTextColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
 
@@ -53,7 +53,9 @@ class CrossToTheMess extends HTMLElement {
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
     const announcer = createAnnouncer(view.announce);
-    this.style.setProperty('--accent', themeColor(this.getAttribute('theme')));
+    const accent = themeColor(this.getAttribute('theme'));
+    this.style.setProperty('--accent', accent);
+    this.style.setProperty('--accent-text', themeTextColor(accent));
 
     const seedAttr = Number(this.getAttribute('seed'));
     const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;

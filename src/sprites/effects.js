@@ -1,5 +1,6 @@
 import { circle, ellipse, box } from './shapes.js';
 import { drawStudent } from './student.js';
+import { themeTextColor } from '../ui/theme.js';
 
 const FONT = 'Lato, "Helvetica Neue", Arial, sans-serif';
 
@@ -183,7 +184,7 @@ export function drawBanner(ctx, W, banner, accent) {
   const y = top + (1 - (1 - (1 - inK) ** 3)) * -40 - outK * 30;
   ctx.globalAlpha = inK * (1 - outK);
   box(ctx, x, y, w, h, h / 2, accent);
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = themeTextColor(accent);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, W / 2, y + h / 2 + 1);
