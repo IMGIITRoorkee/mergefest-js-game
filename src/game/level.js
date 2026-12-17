@@ -109,7 +109,6 @@ function fillLane(rng, k, guest, gap) {
     const pack = g ? 1 : rng.int(1, k.pack || 1);
     const width = pack * len + (pack - 1) * PACK_GAP;
     if (x + width > end) break;
-    const packId = ents.length;
 
     for (let i = 0; i < pack; i++) {
       const e = {

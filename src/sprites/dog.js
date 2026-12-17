@@ -24,7 +24,7 @@ export function drawDog(ctx, e, lane) {
   // Only the first dog in each pack shows Zzz.
   if (e.packIndex === 0) {
     const t = lane.nap.timer;
-    const cycle = (t * 1.4) % 1;
+    const cycle = 1 - ((t * 1.4) % 1);
     const rise = cycle * 0.22;
     const opacity = 1 - cycle;
 
@@ -61,7 +61,6 @@ export function drawDog(ctx, e, lane) {
 
   return;
 }
-
 
   const stride = Math.sin(e.phase * 18) * 0.08;
   line(ctx, [[-0.2, 0.06], [-0.24 - stride, 0.3]], shade, 0.06);
