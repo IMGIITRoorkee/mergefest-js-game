@@ -107,6 +107,15 @@ export function drawFx(ctx, T, f) {
     for (const dx of [-0.22, 0, 0.22]) {
       circle(ctx, x + dx * T * (1 + k), y - k * 0.08 * T, T * (0.05 + 0.07 * k), '#c9c2b4');
     }
+  } else if (f.type === 'splash') {
+    ctx.globalAlpha = 1 - k;
+    ctx.strokeStyle = '#cfe4ff';
+    ctx.lineWidth = Math.max(1.5, T * 0.04);
+    for (const r of [0.2, 0.34]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, T * (r + 0.25 * k), T * (r + 0.25 * k) * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   } else if (f.type === 'bonk') {
     // A burst where the student was hit.
     ctx.globalAlpha = 1 - k;
@@ -154,17 +163,24 @@ export function drawFx(ctx, T, f) {
 }
 
 // "Day 2: Ganga mess", sliding in at the top of the board as a day starts.
+// Long text shrinks to fit a phone, and goes below the countdown and the toast
+// if it would end up under them.
 export function drawBanner(ctx, W, banner, accent) {
   const { age, text } = banner;
   const inK = Math.min(1, age / 0.3);
   const outK = Math.max(0, (age - 1.9) / 0.5);
-  const size = Math.max(16, Math.min(26, W * 0.03));
+  let size = Math.max(16, Math.min(26, W * 0.03));
   ctx.save();
   ctx.font = `900 ${size}px ${FONT}`;
-  const w = ctx.measureText(text).width + size * 1.6;
+  let w = ctx.measureText(text).width + size * 1.6;
+  const fit = Math.min(1, (W - 16) / w);
+  size *= fit;
+  w *= fit;
+  ctx.font = `900 ${size}px ${FONT}`;
   const h = size * 2;
   const x = (W - w) / 2;
-  const y = 54 + (1 - (1 - (1 - inK) ** 3)) * -40 - outK * 30;
+  const top = banner.long && x + w > W - 160 ? 172 : 54;
+  const y = top + (1 - (1 - (1 - inK) ** 3)) * -40 - outK * 30;
   ctx.globalAlpha = inK * (1 - outK);
   box(ctx, x, y, w, h, h / 2, accent);
   ctx.fillStyle = '#fff';

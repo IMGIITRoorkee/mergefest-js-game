@@ -27,7 +27,7 @@ function sign(ctx, T, text, cx, cy, maxW, plate, ink) {
 // James Thomason Building, the Main Building: a long cream front, floodlit
 // gold at night, with column porticoes at the middle and both ends and a dome
 // with a clock turret.
-function thomason(ctx, T, x, y, w) {
+function thomason(ctx, T, x, y, w, dark) {
   const W = w * T;
   const cx = x + W / 2;
   ellipse(ctx, cx, y + T * 0.95, W * 0.52, T * 0.08, 'rgba(0,0,0,0.3)');
@@ -43,7 +43,7 @@ function thomason(ctx, T, x, y, w) {
   ctx.fillRect(cx - T * 0.26, y + T * 0.3, T * 0.52, T * 0.08);
   ctx.fillStyle = '#f6dc8c';
   ctx.fillRect(cx - T * 0.05, y + T * 0.02, T * 0.1, T * 0.12);
-  circle(ctx, cx, y + T * 0.07, T * 0.03, '#fffbe8');
+  circle(ctx, cx, y + T * 0.07, T * 0.03, dark ? '#565a66' : '#fffbe8');
 
   const portico = (px, pw) => {
     ctx.fillStyle = '#fff1c4';
@@ -70,7 +70,7 @@ function thomason(ctx, T, x, y, w) {
 
 // Mahatma Gandhi Central Library: a pale sandstone front with a wall of dark
 // glass between slim cream columns, a deep flat roof and red steps.
-function mgcl(ctx, T, x, y, w) {
+function mgcl(ctx, T, x, y, w, dark) {
   const W = w * T;
   ellipse(ctx, x + W / 2, y + T * 0.96, W * 0.5, T * 0.07, 'rgba(0,0,0,0.3)');
   ctx.fillStyle = '#dcbfa8';
@@ -84,7 +84,7 @@ function mgcl(ctx, T, x, y, w) {
   const step = (W - T * 0.6) / cols;
   for (let i = 0; i < cols; i++) {
     for (let j = 0; j < 3; j++) {
-      const lit = (i * 3 + j * 5) % 4 !== 0;
+      const lit = !dark && (i * 3 + j * 5) % 4 !== 0;
       ctx.fillStyle = lit ? '#ffd98a' : '#33405e';
       ctx.fillRect(x + T * 0.3 + i * step + T * 0.05, y + T * 0.31 + j * T * 0.16, step - T * 0.1, T * 0.12);
     }
@@ -106,7 +106,7 @@ function mgcl(ctx, T, x, y, w) {
 
 // The two lecture hall complex blocks, APJ Abdul Kalam and Gargi: sandstone
 // blocks with red bands and rows of lit classroom windows.
-function lectureBlock(ctx, T, x, y, w, label, wall) {
+function lectureBlock(ctx, T, x, y, w, dark, label, wall) {
   const W = w * T;
   ellipse(ctx, x + W / 2, y + T * 0.96, W * 0.5, T * 0.07, 'rgba(0,0,0,0.3)');
   ctx.fillStyle = wall;
@@ -117,7 +117,7 @@ function lectureBlock(ctx, T, x, y, w, label, wall) {
   ctx.fillRect(x + T * 0.04, y + T * 0.88, W - T * 0.08, T * 0.06);
   for (let row = 0; row < 2; row++) {
     for (let wx = x + T * 0.18, i = 0; wx < x + W - T * 0.25; wx += T * 0.26, i++) {
-      const lit = (i + row * 2) % 3 !== 1;
+      const lit = !dark && (i + row * 2) % 3 !== 1;
       ctx.fillStyle = lit ? '#ffe3a1' : '#3a3550';
       ctx.fillRect(wx, y + T * (0.3 + row * 0.33), T * 0.16, T * 0.18);
     }
@@ -130,13 +130,14 @@ function lectureBlock(ctx, T, x, y, w, label, wall) {
 const LANDMARKS = {
   thomason,
   mgcl,
-  apj: (ctx, T, x, y, w) => lectureBlock(ctx, T, x, y, w, 'APJ BLOCK', '#cdab88'),
-  gargi: (ctx, T, x, y, w) => lectureBlock(ctx, T, x, y, w, 'GARGI BLOCK', '#c39f86'),
+  apj: (ctx, T, x, y, w, dark) => lectureBlock(ctx, T, x, y, w, dark, 'APJ BLOCK', '#cdab88'),
+  gargi: (ctx, T, x, y, w, dark) => lectureBlock(ctx, T, x, y, w, dark, 'GARGI BLOCK', '#c39f86'),
 };
 
-export function drawLandmark(ctx, T, id, col, row, w) {
+// `dark` is true in a power cut: no lit windows.
+export function drawLandmark(ctx, T, id, col, row, w, dark) {
   const draw = LANDMARKS[id];
-  if (draw) draw(ctx, T, col * T, row * T, w);
+  if (draw) draw(ctx, T, col * T, row * T, w, dark);
 }
 
 // The bottom row: the forecourt in front of where the day starts.
