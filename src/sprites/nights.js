@@ -98,7 +98,7 @@ export function litSpots(lanes, rows) {
 }
 
 export function hasHeadlight(lane) {
-  return lane.kind === 'rickshaw' || lane.kind === 'scooter';
+  return lane.kind === 'rickshaw' || lane.kind === 'scooter' || lane.kind === 'delivery';
 }
 
 // The dark of a power cut, with soft clear areas at `spots`. It's made on its
@@ -135,7 +135,8 @@ export function createDark() {
 // second has to be in sight, on any day. Things only move sideways, so that's
 // the way the student has to see far: what the fastest thing covers in a
 // second and a hop, plus its length so all of it shows, plus half the
-// student's own tile. That's about 10 tiles.
+// student's own tile. With the delivery rider that's about 13.5 tiles, so on
+// most screens the student's own row is clear from side to side.
 const TOP_SPEED = dayDifficulty(Infinity).speed * SPEED_RANGE[1];
 export const SIGHT = 0.5 + Math.max(...Object.values(KINDS).map((k) => k.speed * TOP_SPEED * (1 + HOP_TIME) + k.len));
 

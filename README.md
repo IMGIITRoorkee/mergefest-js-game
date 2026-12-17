@@ -10,14 +10,17 @@ A tiny campus game for Channel i's 404 page. You're lost on campus and the mess 
 | --- | --- | --- |
 | Step forward | `↑` or `W` | Tap the board, or swipe up |
 | Step back or sideways | `↓` `←` `→` or `S` `A` `D` | Swipe that way |
+| Keep walking | Hold any of those keys | Keep your finger or mouse button down on the board to walk forward |
 | Pause | `P` or `Esc` | Switch to another tab |
+
+Holding walks one step every 0.2 seconds, the same on every computer and whatever your key repeat settings are, so a long walk doesn't need a press for every step. A short press is still exactly one step, and tapping quickly is faster than holding. With two keys held the newest one wins, and when you let go of it you walk the other way again. Walking stops when you let go, when you are hit, when the day ends, when the game is paused and when the window loses focus. After any of those, let go of the key before holding it again. Holding against a tree or a building doesn't repeat the bump. Held steps count towards a rush the same as tapped ones.
 
 You have three lives. Getting hit costs one, and the run ends when you're out of them.
 
 - Make it before the mess shuts and you eat in the mess, with bonus points for every second to spare. Too late and the mess door says CLOSED, so you eat Maggi at the canteen next door for fewer points. Either way, the next day starts.
 - Reach the mess and your student sits down at a table outside the door and eats a thali of that night's menu, right on the board (a campus dog comes to watch), before the next day starts.
 - Pick up snacks on the way: a samosa for points, chai to keep the mess open a few seconds longer, and now and then a spare life.
-- Keep stepping forward without stopping to build a rush: double points after four quick steps, triple after eight.
+- Keep stepping forward without stopping to build a rush: double points after four quick steps, triple after eight. While it lasts, a badge beside the student shows the multiplier, the steps to the next one and the time left before it runs out.
 - Every day is a different bhawan's mess, and the traffic gets 5% faster.
 
 ## What it's made of
