@@ -23,6 +23,11 @@ export const HIT = {
     'A prof on a scooter. Attendance marked, you are not.',
     'A prof on a scooter, already late for a viva.',
   ],
+  delivery: [
+    'A delivery rider in a hurry. Someone else is getting dinner.',
+    'Flattened by a food delivery. The order was not yours.',
+    'The delivery bhaiya had ten minutes. You had none.',
+  ],
   dog: [
     'The dogs were chasing a cycle. You were in the way.',
     'A dog pack on patrol. You lost.',
