@@ -13,6 +13,7 @@ const KEYS = {
 };
 
 const SWIPE_MIN = 18; // px; anything shorter is a tap
+const HOLD_MS = 300; // a finger or mouse button kept down this long, without moving, walks forward
 
 function isTyping(el) {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -65,21 +66,58 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
     report();
   }
 
+  // One finger, or the mouse, at a time. A press shorter than HOLD_MS is a tap
+  // and a quick drag is a swipe, both as before, and both are decided when
+  // the finger lifts. Kept down and still, it walks forward until it lifts.
+  // Once it has started, moving the finger does not turn it into a swipe.
   let start = null;
   function onDown(e) {
-    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (start && e.isPrimary === false) return; // a second finger
+    endTouch(); // the lift of an earlier press never came
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType, swiping: false, holding: false };
+    start.timer = setTimeout(() => {
+      if (!start || start.swiping) return;
+      start.holding = true;
+      onMove(0, -1);
+      onHold(0, -1);
+    }, HOLD_MS);
+    // Keeps the lift and the cancel coming here even if the finger leaves the board.
+    try {
+      surface.setPointerCapture?.(e.pointerId);
+    } catch {
+      // not every pointer can be captured; the cancel and blur still end the hold
+    }
+  }
+  function onPointerMove(e) {
+    if (!start || start.id !== e.pointerId || start.holding || start.swiping) return;
+    if (Math.max(Math.abs(e.clientX - start.x), Math.abs(e.clientY - start.y)) >= SWIPE_MIN) {
+      start.swiping = true;
+      clearTimeout(start.timer);
+    }
   }
   function onUp(e) {
     if (!start || start.id !== e.pointerId) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    start = null;
+    const { x, y, holding } = start;
+    endTouch();
+    if (holding) return; // the walk is over; lifting is not another step
+    const dx = e.clientX - x;
+    const dy = e.clientY - y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) onMove(0, -1);
     else if (Math.abs(dx) > Math.abs(dy)) onMove(Math.sign(dx), 0);
     else onMove(0, Math.sign(dy));
   }
-  function onCancel() {
+  // Safe to call at any time, and as often as you like: the lift, a cancel,
+  // a lost capture, a blur and an unbind can all arrive for the same press.
+  function endTouch() {
+    if (!start) return;
+    const { timer, holding } = start;
     start = null;
+    clearTimeout(timer);
+    if (holding) onHold(null);
+  }
+  // A long press can open the browser's menu on a phone, which would cancel the walk.
+  function onContextMenu(e) {
+    if (start && start.type !== 'mouse') e.preventDefault();
   }
 
   // Buttons move on pointerdown, so a tap feels instant. The click that follows
@@ -100,19 +138,30 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
 
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', releaseAll); // a key let go in another window never sends its keyup
+  const blur = () => {
+    releaseAll(); // a key let go in another window never sends its keyup
+    endTouch();
+  };
+  window.addEventListener('blur', blur);
   surface.addEventListener('pointerdown', onDown);
+  surface.addEventListener('pointermove', onPointerMove);
   surface.addEventListener('pointerup', onUp);
-  surface.addEventListener('pointercancel', onCancel);
+  surface.addEventListener('pointercancel', endTouch);
+  surface.addEventListener('lostpointercapture', endTouch);
+  surface.addEventListener('contextmenu', onContextMenu);
 
   return () => {
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('blur', releaseAll);
+    window.removeEventListener('blur', blur);
     releaseAll();
+    endTouch();
     surface.removeEventListener('pointerdown', onDown);
+    surface.removeEventListener('pointermove', onPointerMove);
     surface.removeEventListener('pointerup', onUp);
-    surface.removeEventListener('pointercancel', onCancel);
+    surface.removeEventListener('pointercancel', endTouch);
+    surface.removeEventListener('lostpointercapture', endTouch);
+    surface.removeEventListener('contextmenu', onContextMenu);
     for (const { button, down, click } of buttonHandlers) {
       button.removeEventListener('pointerdown', down);
       button.removeEventListener('click', click);

@@ -5,11 +5,14 @@ import { createGame } from '../src/game/game.js';
 import { ROWS } from '../src/game/config.js';
 
 // A bound input with a fake window and board, and a log of what it told the game.
+let binds = 0; // a test may bind more than once; the fake window goes with the last
 function setup(t, extra = {}) {
-  globalThis.window = new EventTarget();
+  globalThis.window ??= new EventTarget();
+  binds++;
   const log = [];
+  const surface = new EventTarget();
   const unbind = bindInput({
-    surface: new EventTarget(),
+    surface,
     onMove: (dc, dr) => log.push(['move', dc, dr]),
     onHold: (dc, dr) => log.push(dc === null ? ['hold', null] : ['hold', dc, dr]),
     onPause: () => log.push(['pause']),
@@ -17,9 +20,9 @@ function setup(t, extra = {}) {
   });
   t.after(() => {
     unbind();
-    delete globalThis.window;
+    if (--binds === 0) delete globalThis.window;
   });
-  return { log, unbind };
+  return { log, unbind, surface };
 }
 
 function key(type, code, props = {}) {
@@ -231,4 +234,218 @@ test('the real game: a tap is one step, and tapping quickly is as fast as before
     for (let i = 0; i < 7; i++) game.step(1 / 60); // a tap every 0.117 s, faster than the held pace
   }
   assert.equal(game.state.player.row, ROWS - 7, 'five taps, five steps');
+});
+
+// ---- Touch and mouse ----
+
+function pointer(surface, type, props = {}) {
+  const e = new Event(type, { cancelable: true });
+  Object.assign(e, { pointerId: 1, clientX: 100, clientY: 100, isPrimary: true, pointerType: 'touch' }, props);
+  surface.dispatchEvent(e);
+  return e;
+}
+
+function touchSetup(t, extra) {
+  try {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+  } catch {
+    // already on: a test that binds twice
+  }
+  return setup(t, extra);
+}
+
+test('a tap is one step forward and nothing is held', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(100);
+  pointer(surface, 'pointerup');
+  t.mock.timers.tick(1000);
+  assert.deepEqual(log, [['move', 0, -1]]);
+});
+
+test('a finger kept down and still walks forward until it lifts, and lifting is no extra step', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(299);
+  assert.deepEqual(log, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(log, [['move', 0, -1], ['hold', 0, -1]]);
+  t.mock.timers.tick(5000);
+  pointer(surface, 'pointerup');
+  assert.deepEqual(log.slice(2), [['hold', null]]);
+});
+
+test('swipes work as before, in every direction, and never start a hold', (t) => {
+  const { log, surface } = touchSetup(t);
+  const swipes = [[40, 0, [1, 0]], [-40, 0, [-1, 0]], [0, 40, [0, 1]], [0, -40, [0, -1]]];
+  for (const [dx, dy, [dc, dr]] of swipes) {
+    log.length = 0;
+    pointer(surface, 'pointerdown');
+    pointer(surface, 'pointermove', { clientX: 100 + dx, clientY: 100 + dy });
+    pointer(surface, 'pointerup', { clientX: 100 + dx, clientY: 100 + dy });
+    t.mock.timers.tick(1000);
+    assert.deepEqual(log, [['move', dc, dr]]);
+  }
+});
+
+test('moving past the swipe distance before the threshold makes it a swipe, even if held on', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  pointer(surface, 'pointermove', { clientX: 140 });
+  t.mock.timers.tick(2000);
+  assert.deepEqual(log, [], 'no hold');
+  pointer(surface, 'pointerup', { clientX: 140 });
+  assert.deepEqual(log, [['move', 1, 0]]);
+});
+
+test('a finger that shakes a little still counts as still', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  pointer(surface, 'pointermove', { clientX: 108, clientY: 93 });
+  t.mock.timers.tick(300);
+  assert.deepEqual(log, [['move', 0, -1], ['hold', 0, -1]]);
+});
+
+test('once walking has started, moving the finger does not turn it into a swipe', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(300);
+  pointer(surface, 'pointermove', { clientX: 300, clientY: 100 });
+  pointer(surface, 'pointerup', { clientX: 300, clientY: 100 });
+  assert.deepEqual(log, [['move', 0, -1], ['hold', 0, -1], ['hold', null]]);
+});
+
+test('a cancelled press leaves nothing held, before or after the walking starts', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  pointer(surface, 'pointercancel');
+  t.mock.timers.tick(1000);
+  assert.deepEqual(log, [], 'cancelled before the threshold: no walking');
+
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(300);
+  pointer(surface, 'pointercancel');
+  assert.deepEqual(log, [['move', 0, -1], ['hold', 0, -1], ['hold', null]]);
+  pointer(surface, 'pointerup'); // a late lift does nothing
+  assert.equal(log.filter((l) => l[0] === 'hold' && l[1] === null).length, 1);
+  assert.equal(log.filter((l) => l[0] === 'move').length, 1);
+});
+
+test('losing the capture, or the focus, lets go of a walk, once', (t) => {
+  for (const [type, target] of [['lostpointercapture', 'surface'], ['blur', 'window']]) {
+    const { log, surface } = touchSetup(t);
+    pointer(surface, 'pointerdown');
+    t.mock.timers.tick(300);
+    (target === 'surface' ? surface : window).dispatchEvent(new Event(type));
+    assert.deepEqual(log.slice(2), [['hold', null]], type);
+    pointer(surface, 'pointerup'); // and the lift that follows
+    (target === 'surface' ? surface : window).dispatchEvent(new Event(type));
+    assert.equal(log.filter((l) => l[0] === 'hold' && l[1] === null).length, 1, type);
+    assert.equal(log.filter((l) => l[0] === 'move').length, 1, type);
+  }
+});
+
+test('the lift after a normal lift-and-capture-release is not counted twice', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  pointer(surface, 'pointerup');
+  surface.dispatchEvent(new Event('lostpointercapture')); // browsers send this after every lift
+  assert.deepEqual(log, [['move', 0, -1]]);
+});
+
+test('unbinding during a press lets go of the walk and stops the timer', (t) => {
+  const first = touchSetup(t);
+  pointer(first.surface, 'pointerdown');
+  t.mock.timers.tick(300);
+  first.unbind();
+  assert.deepEqual(first.log.slice(2), [['hold', null]]);
+
+  const second = touchSetup(t);
+  pointer(second.surface, 'pointerdown');
+  second.unbind();
+  t.mock.timers.tick(1000);
+  assert.deepEqual(second.log, [], 'the timer never fires after unbinding');
+  pointer(second.surface, 'pointerdown');
+  assert.deepEqual(second.log, []);
+});
+
+test('a second finger is ignored while the first is down', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown', { pointerId: 1 });
+  pointer(surface, 'pointerdown', { pointerId: 2, isPrimary: false, clientX: 10 });
+  pointer(surface, 'pointerup', { pointerId: 2, isPrimary: false, clientX: 300 });
+  assert.deepEqual(log, []);
+  t.mock.timers.tick(300);
+  pointer(surface, 'pointerup', { pointerId: 1 });
+  assert.deepEqual(log, [['move', 0, -1], ['hold', 0, -1], ['hold', null]]);
+});
+
+test('a lift that never came does not leave the next press ignored or the walk stuck', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(300);
+  pointer(surface, 'pointerdown', { pointerId: 7 }); // a new finger, the old lift was lost
+  assert.deepEqual(log.slice(2), [['hold', null]]);
+  pointer(surface, 'pointerup', { pointerId: 7 });
+  assert.deepEqual(log.slice(3), [['move', 0, -1]], 'and the new press is a tap');
+});
+
+test('the mouse works the same: kept down it walks, a click is a step', (t) => {
+  const { log, surface } = touchSetup(t);
+  pointer(surface, 'pointerdown', { pointerType: 'mouse' });
+  pointer(surface, 'pointerup', { pointerType: 'mouse' });
+  assert.deepEqual(log, [['move', 0, -1]]);
+  log.length = 0;
+  pointer(surface, 'pointerdown', { pointerType: 'mouse' });
+  t.mock.timers.tick(300);
+  pointer(surface, 'pointerup', { pointerType: 'mouse' });
+  assert.deepEqual(log, [['move', 0, -1], ['hold', 0, -1], ['hold', null]]);
+});
+
+test('the pointer is captured, and a pointer that cannot be captured still works', (t) => {
+  const { log, surface } = touchSetup(t);
+  const captured = [];
+  surface.setPointerCapture = (id) => captured.push(id);
+  pointer(surface, 'pointerdown', { pointerId: 4 });
+  assert.deepEqual(captured, [4]);
+  pointer(surface, 'pointerup', { pointerId: 4 });
+
+  surface.setPointerCapture = () => {
+    throw new Error('InvalidStateError');
+  };
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(300);
+  pointer(surface, 'pointerup');
+  assert.deepEqual(log, [['move', 0, -1], ['move', 0, -1], ['hold', 0, -1], ['hold', null]]);
+});
+
+test('a long press does not open the browser menu, but a right click on a mouse still does', (t) => {
+  const { surface } = touchSetup(t);
+  assert.equal(pointer(surface, 'contextmenu').defaultPrevented, false, 'nothing pressed');
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(300);
+  assert.equal(pointer(surface, 'contextmenu').defaultPrevented, true);
+  pointer(surface, 'pointerup');
+  assert.equal(pointer(surface, 'contextmenu').defaultPrevented, false, 'after the lift');
+  pointer(surface, 'pointerdown', { pointerType: 'mouse' });
+  assert.equal(pointer(surface, 'contextmenu', { pointerType: 'mouse' }).defaultPrevented, false);
+});
+
+test('the real game: a long press walks the whole way at the game pace, and the lift stops it', (t) => {
+  const game = createGame({ seed: 5 });
+  for (const lane of game.state.level.lanes) {
+    for (const k of ['ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[k]) lane[k] = [];
+  }
+  const { surface } = touchSetup(t, { onMove: (dc, dr) => game.move(dc, dr), onHold: (dc, dr) => game.hold(dc, dr) });
+  const run = (seconds) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) game.step(1 / 60);
+  };
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(300);
+  assert.equal(game.state.player.row, ROWS - 2, 'the first step comes with the hold');
+  run(1.05);
+  assert.equal(game.state.player.row, ROWS - 7);
+  pointer(surface, 'pointerup');
+  run(2);
+  assert.equal(game.state.player.row, ROWS - 7);
 });
