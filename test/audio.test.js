@@ -11,9 +11,10 @@ test('cue picker maps each game event to a distinct sound cue', () => {
   const cues = createCuePicker({ now: () => (now += 2000) });
 
   assert.equal(cues.pick('hop', undefined, playState), 'hop');
-  assert.equal(cues.pick('hit', 'rickshaw', playState), 'horn');
-  assert.equal(cues.pick('hit', 'buggy', playState), 'horn');
-  assert.equal(cues.pick('hit', 'cycle', playState), 'bell');
+  for (const kind of ['cycle', 'rickshaw', 'buggy', 'scooter']) {
+    assert.equal(cues.pick('traffic', { kind }, playState), kind === 'cycle' ? 'bell' : 'horn');
+    assert.equal(cues.pick('hit', kind, playState), 'hit');
+  }
   assert.equal(cues.pick('hit', 'dog', playState), 'bark');
   assert.equal(cues.pick('hit', 'monkey', playState), 'monkey');
   assert.equal(cues.pick('hit', 'jogger', playState), 'hit');
@@ -56,9 +57,34 @@ test('each snack plays its own sound in a real game', () => {
 
 test('a hit plays one sound', () => {
   const by = (kind) => soundsOn({ kind, dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0, look: 0 }] });
-  assert.deepEqual(by('rickshaw'), ['hop', 'horn']);
-  assert.deepEqual(by('cycle'), ['hop', 'bell']);
+  assert.deepEqual(by('rickshaw'), ['hop', 'hit']);
+  assert.deepEqual(by('cycle'), ['hop', 'hit']);
   assert.deepEqual(by('jogger'), ['hop', 'hit']);
+});
+
+test('bells and horns share a cooldown without silencing a hit', () => {
+  let now = 0;
+  const cues = createCuePicker({ now: () => now });
+  const warn = (kind) => cues.pick('traffic', { kind }, playState);
+  assert.equal(warn('cycle'), 'bell');
+  now = COOLDOWNS.traffic - 1;
+  assert.equal(warn('scooter'), null);
+  assert.equal(cues.pick('hit', 'cycle', playState), 'hit');
+  now++;
+  assert.equal(warn('buggy'), 'horn');
+  assert.equal(warn('cycle'), null);
+});
+
+test('silent warnings do not consume the next audible warning', () => {
+  const cues = createCuePicker({ now: () => 0 });
+  const warn = (state, hidden) => cues.pick('traffic', { kind: 'cycle' }, state, hidden);
+  for (const mode of ['ready', 'won', 'over']) assert.equal(warn({ mode }), null);
+  assert.equal(warn({ ...playState, paused: true }), null);
+  assert.equal(warn(playState, true), null);
+  cues.setMuted(true);
+  assert.equal(warn(playState), null);
+  cues.setMuted(false);
+  assert.equal(warn(playState), 'bell');
 });
 
 test('nothing plays before first move, while paused, hidden, or muted', () => {

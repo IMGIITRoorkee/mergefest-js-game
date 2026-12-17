@@ -8,25 +8,10 @@ import { fitCanvas } from './engine/canvas.js';
 import { themeColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
+import { loadBest, settleBest } from './best.js';
 
-const BEST_KEY = 'cross-to-the-mess:best';
 const MUTE_KEY = 'cross-to-the-mess:muted';
-
-function loadBest() {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(best) {
-  try {
-    localStorage.setItem(BEST_KEY, String(best));
-  } catch {
-    // Private mode or storage turned off: the best score lasts this visit only.
-  }
-}
+const storage = () => localStorage;
 
 function loadMuted() {
   try {
@@ -81,11 +66,16 @@ class CrossToTheMess extends HTMLElement {
 
     const game = createGame({
       seed,
-      best: loadBest(),
+      best: loadBest(storage),
       onEvent(type, data) {
+        if (type === 'over') {
+          // Another tab may have saved a higher best while this one was open.
+          Object.assign(data, settleBest(storage, data.best, data.newBest));
+          game.state.best = data.best;
+        }
         announcer.handle(type, data);
-        const cue = cues.pick(type, data, game.state, document.hidden);
-        if (cue) synth.play(cue);
+        const cue = cues.pick(type, data, game.state, document.hidden || !visible);
+        if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
           view.hideToast();
@@ -102,7 +92,6 @@ class CrossToTheMess extends HTMLElement {
           view.hideOverlay();
           view.canvas.focus();
         } else if (type === 'over') {
-          saveBest(data.best);
           view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
         syncLoop();
@@ -118,6 +107,7 @@ class CrossToTheMess extends HTMLElement {
     const input = {
       surface: view.canvas,
       onMove: (dc, dr) => game.move(dc, dr),
+      onHold: (dc, dr) => game.hold(dc, dr),
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
     };
 
@@ -157,6 +147,7 @@ class CrossToTheMess extends HTMLElement {
       if (!inView && unbind) {
         unbind();
         unbind = null;
+        synth.silence();
       }
       if (inView && !game.state.paused && !finalFrameReached()) loop.start();
       else loop.stop();
