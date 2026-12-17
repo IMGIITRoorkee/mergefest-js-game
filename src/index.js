@@ -8,6 +8,7 @@ import { fitCanvas } from './engine/canvas.js';
 import { themeColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
+import { loadRun, saveRun, clearRun } from './progress.js';
 
 const BEST_KEY = 'cross-to-the-mess:best';
 const MUTE_KEY = 'cross-to-the-mess:muted';
@@ -55,8 +56,24 @@ class CrossToTheMess extends HTMLElement {
     const announcer = createAnnouncer(view.announce);
     this.style.setProperty('--accent', themeColor(this.getAttribute('theme')));
 
+    
     const seedAttr = Number(this.getAttribute('seed'));
-    const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
+
+    const fixedSeed = Number.isFinite(seedAttr) && seedAttr > 0
+      ? seedAttr >>> 0
+      : null;
+
+    let savedRun = loadRun(fixedSeed);
+
+    let seed;
+
+    if (savedRun) {
+      seed = savedRun.seed;
+    } else if (fixedSeed !== null) {
+      seed = fixedSeed;
+    } else {
+      seed = Math.floor(Math.random() * 2147483646) + 1;
+    }
 
     const cues = createCuePicker({ muted: loadMuted() });
     const synth = createSynth();
@@ -81,6 +98,10 @@ class CrossToTheMess extends HTMLElement {
 
     const game = createGame({
       seed,
+      day: savedRun?.day,
+      score: savedRun?.score,
+      lives: savedRun?.lives,
+      usedLifeRows: savedRun?.usedLifeRows,
       best: loadBest(),
       onEvent(type, data) {
         announcer.handle(type, data);
