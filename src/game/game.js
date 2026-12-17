@@ -98,10 +98,21 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     emit('resume');
   }
 
+  // Would a step this way actually move the student? Off the board or into a
+  // tree or landmark it wouldn't, and that must not start the day's clock.
+  function canStep(dc, dr) {
+    const col = state.player.col + dc;
+    const row = state.player.row + dr;
+    return col >= 0 && col < COLS && row >= 0 && row < ROWS && !blockerAt(state.level.lanes[row], col);
+  }
+
   function move(dc, dr) {
     if (state.paused) return;
-    if (state.mode === 'ready') start();
-    if (state.mode !== 'play' || state.hurt > 0) return;
+    // Waiting to start: only a real step starts the day. A press against the
+    // edge or a tree is still handled below (ignored or bumped), but the
+    // clock stays put.
+    if (state.mode === 'ready' && canStep(dc, dr)) start();
+    if ((state.mode !== 'play' && state.mode !== 'ready') || state.hurt > 0) return;
 
     const p = state.player;
     if (p.hop < 1) {

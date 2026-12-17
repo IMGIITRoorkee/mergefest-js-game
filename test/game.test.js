@@ -270,6 +270,29 @@ test('pause does nothing while waiting to start', () => {
   assert.equal(game.state.paused, false);
 });
 
+test('a press against the edge or a tree does not start the day', () => {
+  for (const day of [1, 2]) {
+    const events = [];
+    const game = createGame({ seed: 5, day, onEvent: (type) => events.push(type) });
+    emptyBoard(game);
+    game.move(0, 1); // off the bottom of the board
+    run(game, 2);
+    assert.equal(game.state.mode, 'ready');
+    assert.equal(game.state.clock, 0);
+    game.state.level.lanes[ROWS - 2] = { type: 'grass', trees: [START.col], blocks: [], tufts: [] };
+    game.move(0, -1); // into a tree
+    run(game, 2);
+    assert.equal(game.state.mode, 'ready');
+    assert.equal(game.state.clock, 0);
+    assert.ok(!events.includes('start'));
+    game.state.level.lanes[ROWS - 2].trees = [];
+    game.move(0, -1); // a real step starts it
+    run(game, 0.2);
+    assert.equal(game.state.mode, 'play');
+    assert.ok(game.state.clock > 0);
+  }
+});
+
 test('the mess shuts after its countdown, but the run goes on', () => {
   const events = [];
   const game = createGame({ seed: 5, onEvent: (type) => events.push(type) });
