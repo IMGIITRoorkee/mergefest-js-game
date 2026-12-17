@@ -139,22 +139,50 @@ class CrossToTheMess extends HTMLElement {
       },
     });
 
+
     let visible = false;
     let unbind;
-    function syncLoop() {
+    let restoreGameFocus = false;
+
+    function syncInput() {
       const inView = visible && !document.hidden;
-      if (inView && !unbind) unbind = bindInput(input);
-      if (!inView && unbind) {
+
+      if (inView) {
+        if (!unbind) {
+          unbind = bindInput(input);
+        }
+
+        if (restoreGameFocus) {
+          input.surface.focus({ preventScroll: true });
+          restoreGameFocus = false;
+        }
+
+        return;
+      }
+
+      if (unbind) {
+        restoreGameFocus =
+          input.surface.getRootNode().activeElement === input.surface;
+
         unbind();
         unbind = null;
         synth.silence();
       }
-      if (inView && !game.state.paused && !finalFrameReached()) loop.start();
-      else loop.stop();
     }
 
+    function syncLoop() {
+      const inView = visible && !document.hidden;
+
+      if (inView && !game.state.paused && !finalFrameReached()) {
+        loop.start();
+      } else {
+        loop.stop();
+      }
+    }
+    
     const observer = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
+      syncInput();
       syncLoop();
     });
     observer.observe(view.canvas);
@@ -164,6 +192,7 @@ class CrossToTheMess extends HTMLElement {
         game.pause();
         synth.suspend();
       }
+      syncInput();
       syncLoop();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);

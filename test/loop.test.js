@@ -143,8 +143,9 @@ test('scrolling off screen prevents moves and queued input until the board retur
 });
 
 test('scrolling off screen lets go of a held key, and coming back needs a fresh press', async (t) => {
-  const { board, intersect } = await mountBoard(t);
+  const { board, canvas, intersect } = await mountBoard(t);
   const { state } = board.game;
+
   function key(type) {
     const e = new Event(type, { cancelable: true });
     e.code = 'ArrowUp';
@@ -152,15 +153,29 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
   }
 
   intersect(true);
+  canvas.focus();
   key('keydown');
   assert.deepEqual(state.held, [0, -1]);
+
   intersect(false);
   assert.equal(state.held, null);
+
+  key('keyup'); // Key release happens while the board is away.
+
   intersect(true);
-  assert.equal(state.held, null, 'the key from before does not start walking again');
-  key('keyup'); // let go while the board was away: nobody heard it
+  assert.equal(
+    canvas.getRootNode().activeElement,
+    canvas,
+    'canvas focus should be restored when the board comes back'
+  );
+  assert.equal(state.held, null, 'the old key should not start walking again');
+  assert.equal(state.mode, 'play', 'game should be in play mode');
+  assert.equal(state.paused, false, 'game should not be paused');
+  assert.equal(state.hurt, 0, 'game should not be hurt');
+  assert.equal(state.holdLock, false, 'hold should not be locked');
   key('keydown');
-  assert.deepEqual(state.held, [0, -1], 'a fresh press holds again');
+  assert.deepEqual(state.held, [0, -1], 'a fresh press should hold again');
+
   board.disconnectedCallback();
   assert.equal(state.held, null);
 });

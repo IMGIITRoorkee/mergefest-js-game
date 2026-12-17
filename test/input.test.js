@@ -5,12 +5,33 @@ import { createGame } from '../src/game/game.js';
 import { ROWS } from '../src/game/config.js';
 
 // A bound input with a fake window and board, and a log of what it told the game.
-let binds = 0; // a test may bind more than once; the fake window goes with the last
+class FakeSurface extends EventTarget {
+  constructor() {
+    super();
+    this.activeElement = null;
+  }
+
+  getRootNode() {
+    return this;
+  }
+
+  focus() {
+    this.activeElement = this;
+  }
+
+  blur() {
+    this.activeElement = null;
+    this.dispatchEvent(new Event('blur'));
+  }
+}
+
+let binds = 0;
 function setup(t, extra = {}) {
   globalThis.window ??= new EventTarget();
   binds++;
   const log = [];
-  const surface = new EventTarget();
+  const surface = new FakeSurface();
+  surface.focus();
   const unbind = bindInput({
     surface,
     onMove: (dc, dr) => log.push(['move', dc, dr]),
