@@ -1,5 +1,5 @@
 import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
-import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle } from './level.js';
+import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
 import { CANTEEN } from '../data/menus.js';
@@ -16,7 +16,7 @@ import { nightSays } from '../data/nights.js';
 //
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
-const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4 };
+const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
 export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
@@ -354,16 +354,22 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       return;
     }
     if (state.safe > 0) state.safe -= dt;
-    if (state.safe <= 0) {
-      // Switch lanes halfway across the drawn hop. Sideways hits use the exact column.
-      const pos = playerPosition(p);
-      const row = Math.round(pos.row);
-      const lane = state.level.lanes[row];
-      const thing = hitAt(lane, pos.col);
-      if (thing) {
-        Object.assign(p, { col: pos.col, row, hop: 1 });
-        hit(lane, thing);
-      }
+    // Switch lanes halfway across the drawn hop. Sideways hits use the exact column.
+    const pos = playerPosition(p);
+    const row = Math.round(pos.row);
+    const lane = state.level.lanes[row];
+    const thing = state.safe <= 0 && hitAt(lane, pos.col);
+    if (thing) {
+      Object.assign(p, { col: pos.col, row, hop: 1 });
+      hit(lane, thing);
+      return;
+    }
+    const traffic = approachingTraffic(state.level.lanes, row, pos.col);
+    if (traffic) {
+      const { vehicle, pass, kind, dir, seconds } = traffic;
+      vehicle.warned = pass;
+      addFx('traffic', pos.col + 0.5, traffic.row + 0.5, { dir, life: Math.min(seconds, FX_LIFE.traffic) });
+      emit('traffic', { kind, dir, row: traffic.row, seconds });
     }
   }
 
