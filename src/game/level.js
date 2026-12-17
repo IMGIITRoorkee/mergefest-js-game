@@ -14,6 +14,7 @@ export const SPAN = COLS + Math.max(4, LONGEST);
 const WRAP_LEFT = -LONGEST;
 const WRAP_RIGHT = WRAP_LEFT + SPAN;
 const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
+export const SPEED_RANGE = [0.85, 1.15]; // each lane's speed is its kind's, times something in here
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
 
@@ -47,7 +48,7 @@ export function generateDay(day, seed) {
       const guest = own.find((g) => KINDS[g].joins === kind);
       lane.kind = kind;
       lane.dir = dir;
-      lane.speed = k.speed * diff.speed * rng.range(0.85, 1.15);
+      lane.speed = k.speed * diff.speed * rng.range(...SPEED_RANGE);
       lane.ents = fillLane(rng, k, guest, diff.gap);
       if (k.naps) lane.nap = { sleeping: rng.next() < 0.5, timer: rng.range(0.5, 2) };
     }
@@ -141,7 +142,7 @@ function placeCrowd(rng, lanes, diff) {
   const lane = lanes.find((l) => l.type === 'field');
   lane.kind = 'crowd';
   lane.dir = rng.next() < 0.5 ? 1 : -1;
-  lane.speed = k.speed * diff.speed * rng.range(0.85, 1.15);
+  lane.speed = k.speed * diff.speed * rng.range(...SPEED_RANGE);
   lane.ents = fillLane(rng, k, null, diff.gap).slice(0, k.most);
   lane.ents.forEach((e, i) => (e.dir = i % 2 ? -lane.dir : lane.dir));
 }
