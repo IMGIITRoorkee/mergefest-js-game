@@ -1,6 +1,6 @@
 import { COLS, ROWS, WIN_PAUSE } from './game/config.js';
-import { playerPosition } from './game/game.js';
-import { drawSnack, drawKnocked, drawFx, drawBanner } from './sprites/effects.js';
+import { playerPosition, rushMeter } from './game/game.js';
+import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
 import { drawPuddle, drawRain, drawNotes, createDark, litSpots, hasHeadlight } from './sprites/nights.js';
@@ -29,6 +29,7 @@ export function createRenderer(canvas) {
   let size = { width: 0, height: 0, dpr: 1 };
   const cam = { x: 0, y: 0, level: null };
   const knock = { at: null, start: 0 };
+  const rushUp = { mult: 1, at: -9 };
   let background, vignette;
   let campusLevel, closed;
   const vehicles = new Map();
@@ -253,6 +254,13 @@ export function createRenderer(canvas) {
     ctx.globalCompositeOperation = 'source-over';
     if (night === 'thomso') inTiles(ctx, T, 0, lanes.findIndex((l) => l.type === 'field'), false, () => drawNotes(ctx, now, still));
     for (const f of state.fx) drawFx(ctx, T, f);
+    const meter = !dinner && !state.hurtAt && rushMeter(state.rush, state.clock);
+    if (meter) {
+      if (meter.mult > rushUp.mult) rushUp.at = now;
+      const pop = still ? 0 : Math.max(0, 1 - (now - rushUp.at) / 0.25);
+      drawRush(ctx, px * T, py * T, ox * T, (ox + viewCols) * T, T, meter, pop);
+    }
+    rushUp.mult = meter ? meter.mult : 1;
     if (dinner) drawDinnerText(ctx, T, COLS, eaten, state.meal, still);
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);

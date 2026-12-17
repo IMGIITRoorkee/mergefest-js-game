@@ -6,7 +6,7 @@ const CSS = `
 *{box-sizing:border-box;min-width:0}
 .board{position:relative;height:var(--board-height,clamp(360px,calc(100svh - 260px),900px));border-radius:var(--radius);overflow:hidden;background:#233d3c;box-shadow:0 0 0 1px var(--line),0 2px 4px 0 rgba(34,36,38,.12),0 2px 10px 0 rgba(34,36,38,.15)}
 .board:focus-within{box-shadow:0 0 0 2px var(--accent),0 2px 10px 0 rgba(34,36,38,.15)}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
 .chips{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .left{display:flex;align-items:center;gap:6px}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
