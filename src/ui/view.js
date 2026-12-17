@@ -1,4 +1,5 @@
 import { timeText } from '../game/game.js';
+import { SOON } from '../game/config.js';
 
 const CSS = `
 :host{--accent:#6435c9;--ink:rgba(0,0,0,.87);--mute:rgba(0,0,0,.6);--line:rgba(34,36,38,.15);--soft:#f9fafb;--red:#db2828;--radius:.28571429rem;display:block;color:var(--ink);font:15px/1.4285em Lato,"Helvetica Neue",Arial,Helvetica,sans-serif}
@@ -7,11 +8,16 @@ const CSS = `
 .board:focus-within{box-shadow:0 0 0 2px var(--accent),0 2px 10px 0 rgba(34,36,38,.15)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .chips{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.left{display:flex;align-items:center;gap:6px}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .closing.soon{background:rgba(214,69,69,.9);animation:beat 1s ease-in-out infinite}
 .closing.shut{background:rgba(214,69,69,.9)}
 @keyframes beat{50%{transform:scale(1.06)}}
 .chip{display:inline-flex;align-items:center;gap:10px;padding:4px 12px;border-radius:999px;background:rgba(14,12,34,.72);color:#fff;font-weight:700;font-size:15px;line-height:1.6;white-space:nowrap}
+.mute{border:0;cursor:pointer;pointer-events:auto;padding:6px 10px;font:inherit;min-height:32px}
+.mute:hover{background:rgba(14,12,34,.9)}
+.mute svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.mute[aria-pressed="true"] .wave,.mute:not([aria-pressed="true"]) .off{display:none}
 .watch{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;margin-right:-4px}
 .chip .late{color:#ff8a80}
 .lives{display:flex;gap:4px}
@@ -19,6 +25,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .lives i.on{background:#fff;box-shadow:0 0 0 2px var(--accent)}
 .toast{position:absolute;left:50%;top:96px;width:max-content;max-width:calc(100% - 24px);margin:0;padding:.7em 1em;border-radius:var(--radius);background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 10px rgba(0,0,0,.25);font-size:14px;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-6px);transition:opacity .2s,transform .2s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.live{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}
 .overlay[hidden]{display:none}
 .card{max-width:320px;padding:1.25rem 1.5rem;border-radius:var(--radius);background:#fff;box-shadow:0 1px 3px 0 #d4d4d5,0 0 0 1px #d4d4d5;text-align:center}
@@ -35,26 +42,52 @@ const HTML = `
 <div class="board">
   <canvas data-el="canvas" tabindex="0" role="img" aria-label="Campus at night: the start at the bottom, the mess at the top, and in between roads, dirt tracks, footpaths and LBS ground, with cycles, e-rickshaws, dogs, joggers and monkeys, and campus buildings in the way."></canvas>
   <div class="chips">
-    <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
+    <div class="left">
+      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
+      <button class="chip mute" type="button" data-el="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2h2.5l3.5-2.8v9.2L5 9.8H2.5z"/><path class="wave" d="M11 5.6a3.4 3.4 0 0 1 0 4.8M12.8 4a5.6 5.6 0 0 1 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
+    </div>
     <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img"></span><b class="score" data-el="score" aria-label="Score">0</b></span>
       <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
     </div>
   </div>
-  <p class="toast" data-el="toast" role="status" aria-live="polite"></p>
+  <p class="toast" data-el="toast" aria-hidden="true"></p>
+  <p class="live" data-el="live" role="status" aria-live="polite"></p>
   <div class="overlay" data-el="overlay" hidden>
     <div class="card"><h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p><button class="btn" type="button" data-el="overlay-btn"></button></div>
   </div>
 </div>
 `;
 
+// Share the constructed sheet across games without requiring inline styles.
+let sheet;
+
+function mountView(root) {
+  if (!('adoptedStyleSheets' in root) || typeof CSSStyleSheet.prototype.replaceSync !== 'function') {
+    // Older browsers can still play on pages that allow inline styles.
+    root.innerHTML = `<style>${CSS}</style>${HTML}`;
+    return;
+  }
+
+  if (!sheet) {
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+  }
+  // Reconnecting the element reuses its shadow root and adopted sheets.
+  if (!root.adoptedStyleSheets.includes(sheet)) {
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  }
+  root.innerHTML = HTML;
+}
+
 // The DOM around the canvas: stopwatch, lives and score on top of the board,
 // messages, pause and game-over cards.
 export function createView(root) {
-  root.innerHTML = `<style>${CSS}</style>${HTML}`;
+  mountView(root);
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
   const el = {
     canvas: $('canvas'),
+    muteButton: $('mute'),
     overlayButton: $('overlay-btn'),
   };
   let lastHud = '';
@@ -74,13 +107,19 @@ export function createView(root) {
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
       closing.textContent = level.closed ? 'Mess closed: canteen' : `Mess closes in ${left}s`;
-      closing.classList.toggle('soon', !level.closed && left <= 5);
+      closing.classList.toggle('soon', !level.closed && left <= SOON);
       closing.classList.toggle('shut', level.closed);
       const lives = $('lives');
       lives.innerHTML = '<i></i><i></i><i></i>';
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
       lives.setAttribute('aria-label', `${state.lives} lives left`);
       $('score').textContent = String(state.score);
+    },
+
+    // Text for screen readers only. It's the one live region on the board, so
+    // messages can't compete; src/ui/announcer.js decides what goes in and when.
+    announce(text) {
+      $('live').textContent = text;
     },
 
     // A message that stays up until the next toast, like "press a key to start".
@@ -122,6 +161,11 @@ export function createView(root) {
 
     hideOverlay() {
       $('overlay').hidden = true;
+    },
+
+    setMuted(muted) {
+      el.muteButton.setAttribute('aria-pressed', String(muted));
+      el.muteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
     },
 
     destroy() {
