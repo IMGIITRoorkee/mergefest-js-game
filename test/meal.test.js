@@ -57,11 +57,11 @@ test('the spoon is only used for food you eat with one', () => {
 });
 
 test('the same seed still serves the same dinners', () => {
-  // What these seeds served before plates had parts.
+  // What these seeds served before plates had parts (on main after #54).
   const before = {
-    1: ['veg biryani', 'kheer', 'kheer', 'rajma chawal', 'malai kofta', 'aloo paratha'],
-    42: ['gulab jamun', 'dal makhani', 'pav bhaji', 'rajma chawal', 'chole bhature', 'dal makhani'],
-    2026: ['malai kofta', 'malai kofta', 'kheer', 'pav bhaji', 'egg curry', 'malai kofta'],
+    1: ['veg biryani', 'kheer', 'egg curry', 'rajma chawal', 'kadhi chawal', 'dal makhani'],
+    42: ['gulab jamun', 'dal makhani', 'pav bhaji', 'egg curry', 'rajma chawal', 'egg curry'],
+    2026: ['malai kofta', 'malai kofta', 'chole bhature', 'paneer butter masala', 'dal makhani', 'malai kofta'],
   };
   for (const [seed, menus] of Object.entries(before)) {
     assert.deepEqual([1, 2, 3, 4, 5, 6].map((day) => generateDay(day, Number(seed)).menu), menus);
