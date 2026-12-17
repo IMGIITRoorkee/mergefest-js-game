@@ -96,7 +96,7 @@ export function litSpots(lanes, rows) {
 }
 
 export function hasHeadlight(lane) {
-  return lane.kind === 'rickshaw' || lane.kind === 'scooter';
+  return lane.kind === 'rickshaw' || lane.kind === 'scooter' || lane.kind === 'delivery';
 }
 
 // The dark of a power cut, with soft clear areas at `spots`. It's made on its
