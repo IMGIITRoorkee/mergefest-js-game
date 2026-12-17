@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
@@ -9,6 +9,11 @@ import { nightSays } from '../data/nights.js';
 // The rules of the game, with no drawing and no DOM, so they can be tested.
 // Modes: ready (traffic runs, waiting for the first move), play, won (eating),
 // over (out of lives).
+//
+// A paused run doesn't carry on at once: `state.countdown` counts down from
+// COUNTDOWN first, with the traffic and the clock standing still and moves
+// ignored. Pausing during the countdown stops it, and the next one starts
+// from the top again.
 //
 // `state.clock` is a stopwatch from the first step of the day. The mess
 // shuts when it reaches level.closesAt; after that the student can still
@@ -22,6 +27,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   const state = {
     mode: 'ready',
     paused: false,
+    countdown: 0,
     day,
     lives: LIVES,
     score: 0,
@@ -56,6 +62,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     Object.assign(state, {
       mode: 'play',
       paused: false,
+      countdown: 0,
       day: 1,
       lives: LIVES,
       score: 0,
@@ -83,18 +90,30 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   function pause() {
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
+    state.countdown = 0;
     state.queued = null;
     emit('pause');
   }
 
+  // Starts the countdown; the run carries on when it reaches 0.
   function resume() {
     if (!state.paused) return;
     state.paused = false;
-    emit('resume');
+    state.countdown = COUNTDOWN;
+    emit('countdown', COUNTDOWN);
+  }
+
+  function countDown(dt) {
+    const shown = Math.ceil(state.countdown);
+    state.countdown = Math.max(0, state.countdown - dt);
+    const now = Math.ceil(state.countdown);
+    if (now === shown) return;
+    if (now > 0) emit('countdown', now);
+    else emit('resume');
   }
 
   function move(dc, dr) {
-    if (state.paused) return;
+    if (state.paused || state.countdown > 0) return;
     if (state.mode === 'ready') start();
     if (state.mode !== 'play' || state.hurt > 0) return;
 
@@ -301,6 +320,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function step(dt) {
     if (state.paused) return;
+    if (state.countdown > 0) return countDown(dt);
     advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
       if (Math.abs(row - state.player.row) <= 4) emit('wake');
     });
