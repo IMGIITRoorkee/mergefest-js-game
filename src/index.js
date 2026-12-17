@@ -34,14 +34,19 @@ function saveMuted(muted) {
 // Both attributes are optional. Leave out `seed` for a new campus every visit,
 // and `theme` to follow the visitor's Channel i theme colour.
 class CrossToTheMess extends HTMLElement {
+  static get observedAttributes() {
+    return ['theme'];
+  }
+
+  attributeChangedCallback(name, oldValue, newValue) {
+    if (name === 'theme' && oldValue !== newValue) this.updateTheme?.();
+  }
+
   connectedCallback() {
     if (this.teardown) return;
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
     const announcer = createAnnouncer(view.announce);
-    const accent = themeColor(this.getAttribute('theme'));
-    this.style.setProperty('--accent', accent);
-    this.style.setProperty('--accent-text', themeTextColor(accent));
 
     const seedAttr = Number(this.getAttribute('seed'));
     const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
@@ -110,6 +115,22 @@ class CrossToTheMess extends HTMLElement {
     });
 
     const renderer = createRenderer(view.canvas);
+    this.updateTheme = () => {
+      const color = themeColor(this.getAttribute('theme'));
+      this.style.setProperty('--accent', color);
+      this.style.setProperty('--accent-text', themeTextColor(color));
+      renderer.setAccent(color);
+      // Also repaint when the animation loop is paused or finished.
+      renderer.draw(game.state);
+    };
+    this.updateTheme();
+    const onStorage = (event) => {
+      if ((event.key === 'selectedColor' || event.key === null) &&
+          !this.hasAttribute('theme') && event.storageArea === localStorage) {
+        this.updateTheme();
+      }
+    };
+    window.addEventListener('storage', onStorage);
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
       renderer.draw(game.state);
@@ -193,6 +214,8 @@ class CrossToTheMess extends HTMLElement {
 
     this.game = game;
     this.teardown = () => {
+      window.removeEventListener('storage', onStorage);
+      this.updateTheme = null;
       observer.disconnect();
       observer.takeRecords();
       loop.stop();
