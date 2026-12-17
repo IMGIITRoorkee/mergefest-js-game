@@ -213,9 +213,11 @@ test('the hit that ends a run has no toast, so the next toast is an ordinary one
 
 test('walking into a tree never takes the place of another message', (t) => {
   const { game, heard, run } = setupGame(t);
+  game.move(0, -1); // a real step starts day 1 and queues its announcement
+  game.state.player.hop = 1; // let the test make the next input immediately
   const { level, player } = game.state;
   level.lanes[player.row - 1].trees = [player.col];
-  game.move(0, -1); // the first move: day 1 starts and the student bumps at once
+  game.move(0, -1); // the student bumps, but the day announcement stays queued
   run(1);
   assert.deepEqual(heard(), [`Day 1. ${level.bhawan} mess. ${CLOSES_IN.early} seconds.`]);
 });
