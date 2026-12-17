@@ -44,10 +44,10 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     fx: [],
   };
   const emit = (type, data) => onEvent(type, data);
-    let lastTick = Math.ceil(state.level.closesAt);
-    let announced = false; // has a `day` event gone out yet?
+  let lastTick = Math.ceil(state.level.closesAt);
+  let announced = false; // has a `day` event gone out yet?
 
-    function start() {
+  function start() {
     if (state.mode !== 'ready') return;
     state.mode = 'play';
     emit('start');
@@ -213,7 +213,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.banner = { text: says ? `${day}. ${says}` : day, age: 0, long: Boolean(says) };
   }
 
-    function emitDay(sooner = false) {
+  function emitDay(sooner = false) {
     announced = true;
     const { bhawan, closesAt, night } = state.level;
     const news = { day: state.day, bhawan, closesAt, sooner };
