@@ -6,7 +6,7 @@
 
 import { LIVES, ROWS } from './game/config.js';
 
-const RUN_KEY = 'cross-to-the-mess:run';
+export const RUN_KEY = 'cross-to-the-mess:run';
 const RUN_VERSION = 1;
 const MAX_AGE = 24 * 60 * 60 * 1000;
 
@@ -103,5 +103,29 @@ export function clearRun(runId) {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Check whether `runId` still owns the stored checkpoint.
+ * Returns 'owned', 'lost', or 'unavailable'.
+ */
+export function checkRunOwnership(runId, seed = null) {
+  let raw;
+  try {
+    raw = localStorage.getItem(RUN_KEY);
+  } catch {
+    return 'unavailable';
+  }
+
+  if (!raw) return 'lost';
+
+  try {
+    const run = JSON.parse(raw);
+    if (!isValidRun(run)) return 'lost';
+    if (seed !== null && run.seed !== seed) return 'lost';
+    return run.runId === runId ? 'owned' : 'lost';
+  } catch {
+    return 'lost';
   }
 }

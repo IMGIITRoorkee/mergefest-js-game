@@ -620,3 +620,220 @@ test('a higher best from another tab survives game over', async (t) => {
 
   board.close();
 });
+
+test('a newer tab taking ownership stops the older board', async (t) => {
+  const mount = await browser(t);
+  const boardA = mount('3');
+  boardA.game.start();
+
+  const boardB = mount('3');
+  boardB.click('overlay-btn');
+
+  const event = new Event('storage');
+  event.key = RUN;
+  window.dispatchEvent(event);
+
+  assert.equal(boardA.game.state.paused, true);
+  assert.equal(boardA.element('overlay').hidden, false);
+  assert.equal(boardA.element('overlay-btn').textContent, 'Reload');
+
+  assert.equal(boardB.game.state.paused, false);
+  assert.equal(boardB.element('overlay').hidden, true);
+
+  const tabBRunId = loadRun().runId;
+  const tabBLives = loadRun().lives;
+
+  // Late collision on the displaced board must not affect Tab B's checkpoint.
+  hit(boardA.game);
+  assert.equal(loadRun().runId, tabBRunId);
+  assert.equal(loadRun().lives, tabBLives);
+
+  boardA.close();
+  boardB.close();
+});
+
+test('reloading a displaced tab preserves the actual owner\'s remaining lives', async (t) => {
+  const mount = await browser(t);
+  const boardA = mount('3');
+  boardA.game.start();
+
+  const boardB = mount('3');
+  boardB.click('overlay-btn');
+
+  const event = new Event('storage');
+  event.key = RUN;
+  window.dispatchEvent(event);
+
+  hit(boardB.game);
+  assert.equal(loadRun().lives, 2);
+
+  boardA.close();
+  const reloadedA = mount('3');
+  assert.equal(reloadedA.game.state.lives, 2);
+  assert.match(reloadedA.element('overlay-text').textContent, /2 lives/);
+
+  reloadedA.close();
+  boardB.close();
+});
+
+test('delayed storage events cannot allow stale movement', async (t) => {
+  const mount = await browser(t);
+  const board = mount('3');
+  board.game.start();
+
+  const startRow = board.game.state.player.row;
+
+  // Replace checkpoint without dispatching a storage event.
+  saveRun(run({ runId: 'tab-b' }), true);
+
+  const keyEvent = new Event('keydown');
+  keyEvent.code = 'ArrowUp';
+  window.dispatchEvent(keyEvent);
+
+  assert.equal(board.game.state.paused, true);
+  assert.equal(board.element('overlay').hidden, false);
+  assert.equal(board.element('overlay-btn').textContent, 'Reload');
+  assert.equal(board.game.state.player.row, startRow);
+
+  board.close();
+});
+
+test('a deleted checkpoint prevents a paused board from resuming', async (t) => {
+  const mount = await browser(t);
+  const board = mount('3');
+  board.game.start();
+  board.game.pause();
+
+  localStorage.removeItem(RUN);
+  board.click('overlay-btn');
+
+  assert.equal(board.game.state.paused, true);
+  assert.equal(board.element('overlay').hidden, false);
+  assert.equal(board.element('overlay-btn').textContent, 'Reload');
+  assert.equal(loadRun(), null);
+
+  board.close();
+});
+
+test('a stale Start a new run button protects newer progress', async (t) => {
+  const mount = await browser(t);
+  let reloads = 0;
+  window.location = {
+    reload() {
+      reloads++;
+    },
+  };
+
+  saveRun(run(), true);
+  const board = mount();
+
+  saveRun(run({ runId: 'tab-b', lives: 1 }), true);
+  board.click('new-run-btn');
+
+  assert.equal(reloads, 1);
+  assert.equal(loadRun().runId, 'tab-b');
+  assert.equal(loadRun().lives, 1);
+
+  board.close();
+});
+
+test('a temporary storage read failure does not displace the player', async (t) => {
+  const mount = await browser(t);
+  const board = mount('3');
+  board.game.start();
+
+  const startRow = board.game.state.player.row;
+  const originalGetItem = localStorage.getItem.bind(localStorage);
+
+  localStorage.getItem = () => {
+    throw new Error('storage read blocked');
+  };
+
+  try {
+    const keyEvent = new Event('keydown');
+  keyEvent.code = 'ArrowUp';
+  window.dispatchEvent(keyEvent);
+  } finally {
+    localStorage.getItem = originalGetItem;
+  }
+
+  assert.equal(board.element('overlay').hidden, true);
+  assert.equal(board.game.state.paused, false);
+  assert.ok(board.game.state.player.row < startRow);
+
+  board.close();
+});
+
+test('a temporary storage write failure does not displace the player', async (t) => {
+  const mount = await browser(t);
+  const board = mount('3');
+  board.game.start();
+
+  const originalSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = () => {
+    throw new Error('quota exceeded');
+  };
+
+  try {
+    hit(board.game);
+  } finally {
+    localStorage.setItem = originalSetItem;
+  }
+
+  assert.equal(board.game.state.lives, 2);
+  assert.equal(board.element('overlay').hidden, true);
+  assert.equal(board.game.state.paused, false);
+
+  board.close();
+});
+
+test('storage recovery allows subsequent checkpoint saves', async (t) => {
+  const mount = await browser(t);
+  const board = mount('3');
+  board.game.start();
+
+  const originalSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = () => {
+    throw new Error('quota exceeded');
+  };
+
+  try {
+    hit(board.game);
+    assert.equal(board.game.state.lives, 2);
+  } finally {
+    localStorage.setItem = originalSetItem;
+  }
+
+  for (let i = 0; i < 120; i++) board.game.step(1 / 60);
+  hit(board.game);
+  assert.equal(board.game.state.lives, 1);
+  assert.equal(loadRun().lives, 1);
+
+  board.close();
+});
+
+test('storage recovery detects ownership taken by another tab', async (t) => {
+  const mount = await browser(t);
+  const board = mount('3');
+  board.game.start();
+
+  const originalGetItem = localStorage.getItem.bind(localStorage);
+  localStorage.getItem = () => {
+    throw new Error('storage read blocked');
+  };
+
+  // Another tab writes to the underlying storage while this tab's reads fail.
+  saveRun(run({ runId: 'tab-b' }), true);
+
+  localStorage.getItem = originalGetItem;
+  const keyEvent = new Event('keydown');
+  keyEvent.code = 'ArrowUp';
+  window.dispatchEvent(keyEvent);
+
+  assert.equal(board.game.state.paused, true);
+  assert.equal(board.element('overlay').hidden, false);
+  assert.equal(board.element('overlay-btn').textContent, 'Reload');
+  assert.equal(loadRun().runId, 'tab-b');
+
+  board.close();
+});

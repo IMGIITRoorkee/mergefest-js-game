@@ -8,7 +8,7 @@ import { fitCanvas } from './engine/canvas.js';
 import { themeColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
-import { loadRun, saveRun, clearRun } from './progress.js';
+import { RUN_KEY, loadRun, saveRun, clearRun, checkRunOwnership } from './progress.js';
 
 const BEST_KEY = 'cross-to-the-mess:best';
 const MUTE_KEY = 'cross-to-the-mess:muted';
@@ -70,6 +70,7 @@ class CrossToTheMess extends HTMLElement {
 
     let savedRun = loadRun(fixedSeed);
     let checkpoint = null;
+    let displaced = false;
     let seed;
 
     if (savedRun) {
@@ -86,7 +87,7 @@ class CrossToTheMess extends HTMLElement {
     view.setMuted(cues.isMuted());
 
     const unlockAudio = () => {
-      if (!cues.isMuted()) synth.unlock();
+      if (!displaced && !cues.isMuted()) synth.unlock();
     };
 
     window.addEventListener('keydown', unlockAudio);
@@ -115,6 +116,8 @@ class CrossToTheMess extends HTMLElement {
       best: loadBest(),
 
       onEvent(type, data) {
+        if (displaced) return;
+
         announcer.handle(type, data);
 
         const cue = cues.pick(type, data, game.state, document.hidden);
@@ -144,31 +147,35 @@ class CrossToTheMess extends HTMLElement {
 
           // A new or resumed run takes ownership of the checkpoint.
           checkpoint.runId = crypto.randomUUID();
-          saveRun(checkpoint, true);
+          if (!saveRun(checkpoint, true)) {
+            checkpoint = null;
+          }
 
         } else if (type === 'hit') {
-          if (game.state.lives > 0) {
+          if (game.state.lives > 0 && checkpoint) {
             checkpoint.lives = game.state.lives;
-            saveRun(checkpoint);
+            if (!persistCheckpoint()) return;
           }
 
         } else if (type === 'snack') {
-          if (data.lives !== undefined) {
+          if (data.lives !== undefined && checkpoint) {
             checkpoint.lives = game.state.lives;
             checkpoint.usedLifeRows.push(game.state.player.row);
-            saveRun(checkpoint);
+            if (!persistCheckpoint()) return;
           }
 
         } else if (type === 'arrive') {
           view.hideToast();
 
-          // Commit the next day before the dinner animation finishes.
-          checkpoint.day = game.state.day + 1;
-          checkpoint.score = game.state.score;
-          checkpoint.lives = game.state.lives;
-          checkpoint.usedLifeRows = [];
+          if (checkpoint) {
+            // Commit the next day before the dinner animation finishes.
+            checkpoint.day = game.state.day + 1;
+            checkpoint.score = game.state.score;
+            checkpoint.lives = game.state.lives;
+            checkpoint.usedLifeRows = [];
 
-          saveRun(checkpoint);
+            if (!persistCheckpoint()) return;
+          }
 
         } else if (type === 'toast') {
           view.toast(data);
@@ -222,10 +229,71 @@ class CrossToTheMess extends HTMLElement {
       renderer.draw(game.state);
     });
 
+    function ownsCheckpoint() {
+      if (!checkpoint) return true;
+      return checkRunOwnership(checkpoint.runId, fixedSeed) !== 'lost';
+    }
+
+    function persistCheckpoint() {
+      if (!checkpoint) return true;
+      if (saveRun(checkpoint)) return true;
+
+      // Only displace when another tab replaced or deleted the checkpoint.
+      if (checkRunOwnership(checkpoint.runId, fixedSeed) === 'lost') {
+        displaceRun();
+        return false;
+      }
+
+      return true;
+    }
+
+    function displaceRun() {
+      if (displaced) return;
+      displaced = true;
+      checkpoint = null;
+      savedRun = null;
+      game.pause();
+      synth.suspend();
+      view.hideToast();
+      view.newRunButton.hidden = true;
+      const message = 'This run is active in another tab or has ended.';
+      view.showOverlay('Run active elsewhere', message, 'Reload');
+      announcer.handle('toast', message);
+      syncLoop();
+    }
+
+    function isSavedRunStale() {
+      if (!savedRun) return false;
+      const latestRun = loadRun(fixedSeed);
+      return (
+        !latestRun ||
+        latestRun.runId !== savedRun.runId ||
+        latestRun.savedAt !== savedRun.savedAt
+      );
+    }
+
     const input = {
       surface: view.canvas,
-      onMove: (dc, dr) => game.move(dc, dr),
-      onPause: () => (game.state.paused ? game.resume() : game.pause()),
+      onMove: (dc, dr) => {
+        if (displaced) return;
+        if (!ownsCheckpoint()) {
+          displaceRun();
+          return;
+        }
+        game.move(dc, dr);
+      },
+      onPause: () => {
+        if (displaced) return;
+        if (game.state.paused) {
+          if (!ownsCheckpoint()) {
+            displaceRun();
+            return;
+          }
+          game.resume();
+        } else {
+          game.pause();
+        }
+      },
     };
 
     if (savedRun) {
@@ -261,6 +329,11 @@ class CrossToTheMess extends HTMLElement {
     }
 
     function startNewRun() {
+      if (isSavedRunStale()) {
+        window.location.reload();
+        return;
+      }
+
       savedRun = null;
       view.newRunButton.hidden = true;
 
@@ -274,15 +347,14 @@ class CrossToTheMess extends HTMLElement {
     }
 
     view.overlayButton.addEventListener('click', () => {
+      if (displaced) {
+        window.location.reload();
+        return;
+      }
+
       if (savedRun) {
         // Another tab may have updated or finished the saved run.
-        const latestRun = loadRun(fixedSeed);
-
-        if (
-          !latestRun ||
-          latestRun.runId !== savedRun.runId ||
-          latestRun.savedAt !== savedRun.savedAt
-        ) {
+        if (isSavedRunStale()) {
           window.location.reload();
           return;
         }
@@ -295,6 +367,10 @@ class CrossToTheMess extends HTMLElement {
         return;
 
       } else {
+        if (!ownsCheckpoint()) {
+          displaceRun();
+          return;
+        }
         game.resume();
       }
 
@@ -325,7 +401,7 @@ class CrossToTheMess extends HTMLElement {
 
     function syncLoop() {
       // Wait for the player to choose whether to resume the saved run.
-      const inView = visible && !document.hidden && !savedRun;
+      const inView = visible && !document.hidden && !savedRun && !displaced;
 
       if (inView && !unbind) {
         unbind = bindInput(input);
@@ -354,6 +430,9 @@ class CrossToTheMess extends HTMLElement {
       if (document.hidden) {
         game.pause();
         synth.suspend();
+      } else if (!displaced && checkpoint && !ownsCheckpoint()) {
+        displaceRun();
+        return;
       }
 
       syncLoop();
@@ -361,13 +440,17 @@ class CrossToTheMess extends HTMLElement {
 
     document.addEventListener('visibilitychange', onVisibilityChange);
 
-    // Keep the best score in sync with other tabs.
+    // Keep the best score and checkpoint ownership in sync with other tabs.
     function onStorageChange(event) {
       if (event.key === BEST_KEY) {
         const latestBest = loadBest();
 
         if (latestBest > game.state.best) {
           game.state.best = latestBest;
+        }
+      } else if (event.key === RUN_KEY || event.key === null) {
+        if (!displaced && checkpoint && !ownsCheckpoint()) {
+          displaceRun();
         }
       }
     }
