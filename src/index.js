@@ -144,6 +144,7 @@ class CrossToTheMess extends HTMLElement {
         if (finalFrameReached()) loop.stop();
       },
       draw: () => {
+        if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
         renderer.draw(game.state);
         view.hud(game.state);
       },

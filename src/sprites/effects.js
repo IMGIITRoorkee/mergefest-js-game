@@ -2,6 +2,7 @@ import { circle, ellipse, box } from './shapes.js';
 import { drawStudent } from './student.js';
 
 const FONT = 'Lato, "Helvetica Neue", Arial, sans-serif';
+const BANNER_GAP = 8; // px of clear space kept around the chips and the toast
 
 function star(ctx, x, y, r, fill) {
   ctx.fillStyle = fill;
@@ -163,9 +164,10 @@ export function drawFx(ctx, T, f) {
 }
 
 // "Day 2: Ganga mess", sliding in at the top of the board as a day starts.
-// Long text shrinks to fit a phone, and goes below the countdown and the toast
-// if it would end up under them.
-export function drawBanner(ctx, W, banner, accent) {
+// Long text shrinks to fit a phone. `keepOut` lists boxes in board px (the
+// chips, and the toast while it shows); the banner moves down until it clears
+// all of them.
+export function drawBanner(ctx, W, banner, accent, keepOut = []) {
   const { age, text } = banner;
   const inK = Math.min(1, age / 0.3);
   const outK = Math.max(0, (age - 1.9) / 0.5);
@@ -179,7 +181,19 @@ export function drawBanner(ctx, W, banner, accent) {
   ctx.font = `900 ${size}px ${FONT}`;
   const h = size * 2;
   const x = (W - w) / 2;
-  const top = banner.long && x + w > W - 160 ? 172 : 54;
+  let top = banner.long && x + w > W - 160 ? 172 : 54;
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const r of keepOut) {
+      const hits =
+        x < r.x + r.w + BANNER_GAP && x + w > r.x - BANNER_GAP &&
+        top < r.y + r.h + BANNER_GAP && top + h > r.y - BANNER_GAP;
+      if (hits) {
+        top = r.y + r.h + BANNER_GAP;
+        moved = true;
+      }
+    }
+  }
   const y = top + (1 - (1 - (1 - inK) ** 3)) * -40 - outK * 30;
   ctx.globalAlpha = inK * (1 - outK);
   box(ctx, x, y, w, h, h / 2, accent);

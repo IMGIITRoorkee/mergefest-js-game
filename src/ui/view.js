@@ -155,6 +155,24 @@ export function createView(root) {
       $('overlay').hidden = true;
     },
 
+    // Boxes on the board (px, the same units the canvas draws in) that the day
+    // banner must stay clear of: every chip, plus the toast while it shows.
+    keepOutRects() {
+      if (!root.querySelectorAll) return [];
+      const box = root.querySelector('.chips');
+      const rects = [...root.querySelectorAll('.chip')].map((c) => ({
+        x: box.offsetLeft + c.offsetLeft,
+        y: box.offsetTop + c.offsetTop,
+        w: c.offsetWidth,
+        h: c.offsetHeight,
+      }));
+      const t = $('toast');
+      if (t.classList.contains('on')) {
+        rects.push({ x: t.offsetLeft - t.offsetWidth / 2, y: t.offsetTop, w: t.offsetWidth, h: t.offsetHeight });
+      }
+      return rects;
+    },
+
     setMuted(muted) {
       el.muteButton.setAttribute('aria-pressed', String(muted));
       el.muteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');

@@ -30,6 +30,7 @@ export function createRenderer(canvas) {
   const cam = { x: 0, y: 0, level: null };
   const knock = { at: null, start: 0 };
   let accent = null;
+  let keepOut = [];
   let drawDark = null;
   const still = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -197,15 +198,16 @@ export function createRenderer(canvas) {
 
     if (state.banner) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';
-      drawBanner(ctx, W, state.banner, accent);
+      drawBanner(ctx, W, state.banner, accent, keepOut);
     }
   }
 
+
   return {
-    resize(next) {
-      size = next;
-      cam.level = null;
-    },
+    resize(next) { size = next; cam.level = null; },
     draw,
+    setKeepOut(rects) {
+      keepOut = rects;
+    },
   };
 }
