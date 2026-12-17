@@ -35,6 +35,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     queued: null,
     held: null,
     holdT: 0,
+    holdLock: false,
+    blocked: null,
     meal: null,
     hurt: 0,
     hurtAt: null,
@@ -76,6 +78,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       rush: { streak: 0, mult: 1, at: -9 },
       fx: [],
     });
+    stopHold();
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
     emit('start');
@@ -86,6 +89,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
     state.queued = null;
+    stopHold();
     emit('pause');
   }
 
@@ -112,29 +116,51 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function walk(dc, dr) {
     state.player.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
-    return go(dc, dr, false);
+    const result = go(dc, dr, false);
+    state.blocked = result === 'blocked' ? [dc, dr] : null;
+    return result;
   }
 
   // The direction a key or finger is being held in, or `hold(null)` once it
   // is let go. The press itself is a `move`; this only keeps the student
   // walking, one step every HOLD_STEP seconds of game time. The clock starts
   // at the press, and carries on if the same direction is reported again.
+  //
+  // A hit, a win, a pause, a restart or a new day stops the walking, and the
+  // hold stays locked until `hold(null)` says every key is up. So neither
+  // resuming nor pressing another key brings the walking back. A press that
+  // the game can't act on (paused, hurt, day over) starts nothing either.
   function hold(dc, dr) {
     if (dc === null || dc === undefined) {
-      state.held = null;
+      Object.assign(state, { held: null, holdT: 0, holdLock: false, blocked: null });
       return;
     }
+    if (state.holdLock || state.paused || state.mode !== 'play' || state.hurt > 0) return;
     const [hc, hr] = state.held || [];
     if (hc === dc && hr === dr) return;
     state.held = [dc, dr];
     state.holdT = 0;
   }
 
+  // Walking stops. If something is still held, it stays locked out until it
+  // is let go; if nothing is, the next press works at once.
+  function stopHold() {
+    if (state.held) state.holdLock = true;
+    Object.assign(state, { held: null, holdT: 0, blocked: null });
+  }
+
+  // True when the held direction ran into a tree, a landmark or the edge:
+  // no more tries until it changes or the key is pressed again.
+  function stalled() {
+    const [hc, hr] = state.held;
+    return Boolean(state.blocked) && state.blocked[0] === hc && state.blocked[1] === hr;
+  }
+
   // Called once per step, after the hop. A step that falls due while the
   // student is still hopping waits for the hop to end. It is never queued,
   // so holding can't pile up moves.
   function repeatHold(dt) {
-    if (!state.held || state.mode !== 'play' || state.hurt > 0) return;
+    if (!state.held || state.mode !== 'play' || state.hurt > 0 || stalled()) return;
     state.holdT += dt;
     if (state.holdT + 1e-9 < HOLD_STEP || state.player.hop < 1) return;
     // The step is paid for; any time it was late is kept, but never enough
@@ -173,7 +199,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const p = state.player;
     if (p.slide || !isPuddle(state.level.lanes[p.row], p.col)) return;
     addFx('splash', p.col + 0.5, p.row + 0.5);
-    go(p.col - p.fromCol, p.row - p.fromRow, true);
+    const [dc, dr] = [p.col - p.fromCol, p.row - p.fromRow];
+    if (go(dc, dr, true) === 'blocked') state.blocked = [dc, dr];
   }
 
   // The code sends a bump event every time the student walks into a tree or a
@@ -261,6 +288,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const bonus = late ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
     state.score += bonus;
     state.mode = 'won';
+    stopHold();
     state.wait = WIN_PAUSE;
     state.meal = {
       place: late ? 'canteen' : 'mess',
@@ -293,6 +321,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.safe = 0;
     state.furthest = START.row;
     state.queued = null;
+    stopHold();
     state.meal = null;
     state.fx = [];
     state.rush = { streak: 0, mult: 1, at: -9 };
@@ -309,6 +338,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const p = state.player;
     state.lives -= 1;
     state.queued = null;
+    stopHold();
     state.hurt = HURT_TIME;
     state.hurtAt = { col: p.col, row: p.row, face: p.face };
     state.shake = 0.35;
