@@ -118,6 +118,7 @@ class CrossToTheMess extends HTMLElement {
     const input = {
       surface: view.canvas,
       onMove: (dc, dr) => game.move(dc, dr),
+      onHold: (dc, dr) => game.hold(dc, dr),
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
     };
 

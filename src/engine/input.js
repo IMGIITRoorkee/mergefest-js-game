@@ -1,4 +1,6 @@
-// Keyboard, swipe, tap and on-screen buttons, all turned into one-step moves.
+// Keyboard, swipe, tap and on-screen buttons, all turned into one-step moves,
+// and a held key into "keep walking this way". How often to step is the
+// game's call, not this file's: key repeat is never counted.
 const KEYS = {
   ArrowUp: [0, -1],
   KeyW: [0, -1],
@@ -16,16 +18,51 @@ function isTyping(el) {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
-export function bindInput({ surface, buttons = [], onMove, onPause }) {
+export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, onPause }) {
+  // The direction keys that are down, oldest first. Keys are kept by their
+  // code, so ArrowUp and W together are two keys that mean the same way.
+  const down = [];
+  let walking = ''; // the way the newest key points, as "dc,dr"; '' if none
+
+  // Tells the game which way is held, only when that changes. The newest key
+  // wins, and when it is let go the one before it takes over again.
+  function report() {
+    const move = KEYS[down[down.length - 1]];
+    const now = move ? String(move) : '';
+    if (now === walking) return;
+    walking = now;
+    if (move) onHold(move[0], move[1]);
+    else onHold(null);
+  }
+
+  function releaseAll() {
+    down.length = 0;
+    report();
+  }
+
   function onKey(e) {
     if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
     const move = KEYS[e.code];
     if (move) {
       e.preventDefault();
-      if (!e.repeat) onMove(move[0], move[1]);
+      if (e.repeat) return;
+      const was = down.indexOf(e.code);
+      if (was >= 0) down.splice(was, 1); // its keyup was missed: a fresh press
+      down.push(e.code);
+      onMove(move[0], move[1]);
+      report();
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       onPause();
     }
+  }
+
+  // A key is let go whatever else is going on: with a modifier down, or
+  // while typing somewhere else, so it can never stay stuck.
+  function onKeyUp(e) {
+    const was = down.indexOf(e.code);
+    if (was < 0) return;
+    down.splice(was, 1);
+    report();
   }
 
   let start = null;
@@ -62,12 +99,17 @@ export function bindInput({ surface, buttons = [], onMove, onPause }) {
   });
 
   window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', releaseAll); // a key let go in another window never sends its keyup
   surface.addEventListener('pointerdown', onDown);
   surface.addEventListener('pointerup', onUp);
   surface.addEventListener('pointercancel', onCancel);
 
   return () => {
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', releaseAll);
+    releaseAll();
     surface.removeEventListener('pointerdown', onDown);
     surface.removeEventListener('pointerup', onUp);
     surface.removeEventListener('pointercancel', onCancel);
