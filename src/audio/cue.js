@@ -4,8 +4,7 @@
 export const COOLDOWNS = {
   hop: 70,
   bark: 350,
-  horn: 300,
-  bell: 300,
+  traffic: 600,
   monkey: 350,
   hit: 250,
   tick: 750,
@@ -20,10 +19,6 @@ export const COOLDOWNS = {
 };
 
 const HIT_CUE = {
-  rickshaw: 'horn',
-  buggy: 'horn',
-  scooter: 'horn',
-  cycle: 'bell',
   dog: 'bark',
   monkey: 'monkey',
 };
@@ -37,6 +32,7 @@ export function createCuePicker({ now = () => Date.now(), muted = false } = {}) 
 
     let cue = null;
     if (type === 'hop') cue = 'hop';
+    else if (type === 'traffic' && state.mode === 'play') cue = data.kind === 'cycle' ? 'bell' : 'horn';
     else if (type === 'wake') cue = 'bark';
     else if (type === 'tick') cue = 'tick';
     else if (type === 'rush') cue = 'rush';
@@ -48,10 +44,11 @@ export function createCuePicker({ now = () => Date.now(), muted = false } = {}) 
 
     if (!cue) return null;
     const t = now();
-    const minGap = COOLDOWNS[cue] || 0;
-    const prev = lastAt.get(cue);
+    const key = type === 'traffic' ? type : cue;
+    const minGap = COOLDOWNS[key] || 0;
+    const prev = lastAt.get(key);
     if (prev !== undefined && t - prev < minGap) return null;
-    lastAt.set(cue, t);
+    lastAt.set(key, t);
     return cue;
   }
 
