@@ -17,14 +17,14 @@ import { nightSays } from '../data/nights.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4 };
-export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
+export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,onEvent = () => {}} = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
     mode: 'ready',
     paused: false,
     day,
-    lives: LIVES,
-    score: 0,
+    lives,
+    score,
     best,
     level: generateDay(day, seed),
     player: newPlayer(),
