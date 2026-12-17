@@ -61,14 +61,14 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     emitDay();
   }
 
-  function restart() {
+  function restart(newSeed = rng.int(1, 2147483646)) {
     Object.assign(state, {
       mode: 'play',
       paused: false,
       day: 1,
       lives: LIVES,
       score: 0,
-      level: generateDay(1, rng.int(1, 2147483646)),
+      level: generateDay(1, newSeed),
       player: newPlayer(),
       clock: 0,
       safe: 0,

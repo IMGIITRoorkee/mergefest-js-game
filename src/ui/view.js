@@ -53,9 +53,20 @@ const HTML = `
   </div>
   <p class="toast" data-el="toast" aria-hidden="true"></p>
   <p class="live" data-el="live" role="status" aria-live="polite"></p>
-  <div class="overlay" data-el="overlay" hidden>
-    <div class="card"><h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p><button class="btn" type="button" data-el="overlay-btn"></button></div>
+ <div class="overlay" data-el="overlay" hidden>
+  <div class="card">
+    <h2 data-el="overlay-title"></h2>
+    <p data-el="overlay-text"></p>
+
+    <button class="btn" type="button"
+      data-el="overlay-btn"></button>
+
+    <button class="btn" type="button"
+      data-el="new-run-btn" hidden>
+      Start a new run
+    </button>
   </div>
+</div>
 </div>
 `;
 
@@ -89,6 +100,7 @@ export function createView(root) {
     canvas: $('canvas'),
     muteButton: $('mute'),
     overlayButton: $('overlay-btn'),
+    newRunButton: $('new-run-btn'),
   };
   let lastHud = '';
   let toastTimer = 0;
