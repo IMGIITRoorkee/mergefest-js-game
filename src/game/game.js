@@ -6,12 +6,13 @@ import { CANTEEN } from '../data/menus.js';
 import { placeName } from '../data/places.js';
 
 // The rules of the game, with no drawing and no DOM, so they can be tested.
-// Modes: ready (traffic runs, waiting for the first move), play, won (eating),
-// over (out of lives).
+// Modes: ready (every day and restart, traffic runs while waiting for the first
+// move), play, won (eating), over (out of lives).
 //
-// `state.clock` is a stopwatch from the first step of the day. The mess
-// shuts when it reaches level.closesAt; after that the student can still
-// reach the bhawan, but eats at the canteen for fewer points.
+// `state.clock` is a stopwatch from the first step of each day, including after
+// a restart. Traffic keeps moving while it waits in ready. The mess shuts when
+// it reaches level.closesAt; after that the student can still reach the
+// bhawan, but eats at the canteen for fewer points.
 //
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
@@ -50,7 +51,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
 
   function restart() {
     Object.assign(state, {
-      mode: 'play',
+      mode: 'ready',
       paused: false,
       day: 1,
       lives: LIVES,
@@ -70,10 +71,11 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
       fx: [],
     });
     showBanner();
-    emit('start');
+    emit('restart');
   }
 
   function pause() {
+    // Waiting to start a day cannot be paused.
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
     state.queued = null;
@@ -195,7 +197,7 @@ export function createGame({ seed = 1, best = 0, onEvent = () => {} } = {}) {
     state.meal = null;
     state.fx = [];
     state.rush = { streak: 0, mult: 1, at: -9 };
-    state.mode = 'play';
+    state.mode = 'ready';
     showBanner();
     emit('day', state.day);
   }
