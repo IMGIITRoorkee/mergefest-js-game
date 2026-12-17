@@ -74,8 +74,8 @@ class CrossToTheMess extends HTMLElement {
           game.state.best = data.best;
         }
         announcer.handle(type, data);
-        const cue = cues.pick(type, data, game.state, document.hidden);
-        if (cue) synth.play(cue);
+        const cue = cues.pick(type, data, game.state, document.hidden || !visible);
+        if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
           view.hideToast();
@@ -107,6 +107,7 @@ class CrossToTheMess extends HTMLElement {
     const input = {
       surface: view.canvas,
       onMove: (dc, dr) => game.move(dc, dr),
+      onHold: (dc, dr) => game.hold(dc, dr),
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
     };
 
@@ -146,6 +147,7 @@ class CrossToTheMess extends HTMLElement {
       if (!inView && unbind) {
         unbind();
         unbind = null;
+        synth.silence();
       }
       if (inView && !game.state.paused && !finalFrameReached()) loop.start();
       else loop.stop();
