@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page not found</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* Styled like Channel i (Omniport, Semantic UI): white page, Lato, grey
+   hairlines, and the visitor's Channel i theme colour as the accent. */
+:root{color-scheme:light;--accent:#6435c9;--ink:rgba(0,0,0,.87);--mute:rgba(0,0,0,.6);--line:rgba(34,36,38,.15);--img:#293b52;--radius:.28571429rem}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#fff;color:var(--ink);font:15px/1.4285em Lato,"Helvetica Neue",Arial,Helvetica,sans-serif;overflow-x:clip}
+.bar{display:flex;align-items:center;gap:10px;padding:12px max(5vw,16px);border-bottom:1px solid #d4d4d4;font-weight:900;font-size:17px}
+.bar i{width:22px;height:22px;border-radius:4px;background:var(--accent)}
+.band{padding-block:clamp(18px,3vw,32px);padding-inline:max(5vw,16px)}
+.wrap{width:min(100%,70vw);margin-inline:auto}
+h1,h2,h3{font-family:Lato,"Helvetica Neue",Arial,sans-serif;font-weight:700;line-height:1.2857em;margin:0}
+h1{font-size:2rem}
+h1 small{display:block;margin-top:6px;font-size:1rem;font-weight:400;color:var(--mute);line-height:1.4}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px 24px}
+.band.top{padding-bottom:14px}
+.head h1{flex:1 1 16em}
+.back{display:inline-flex;align-items:center;min-height:40px;padding:0 1.5em;border-radius:var(--radius);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:700;text-decoration:none}
+.back:hover{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.play{display:flex;justify-content:center;padding-top:0}
+cross-to-the-mess{width:min(100%,70vw);--board-height:max(360px,calc(100svh - 330px))}
+@media(max-width:700px){.wrap,cross-to-the-mess{width:100%}}
+footer{color:var(--mute);border-top:1px solid #d4d4d4}
+footer p{margin:0}
+footer b{color:var(--img)}
+</style>
+</head>
+<body>
+<div class="bar"><i></i>Channel i</div>
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>Is the mess still open?<small>404: Foundn't. This page isn't here, and the mess is about to shut.</small></h1>
+    </div>
+    <a class="back" href="/">Go back?</a>
+  </div>
+</header>
+
+<main class="band play">
+  <cross-to-the-mess></cross-to-the-mess>
+</main>
+
+<footer class="band">
+  <div class="wrap"><p>Cross to the Mess is made by <b>IMG, IIT Roorkee</b>, and is open source.</p></div>
+</footer>
+<script src="dist/cross-to-the-mess.js"></script>
+<script>
+  // Use the same theme colour as the game, which follows the visitor's Channel i theme.
+  {
+    const game = document.querySelector('cross-to-the-mess');
+    const accent = game && game.style.getPropertyValue('--accent');
+    if (accent) document.documentElement.style.setProperty('--accent', accent);
+  }
+</script>
+</body>
+</html>
