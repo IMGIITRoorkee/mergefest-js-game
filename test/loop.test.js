@@ -135,6 +135,29 @@ test('scrolling off screen prevents moves and queued input until the board retur
   board.disconnectedCallback();
 });
 
+test('scrolling off screen lets go of a held key, and coming back needs a fresh press', async (t) => {
+  const { board, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  function key(type) {
+    const e = new Event(type, { cancelable: true });
+    e.code = 'ArrowUp';
+    window.dispatchEvent(e);
+  }
+
+  intersect(true);
+  key('keydown');
+  assert.deepEqual(state.held, [0, -1]);
+  intersect(false);
+  assert.equal(state.held, null);
+  intersect(true);
+  assert.equal(state.held, null, 'the key from before does not start walking again');
+  key('keyup'); // let go while the board was away: nobody heard it
+  key('keydown');
+  assert.deepEqual(state.held, [0, -1], 'a fresh press holds again');
+  board.disconnectedCallback();
+  assert.equal(state.held, null);
+});
+
 test('the last hit finishes shaking before the game loop stops', async (t) => {
   const { board, frame, intersect } = await mountBoard(t);
   const { state } = board.game;

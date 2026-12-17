@@ -102,7 +102,23 @@ export function drawFx(ctx, T, f) {
   const x = f.x * T;
   const y = f.y * T;
   ctx.save();
-  if (f.type === 'dust') {
+  if (f.type === 'traffic') {
+    ctx.translate(x, y - T * 0.32);
+    ctx.scale(f.dir * T, T);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const dx of [-0.13, 0.1]) {
+      ctx.moveTo(dx - 0.06, -0.13);
+      ctx.lineTo(dx + 0.06, 0);
+      ctx.lineTo(dx - 0.06, 0.13);
+    }
+    ctx.lineWidth = 0.17;
+    ctx.strokeStyle = '#19172e';
+    ctx.stroke();
+    ctx.lineWidth = 0.085;
+    ctx.strokeStyle = '#ffdf54';
+    ctx.stroke();
+  } else if (f.type === 'dust') {
     ctx.globalAlpha = 0.45 * (1 - k);
     for (const dx of [-0.22, 0, 0.22]) {
       circle(ctx, x + dx * T * (1 + k), y - k * 0.08 * T, T * (0.05 + 0.07 * k), '#c9c2b4');
