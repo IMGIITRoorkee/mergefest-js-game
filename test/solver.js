@@ -42,8 +42,10 @@ function popHeap(heap) {
 /**
  * Searches (col, row, tick, chaiMask) using the real game rules (`createGame`,
  * `step`, `move`) and verifies any found route by replaying it on a fresh game.
+ * `actionTicks` is how many ticks one step or one wait takes: the tap cadence
+ * by default, or HOLD_STEP's when planning a walk that is held.
  */
-export function solveDay(day, seed) {
+export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
   const sim = createGame({ seed, day });
   sim.start();
 
@@ -110,7 +112,7 @@ export function solveDay(day, seed) {
   const chaiBonusTicks = Math.floor(SNACKS.chai.seconds / DT);
   const dirs = [[0, -1], [-1, 0], [1, 0], [0, 1], [0, 0]];
 
-  const heap = [{ c: START.col, r: START.row, t: 0, mask: 0, wait: 0, f: START.row * ACTION_TICKS, prev: null, move: null }];
+  const heap = [{ c: START.col, r: START.row, t: 0, mask: 0, wait: 0, f: START.row * actionTicks, prev: null, move: null }];
   // Map state key -> smallest consecutive `wait` seen so far; fewer waits strictly dominates more waits.
   const seen = new Map();
 
@@ -124,7 +126,7 @@ export function solveDay(day, seed) {
     }
 
     const limitTicks = closesTicks + popcount(cur.mask) * chaiBonusTicks;
-    if (cur.t + ACTION_TICKS >= limitTicks) continue;
+    if (cur.t + actionTicks >= limitTicks) continue;
 
     for (const [dc, dr] of dirs) {
       const nc = cur.c + dc;
@@ -133,7 +135,7 @@ export function solveDay(day, seed) {
       const waiting = dc === 0 && dr === 0;
       if (waiting && cur.wait >= MAX_WAIT) continue;
 
-      const nt = cur.t + ACTION_TICKS;
+      const nt = cur.t + actionTicks;
       // Check destination cell across the hop + safety margin.
       if (!isWindowSafe(nc, nr, cur.t + 1, nt + MARGIN_TICKS)) continue;
 
@@ -151,7 +153,7 @@ export function solveDay(day, seed) {
         t: nt,
         mask: nMask,
         wait: nWait,
-        f: nt + nr * ACTION_TICKS,
+        f: nt + nr * actionTicks,
         prev: cur,
         move: [dc, dr],
       });
