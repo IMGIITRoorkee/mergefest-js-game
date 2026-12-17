@@ -186,8 +186,10 @@ function fillLane(rng, k, guest, gap) {
         len,
         phase: rng.range(0, 6),
         look: rng.int(0, 3),
-        packIndex: i
       };
+      Object.defineProperty(e, 'packIndex', {
+        value: i,
+      });
       if (g) e.kind = guest;
       ents.push(e);
     }
