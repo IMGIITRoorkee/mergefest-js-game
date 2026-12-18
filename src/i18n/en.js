@@ -1,0 +1,153 @@
+// Everything the game says in English, by message name. src/i18n/t.js puts a
+// message together. Other languages fall back on this one, so every name the
+// game uses must be here.
+//
+//   {blank}  filled in with the value sent under that name. If there is a
+//            message called 'blank.value', its words go in instead: {place}
+//            with 'lhc' becomes the text of 'place.lhc'
+//   [...]    one line is picked at random
+export default {
+  // What the game says when something goes wrong, by what hit the student (see
+  // src/game/kinds.js).
+  'hit.cycle': [
+    'A cycle got you. Nobody rang the bell.',
+    'A cycle at full speed, rider on a call.',
+    'Hit by a cycle with no brakes and no light. Classic.',
+    'A senior late for a lab test came through on a cycle.',
+  ],
+  'hit.rickshaw': [
+    'Flattened by an e-rickshaw.',
+    'The e-rickshaw was full anyway.',
+    'An e-rickshaw to the station. You were not on the way.',
+    'Run over by an e-rickshaw with seven people on a four-seater.',
+    'The e-rickshaw uncle honked once. That was your warning.',
+  ],
+  'hit.buggy': [
+    'The campus e-buggy. Long, slow, and you still walked into it.',
+    'Run over by the e-buggy. It was full of visitors.',
+    'The e-buggy on a campus tour. You are now part of the tour.',
+  ],
+  'hit.scooter': [
+    'A prof on a scooter. He did not stop.',
+    'A prof on a scooter. Attendance marked, you are not.',
+    'A prof on a scooter, already late for a viva.',
+  ],
+  'hit.delivery': [
+    'A delivery rider in a hurry. Someone else is getting dinner.',
+    'Flattened by a food delivery. The order was not yours.',
+    'The delivery bhaiya had ten minutes. You had none.',
+  ],
+  'hit.dog': [
+    'The dogs were chasing a cycle. You were in the way.',
+    'A dog pack on patrol. You lost.',
+    'The dogs decided this road is theirs after 9 pm.',
+  ],
+  'hit.dogAsleep': [
+    'You stepped on a sleeping dog. Bad idea.',
+    'Never wake a sleeping dog.',
+    'That dog was asleep. Now the whole pack is awake.',
+  ],
+  'hit.jogger': [
+    'An evening jogger at LBS. They did not break stride.',
+    'You walked into the 9 pm walking group at LBS.',
+    'Knocked over by someone training for the inter-bhawan run.',
+  ],
+  'hit.monkey': [
+    'A monkey ran off with your ID card.',
+    'A monkey took your chips and your dignity.',
+    'A monkey grabbed your phone. It is on the MGCL roof now.',
+  ],
+  'hit.crowd': [
+    'Swept away by the Thomso crowd.',
+    'You walked into a group dancing to the soundcheck.',
+    'The Thomso crowd was going the other way. So are you now.',
+  ],
+  back: 'Back to {place}.',
+
+  // What shows up when the student walks into a landmark (by its id in
+  // src/data/places.js) or a tree.
+  'bump.tree': [
+    'A tree. It was here before you and it is not moving.',
+    'You walked into a tree. The tree was fine.',
+    'Trees do not give way. Try the other side.',
+    'Campus trees have been here since before your Wi-Fi.',
+  ],
+  'bump.apj': [
+    'That is the APJ block. Lectures are inside, not through.',
+    'The APJ block has a door. You found the wall.',
+  ],
+  'bump.gargi': [
+    'That is the Gargi block. Walk round, not through.',
+    'The Gargi block has been standing a while. It will win.',
+  ],
+  'bump.mgcl': [
+    "That's MGCL. The library doesn't have a back door.",
+    'MGCL is silent. So is that wall.',
+  ],
+  'bump.thomason': [
+    'The Main Building has stood here for ages. It is not moving for you.',
+    'That is the Main Building. Go round, the clock is ticking.',
+  ],
+
+  // Said the moment the mess shuts. The run goes on: the canteen is open.
+  closed: [
+    'The mess just shut. The canteen is still open. Keep going.',
+    'Mess doors closed. Canteen Maggi it is, if you get there.',
+    'Too late for the mess. The canteen next door is still frying.',
+  ],
+
+  // The end of a run.
+  outOfLives: 'Out of lives',
+  reached: 'You reached day {day} with {score} points.',
+  best: 'Best: {best}.',
+  newBest: 'New best!',
+
+  // The day banner, and the news of a new day.
+  banner: 'Day {day}: {bhawan} mess',
+  bannerNight: 'Day {day}: {bhawan} mess. {night}',
+  sooner: 'From today the mess shuts after {seconds} seconds.',
+  'night.rain': "It's raining.",
+  'night.powercut': 'The power has gone.',
+  'night.thomso': "It's Thomso night.",
+  'night.fog': 'Fog has rolled in.',
+
+  // Words that float up from the student.
+  rush: 'Rush x{mult}!',
+  points: '+{points}',
+  samosa: 'Samosa! +{points}',
+  chai: 'Chai! More time',
+  chaiLate: 'Chai!',
+  life: '+1 life',
+
+  // Shown until the first move of a run. The board has the keys after a restart.
+  'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
+  'start.keys': 'Press an arrow key to start running',
+  'start.touch': 'Swipe or tap to start running',
+
+  // Parts of campus, for screen readers, and landmarks, as on their signs.
+  'place.mess': 'Mess',
+  'place.lhc': 'LHC',
+  'place.apj': 'APJ block',
+  'place.gargi': 'Gargi block',
+  'place.mgcl': 'MGCL',
+  'place.thomason': 'Main Building',
+  'place.road': 'Main road',
+  'place.lbs': 'LBS ground',
+  'place.gate': 'Bhawan gate',
+
+  // For screen readers only. Short, with the word that matters first.
+  'say.countdown': 'Carrying on in {seconds} seconds.',
+  'say.resume': 'Go! The game has carried on.',
+  'say.soon': '{seconds} seconds left.',
+  'say.samosa': 'Samosa.',
+  'say.chai': 'Chai.',
+  'say.life': 'Extra life.',
+  'say.points': '{points} points.',
+  'say.seconds': '{seconds} more seconds.',
+  'say.lives': '{lives} lives.',
+  'say.mess': 'Mess reached. Dinner: {menu}.',
+  'say.canteen': 'Canteen reached. Dinner: {menu}.',
+  'say.day': 'Day {day}. {bhawan} mess.',
+  'say.closes': '{closesAt} seconds.',
+  'say.closesSooner': 'Now only {closesAt} seconds.',
+};

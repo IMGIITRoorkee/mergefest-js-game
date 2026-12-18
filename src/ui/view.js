@@ -1,5 +1,6 @@
 import { timeText } from '../game/game.js';
 import { SOON } from '../game/config.js';
+import { t } from '../i18n/t.js';
 
 const CSS = `
 :host{--accent:#6435c9;--accent-text:#fff;--ink:rgba(0,0,0,.87);--mute:rgba(0,0,0,.6);--line:rgba(34,36,38,.15);--soft:#f9fafb;--red:#db2828;--radius:.28571429rem;display:block;color:var(--ink);font:15px/1.4285em Lato,"Helvetica Neue",Arial,Helvetica,sans-serif}
@@ -102,6 +103,7 @@ export function createView(root) {
   };
   let lastHud = '';
   let toastTimer = 0;
+  let showing = ''; // the name of the toast's first message
 
   return {
     ...el,
@@ -145,27 +147,21 @@ export function createView(root) {
     },
 
     // A message that stays up until the next toast, like "press a key to start".
-    prompt(text) {
-      const t = $('toast');
+    prompt(message) {
       clearTimeout(toastTimer);
-      t.textContent = text;
-      t.classList.add('on');
+      showing = message[0].id;
+      $('toast').textContent = t(message);
+      $('toast').classList.add('on');
     },
 
+    // Hides the prompt on the first step. Any other toast stays for its time.
     hidePrompt() {
-      const t = $('toast');
-      if (t.textContent.startsWith('Press an arrow key') || t.textContent.startsWith('Swipe or tap to start')) {
-        clearTimeout(toastTimer);
-        t.classList.remove('on');
-      }
+      if (showing.startsWith('start.')) this.hideToast();
     },
 
-    toast(text) {
-      const t = $('toast');
-      t.textContent = text;
-      t.classList.add('on');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+    toast(message) {
+      this.prompt(message);
+      toastTimer = setTimeout(this.hideToast, 2600);
     },
 
     showOverlay(title, text, button) {
@@ -197,9 +193,9 @@ export function createView(root) {
         w: c.offsetWidth,
         h: c.offsetHeight,
       }));
-      const t = $('toast');
-      if (t.classList.contains('on')) {
-        rects.push({ x: t.offsetLeft - t.offsetWidth / 2, y: t.offsetTop, w: t.offsetWidth, h: t.offsetHeight });
+      const toast = $('toast');
+      if (toast.classList.contains('on')) {
+        rects.push({ x: toast.offsetLeft - toast.offsetWidth / 2, y: toast.offsetTop, w: toast.offsetWidth, h: toast.offsetHeight });
       }
       return rects;
     },
