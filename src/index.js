@@ -90,6 +90,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'pause') {
           synth.suspend();
           view.count(0);
+          view.setPaused();
           view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
         } else if (type === 'countdown') {
           if (data === COUNTDOWN) {

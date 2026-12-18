@@ -130,6 +130,14 @@ export function createView(root) {
       $('score').textContent = String(state.score);
     },
 
+    // The HUD isn't redrawn while the game is paused, so the pause card turns
+    // the button off itself. Forgetting the last frame makes the first frame
+    // after the resume turn it back on.
+    setPaused() {
+      el.pauseButton.disabled = true;
+      lastHud = '';
+    },
+
     // Text for screen readers only. It's the one live region on the board, so
     // messages can't compete; src/ui/announcer.js decides what goes in and when.
     announce(text) {

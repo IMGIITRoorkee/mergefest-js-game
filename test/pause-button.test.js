@@ -104,3 +104,24 @@ test('only a change of pause state flips the button, even when the rest of the h
   view.hud(game.state);
   assert.equal(view.pauseButton.disabled, false, 'the pause state is part of the cache key');
 });
+
+test('the button is off as soon as the game pauses, before any frame is drawn', () => {
+  const { view, game } = setup();
+  game.move(0, -1);
+  view.hud(game.state);
+  assert.equal(view.pauseButton.disabled, false);
+  game.pause();
+  view.setPaused(); // what index.js does on the pause event; the hud doesn't redraw while paused
+  assert.equal(view.pauseButton.disabled, true);
+});
+
+test('the button comes back on after resume, even though the hud numbers are the same as before the pause', () => {
+  const { view, game } = setup();
+  game.move(0, -1);
+  view.hud(game.state);
+  game.pause();
+  view.setPaused();
+  game.resume(); // the countdown starts, so the run counts as not paused
+  view.hud(game.state);
+  assert.equal(view.pauseButton.disabled, false);
+});
