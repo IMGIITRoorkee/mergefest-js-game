@@ -1,7 +1,9 @@
 import { circle, ellipse, box } from './shapes.js';
 import { drawStudent } from './student.js';
+import { themeTextColor } from '../ui/theme.js';
 
 const FONT = 'Lato, "Helvetica Neue", Arial, sans-serif';
+const BANNER_GAP = 8; // px of clear space kept around the chips and the toast
 
 function star(ctx, x, y, r, fill) {
   ctx.fillStyle = fill;
@@ -102,7 +104,23 @@ export function drawFx(ctx, T, f) {
   const x = f.x * T;
   const y = f.y * T;
   ctx.save();
-  if (f.type === 'dust') {
+  if (f.type === 'traffic') {
+    ctx.translate(x, y - T * 0.32);
+    ctx.scale(f.dir * T, T);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const dx of [-0.13, 0.1]) {
+      ctx.moveTo(dx - 0.06, -0.13);
+      ctx.lineTo(dx + 0.06, 0);
+      ctx.lineTo(dx - 0.06, 0.13);
+    }
+    ctx.lineWidth = 0.17;
+    ctx.strokeStyle = '#19172e';
+    ctx.stroke();
+    ctx.lineWidth = 0.085;
+    ctx.strokeStyle = '#ffdf54';
+    ctx.stroke();
+  } else if (f.type === 'dust') {
     ctx.globalAlpha = 0.45 * (1 - k);
     for (const dx of [-0.22, 0, 0.22]) {
       circle(ctx, x + dx * T * (1 + k), y - k * 0.08 * T, T * (0.05 + 0.07 * k), '#c9c2b4');
@@ -163,9 +181,10 @@ export function drawFx(ctx, T, f) {
 }
 
 // "Day 2: Ganga mess", sliding in at the top of the board as a day starts.
-// Long text shrinks to fit a phone, and goes below the countdown and the toast
-// if it would end up under them.
-export function drawBanner(ctx, W, banner, accent) {
+// Long text shrinks to fit a phone. `keepOut` lists boxes in board px (the
+// chips, and the toast while it shows); the banner moves down until it clears
+// all of them.
+export function drawBanner(ctx, W, banner, accent, keepOut = []) {
   const { age, text } = banner;
   const inK = Math.min(1, age / 0.3);
   const outK = Math.max(0, (age - 1.9) / 0.5);
@@ -179,13 +198,69 @@ export function drawBanner(ctx, W, banner, accent) {
   ctx.font = `900 ${size}px ${FONT}`;
   const h = size * 2;
   const x = (W - w) / 2;
-  const top = banner.long && x + w > W - 160 ? 172 : 54;
+  let top = banner.long && x + w > W - 160 ? 172 : 54;
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const r of keepOut) {
+      const hits =
+        x < r.x + r.w + BANNER_GAP && x + w > r.x - BANNER_GAP &&
+        top < r.y + r.h + BANNER_GAP && top + h > r.y - BANNER_GAP;
+      if (hits) {
+        top = r.y + r.h + BANNER_GAP;
+        moved = true;
+      }
+    }
+  }
   const y = top + (1 - (1 - (1 - inK) ** 3)) * -40 - outK * 30;
   ctx.globalAlpha = inK * (1 - outK);
   box(ctx, x, y, w, h, h / 2, accent);
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = themeTextColor(accent);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, W / 2, y + h / 2 + 1);
+  ctx.restore();
+}
+
+// The rush, right beside the student so it is read without looking away, and
+// level with them so it never covers the lane ahead or the "+20"s floating up
+// behind: the multiplier, four pips for the steps towards the next one, and a
+// bar for the time left before it runs out. (x, y) is the student's centre and
+// [x0, x1] what the camera shows, in pixels; it goes on the left near the right
+// edge. `pop` (0 to 1) grows it for a moment when the multiplier goes up; it is
+// 0 with reduced motion, and everything else stays the same.
+const RUSH_INK = ['#fff', '#fff', '#ffd36b', '#ff9b5e'];
+export function drawRush(ctx, x, y, x0, x1, T, meter, pop) {
+  const { mult, steps, max, left } = meter;
+  const size = Math.max(12, Math.min(16, T * 0.34));
+  const label = max ? `x${mult} max` : `x${mult}`;
+  ctx.save();
+  ctx.font = `900 ${size}px ${FONT}`;
+  const pip = size * 0.36;
+  const gap = size * 0.22;
+  const textW = ctx.measureText(label).width;
+  const pipsW = max ? 0 : 4 * pip + 3 * gap + size * 0.45;
+  const pad = size * 0.5;
+  const w = textW + pipsW + pad * 2;
+  const h = size * 1.55;
+  const away = T * 0.45 + 4;
+  const right = x + away + w <= x1 - 4 || x - away - w < x0 + 4;
+  ctx.translate(right ? x + away : x - away - w, y - h / 2);
+  if (pop > 0) {
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(1 + 0.25 * pop, 1 + 0.25 * pop);
+    ctx.translate(-w / 2, -h / 2);
+  }
+  box(ctx, 0, 0, w, h, h / 2, 'rgba(14,12,34,0.82)');
+  ctx.fillStyle = RUSH_INK[mult];
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, pad, h / 2 - size * 0.04);
+  for (let i = 0; i < (max ? 0 : 4); i++) {
+    const cx = pad + textW + size * 0.45 + i * (pip + gap) + pip / 2;
+    circle(ctx, cx, h / 2, pip / 2, i < steps ? RUSH_INK[Math.min(3, mult + 1)] : 'rgba(255,255,255,0.25)');
+  }
+  // Time left: a bar along the bottom edge that empties over RUSH_GAP.
+  const barW = (w - h) * left;
+  if (barW > 0) box(ctx, h / 2, h - 3, barW, 3, 1.5, left < 0.35 ? '#ff6b6b' : RUSH_INK[Math.max(2, mult)]);
   ctx.restore();
 }

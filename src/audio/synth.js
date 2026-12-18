@@ -10,12 +10,7 @@ export function createSynth() {
 
   function ensureContext() {
     if (!Ctx) return null;
-    if (!ctx) {
-      ctx = new Ctx();
-      master = ctx.createGain();
-      master.gain.value = MASTER_GAIN;
-      master.connect(ctx.destination);
-    }
+    if (!ctx) ctx = new Ctx();
     return ctx;
   }
 
@@ -41,11 +36,17 @@ export function createSynth() {
     }
   }
 
+  function silence() {
+    master?.disconnect();
+    master = null;
+  }
+
   function suspend() {
+    silence();
     if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
   }
 
-  function tone(type, f0, f1, dur, vol = 0.5, delay = 0) {
+  function tone(type, f0, f1, dur, vol = 0.5, delay = 0, output = master) {
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -55,7 +56,7 @@ export function createSynth() {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + Math.min(0.01, dur * 0.2));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g).connect(master);
+    osc.connect(g).connect(output);
     osc.start(t);
     osc.stop(t + dur + 0.01);
   }
@@ -83,16 +84,16 @@ export function createSynth() {
       tone('triangle', 220, 110, 0.055, 0.25);
       noise('bandpass', 900, 1.5, 0.04, 0.16);
     },
-    horn() {
+    horn(output) {
       // Two-tone campus e-rickshaw horn.
-      tone('sawtooth', 392, 385, 0.16, 0.22);
-      tone('sawtooth', 494, 488, 0.16, 0.2);
+      tone('sawtooth', 392, 385, 0.16, 0.22, 0, output);
+      tone('sawtooth', 494, 488, 0.16, 0.2, 0, output);
     },
-    bell() {
+    bell(output) {
       // Crisp cycle bell: two bright partials.
-      tone('sine', 1560, 1550, 0.22, 0.35);
-      tone('sine', 2340, 2320, 0.14, 0.18);
-      tone('sine', 1560, 1550, 0.18, 0.28, 0.09);
+      tone('sine', 1560, 1550, 0.22, 0.35, 0, output);
+      tone('sine', 2340, 2320, 0.14, 0.18, 0, output);
+      tone('sine', 1560, 1550, 0.18, 0.28, 0.09, output);
     },
     bark() {
       // Short dog bark: pitch-dropping sawtooth + rasp.
@@ -154,11 +155,21 @@ export function createSynth() {
     },
   };
 
-  function play(cue) {
+  function play(cue, dir) {
     if (!ctx || ctx.state !== 'running') return;
-    const fn = SOUNDS[cue];
-    if (fn) fn();
+    if (!master) {
+      master = ctx.createGain();
+      master.gain.value = MASTER_GAIN;
+      master.connect(ctx.destination);
+    }
+    let output = master;
+    if (dir && ctx.createStereoPanner) {
+      output = ctx.createStereoPanner();
+      output.pan.value = -dir * 0.8;
+      output.connect(master);
+    }
+    SOUNDS[cue]?.(output);
   }
 
-  return { unlock, suspend, play };
+  return { unlock, suspend, silence, play };
 }

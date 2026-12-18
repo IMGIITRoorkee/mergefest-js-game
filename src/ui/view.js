@@ -89,6 +89,10 @@ const HTML = `
     </svg>
   </button>
 </div>
+      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
+      <button class="chip mute" type="button" data-el="pause" aria-label="Pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg></button>
+      <button class="chip mute" type="button" data-el="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2h2.5l3.5-2.8v9.2L5 9.8H2.5z"/><path class="wave" d="M11 5.6a3.4 3.4 0 0 1 0 4.8M12.8 4a5.6 5.6 0 0 1 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
+    </div>
     <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img"></span><b class="score" data-el="score" aria-label="Score">0</b></span>
       <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
@@ -140,7 +144,6 @@ export function createView(root) {
 
   return {
     ...el,
-
 hud(state) {
   const { level } = state;
   const clock = timeText(state.clock);
@@ -202,8 +205,7 @@ hud(state) {
       el.pauseButton.disabled = true;
       lastHud = '';
     },
-
-    // Text for screen readers only. It's the one live region on the board, so
+        // Text for screen readers only. It's the one live region on the board, so
     // messages can't compete; src/ui/announcer.js decides what goes in and when.
     announce(text) {
       $('live').textContent = text;
