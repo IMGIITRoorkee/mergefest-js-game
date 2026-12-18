@@ -1,4 +1,5 @@
 import { createGame } from './game/game.js';
+import { runOptions, resultText } from './game/daily.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
@@ -31,7 +32,7 @@ function saveMuted(muted) {
 }
 
 // <cross-to-the-mess seed="123" theme="blue"></cross-to-the-mess>
-// Both attributes are optional. Leave out `seed` for a new campus every visit,
+// Leave out both `seed` and `daily` for a new campus every visit,
 // and `theme` to follow the visitor's Channel i theme colour.
 class CrossToTheMess extends HTMLElement {
   connectedCallback() {
@@ -43,8 +44,9 @@ class CrossToTheMess extends HTMLElement {
     this.style.setProperty('--accent', accent);
     this.style.setProperty('--accent-text', themeTextColor(accent));
 
-    const seedAttr = Number(this.getAttribute('seed'));
-    const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
+    let run = runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now());
+    const crossings = [];
+    const seed = run.seed ?? Math.floor(Math.random() * 2147483646) + 1;
 
     const cues = createCuePicker({ muted: loadMuted() });
     const synth = createSynth();
@@ -84,6 +86,7 @@ class CrossToTheMess extends HTMLElement {
           view.hideToast();
           view.hideOverlay();
         } else if (type === 'arrive') {
+          if (run.date) crossings.push(data);
           view.hideToast();
         } else if (type === 'toast') {
           view.toast(data);
@@ -103,6 +106,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
+          if (run.date) view.result(resultText(run.date, game.state, crossings), crossings, announcer);
           view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
         syncLoop();
@@ -130,8 +134,13 @@ class CrossToTheMess extends HTMLElement {
     announcer.handle('toast', prompt);
 
     view.overlayButton.addEventListener('click', () => {
-      if (game.state.mode === 'over') game.restart();
-      else game.resume();
+      if (game.state.mode === 'over') {
+        if (run.date) {
+          run = runOptions(0, true, Date.now());
+          crossings.length = 0;
+        }
+        game.restart(run.date ? run.seed : undefined);
+      } else game.resume();
       view.canvas.focus();
     });
 

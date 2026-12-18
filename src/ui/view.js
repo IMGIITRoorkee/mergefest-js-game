@@ -26,8 +26,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .toast{position:absolute;left:50%;top:96px;width:max-content;max-width:calc(100% - 24px);margin:0;padding:.7em 1em;border-radius:var(--radius);background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 10px rgba(0,0,0,.25);font-size:14px;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-6px);transition:opacity .2s,transform .2s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .live{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}
+.overlay{position:absolute;inset:0;display:grid;place-items:safe center center;overflow:auto;padding:16px;background:rgba(0,0,0,.55)}
 .overlay[hidden]{display:none}
+.result{white-space:pre-line;overflow-wrap:anywhere;margin-bottom:12px;padding:10px;background:var(--soft);border-radius:var(--radius);user-select:all}
+.card .copy{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.copy:not([hidden])~.btn,.card .copy{margin:3px;padding:0 12px}
 .count{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font:900 clamp(72px,24vmin,160px)/1 Lato,"Helvetica Neue",Arial,sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.45),0 0 24px rgba(0,0,0,.6);pointer-events:none}
 .count[hidden]{display:none}
 .count.a{animation:pa .9s ease-out both}
@@ -61,7 +64,14 @@ const HTML = `
   <p class="count" data-el="count" aria-hidden="true" hidden></p>
   <p class="live" data-el="live" role="status" aria-live="polite"></p>
   <div class="overlay" data-el="overlay" hidden>
-    <div class="card"><h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p><button class="btn" type="button" data-el="overlay-btn"></button></div>
+    <div class="card">
+      <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
+      <div class="result" data-el="result" hidden></div>
+      <span class="live" id="crossings" data-el="crossings"></span>
+      <button class="btn copy" type="button" data-el="copy" aria-describedby="crossings" hidden>Copy result</button>
+      <button class="btn" type="button" data-el="overlay-btn"></button>
+      <div data-el="feedback" aria-hidden="true"></div>
+    </div>
   </div>
 </div>
 `;
@@ -102,6 +112,28 @@ export function createView(root) {
 
   return {
     ...el,
+    result(text, crossings, announcer) {
+      const result = $('result');
+      const copy = $('copy');
+      result.hidden = copy.hidden = false;
+      result.textContent = text;
+      $('crossings').textContent = crossings.map(({ place, time }, i) =>
+        `Day ${i + 1}, ${place}, ${Math.floor(time)} seconds.`).join(' ');
+      $('overlay').scrollTop = 0;
+      copy.onclick = async function send() {
+        let message = 'Copied';
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          if (copy.onclick !== send) return;
+          window.getSelection()?.selectAllChildren(result);
+          message = 'Copy failed. Copy the selected result manually.';
+        }
+        if (copy.onclick !== send) return;
+        $('feedback').textContent = message;
+        announcer.handle('toast', message);
+      };
+    },
 
     hud(state) {
       const { level } = state;
@@ -160,6 +192,10 @@ export function createView(root) {
     },
 
     hideOverlay() {
+      $('copy').onclick = null;
+      $('copy').hidden = $('result').hidden = true;
+      $('crossings').textContent = '';
+      $('feedback').textContent = '';
       $('overlay').hidden = true;
     },
 
