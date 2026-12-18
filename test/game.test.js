@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, timeText, rushMeter } from '../src/game/game.js';
-import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP } from '../src/game/config.js';
+import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import { BUMP } from '../src/data/messages.js';
 
@@ -274,8 +274,72 @@ test('pausing stops the clock', () => {
   run(game, 5);
   assert.equal(game.state.clock, 0);
   game.resume();
-  run(game, 1);
+  run(game, COUNTDOWN + 1);
   assert.ok(game.state.clock > 0.9);
+});
+
+test('a paused run counts down 3, 2, 1 with the traffic, the clock and moves standing still', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push(data === undefined ? type : `${type} ${data}`) });
+  emptyBoard(game);
+  const lane = game.state.level.lanes.find((l) => l.ents);
+  lane.ents = [{ x: 3, len: 1, phase: 0 }];
+  lane.speed = 2;
+  game.move(0, -1);
+  run(game, 1);
+  const { clock } = game.state;
+  const row = game.state.player.row;
+  const x = lane.ents[0].x;
+
+  game.pause();
+  events.length = 0;
+  game.resume();
+  assert.equal(game.state.countdown, COUNTDOWN);
+  game.move(0, -1);
+  run(game, COUNTDOWN - 0.1);
+  game.move(0, -1);
+  assert.equal(game.state.clock, clock, 'the clock stands still');
+  assert.equal(lane.ents[0].x, x, 'so does the traffic');
+  assert.equal(game.state.player.row, row, 'moves during the countdown do not count');
+  assert.equal(game.state.queued, null);
+  assert.deepEqual(events, ['countdown 3', 'countdown 2', 'countdown 1']);
+
+  run(game, 0.2);
+  assert.deepEqual(events.slice(3), ['resume']);
+  assert.equal(game.state.countdown, 0);
+  assert.ok(game.state.clock > clock);
+  assert.notEqual(lane.ents[0].x, x);
+  game.move(0, -1);
+  assert.equal(game.state.player.row, row - 1, 'after the countdown, moves count again');
+});
+
+test('pausing during the countdown stops it, and the next one starts from 3', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push(data === undefined ? type : `${type} ${data}`) });
+  game.start();
+  game.pause();
+  game.resume();
+  run(game, 1.5);
+  assert.equal(Math.ceil(game.state.countdown), 2);
+  events.length = 0;
+  game.pause();
+  assert.equal(game.state.paused, true);
+  assert.equal(game.state.countdown, 0);
+  run(game, 5);
+  assert.deepEqual(events, ['pause'], 'no countdown and no resume while paused');
+  game.resume();
+  assert.equal(game.state.countdown, COUNTDOWN);
+  run(game, COUNTDOWN + 0.1);
+  assert.deepEqual(events, ['pause', 'countdown 3', 'countdown 2', 'countdown 1', 'resume']);
+});
+
+test('nothing pauses before the first step or after the run is over', () => {
+  const game = createGame({ seed: 5 });
+  game.pause();
+  assert.equal(game.state.paused, false);
+  game.state.mode = 'over';
+  game.pause();
+  assert.equal(game.state.paused, false);
 });
 
 test('a high score carries over', () => {

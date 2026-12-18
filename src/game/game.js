@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
@@ -9,6 +9,11 @@ import { nightSays } from '../data/nights.js';
 // The rules of the game, with no drawing and no DOM, so they can be tested.
 // Modes: ready (traffic runs, waiting for the first move), play, won (eating),
 // over (out of lives).
+//
+// A paused run doesn't carry on at once: `state.countdown` counts down from
+// COUNTDOWN first, with the traffic and the clock standing still and moves
+// ignored. Pausing during the countdown stops it, and the next one starts
+// from the top again.
 //
 // `state.clock` is a stopwatch from the first step of the day. The mess
 // shuts when it reaches level.closesAt; after that the student can still
@@ -22,6 +27,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   const state = {
     mode: 'ready',
     paused: false,
+    countdown: 0,
     day,
     lives: LIVES,
     score: 0,
@@ -60,6 +66,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     Object.assign(state, {
       mode: 'play',
       paused: false,
+      countdown: 0,
       day: 1,
       lives: LIVES,
       score: 0,
@@ -88,22 +95,35 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   function pause() {
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
+    state.countdown = 0;
     state.queued = null;
     stopHold();
     emit('pause');
   }
 
+  // Starts the countdown; the run carries on when it reaches 0.
   function resume() {
     if (!state.paused) return;
     state.paused = false;
-    emit('resume');
+    state.countdown = COUNTDOWN;
+    emit('countdown', COUNTDOWN);
+  }
+
+  function countDown(dt) {
+    const shown = Math.ceil(state.countdown);
+    state.countdown -= dt;
+    if (state.countdown < 1e-9) state.countdown = 0; // no extra step for rounding errors
+    const now = Math.ceil(state.countdown);
+    if (now === shown) return;
+    if (now > 0) emit('countdown', now);
+    else emit('resume');
   }
 
   // Says what came of the move: 'moved', 'blocked' (a tree, a landmark or the
   // edge of the board), 'queued' (made mid-hop, so it waits) or 'rejected'
   // (paused, hurt, or the day is over).
   function move(dc, dr) {
-    if (state.paused) return 'rejected';
+    if (state.paused || state.countdown > 0) return 'rejected';
     if (state.mode === 'ready') start();
     if (state.mode !== 'play' || state.hurt > 0) return 'rejected';
 
@@ -129,13 +149,14 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   // A hit, a win, a pause, a restart or a new day stops the walking, and the
   // hold stays locked until `hold(null)` says every key is up. So neither
   // resuming nor pressing another key brings the walking back. A press that
-  // the game can't act on (paused, hurt, day over) starts nothing either.
+  // the game can't act on (paused, counting down, hurt, day over) starts
+  // nothing either.
   function hold(dc, dr) {
     if (dc === null || dc === undefined) {
       Object.assign(state, { held: null, holdT: 0, holdLock: false, blocked: null });
       return;
     }
-    if (state.holdLock || state.paused || state.mode !== 'play' || state.hurt > 0) return;
+    if (state.holdLock || state.paused || state.countdown > 0 || state.mode !== 'play' || state.hurt > 0) return;
     const [hc, hr] = state.held || [];
     if (hc === dc && hr === dr) return;
     state.held = [dc, dr];
@@ -371,6 +392,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function step(dt) {
     if (state.paused) return;
+    if (state.countdown > 0) return countDown(dt);
     advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
       if (Math.abs(row - state.player.row) <= 4) emit('wake');
     });

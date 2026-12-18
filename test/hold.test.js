@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
-import { ROWS, START, HOLD_STEP, HOP_TIME, HURT_TIME, SAFE_TIME, WIN_PAUSE } from '../src/game/config.js';
+import { ROWS, START, HOLD_STEP, HOP_TIME, HURT_TIME, SAFE_TIME, WIN_PAUSE, COUNTDOWN } from '../src/game/config.js';
 
 // An open board with no traffic, trees, snacks or puddles, so only the
 // holding is being tested.
@@ -300,6 +300,7 @@ test('pausing stops the walking, and resuming does not start it again', () => {
   assert.equal(game.state.held, null);
   assert.equal(game.state.holdLock, true);
   game.resume();
+  run(game, COUNTDOWN); // the countdown before the run carries on
   game.hold(0, -1); // the key is still down
   run(game, 2);
   assert.equal(game.state.player.row, ROWS - 2);
@@ -315,6 +316,7 @@ test('releasing a key during a pause is enough: the next press walks', () => {
   game.pause();
   game.hold(null); // let go while paused
   game.resume();
+  run(game, COUNTDOWN); // the countdown before the run carries on
   press(game, 0, -1);
   run(game, HOLD_STEP * 1.2);
   assert.equal(game.state.player.row, ROWS - 4);
@@ -325,6 +327,7 @@ test('pausing with nothing held does not lock anything', () => {
   game.move(0, -1);
   game.pause();
   game.resume();
+  run(game, COUNTDOWN); // the countdown before the run carries on
   assert.equal(game.state.holdLock, false);
   run(game, 0.3);
   press(game, 0, -1);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startLoop } from '../src/engine/loop.js';
+import { COUNTDOWN, START } from '../src/game/config.js';
 
 function fakeFrames(t) {
   const frames = new Map();
@@ -106,15 +107,24 @@ async function mountBoard(t) {
   return { board, canvas, frame, intersect };
 }
 
+function press(code) {
+  const key = new Event('keydown', { cancelable: true });
+  key.code = code;
+  window.dispatchEvent(key);
+  return key.defaultPrevented;
+}
+const up = () => press('ArrowUp');
+
+// Steps through the countdown, one animation frame at a time.
+function countDown(frame, from) {
+  let now = from;
+  for (const end = now + (COUNTDOWN + 0.1) * 1000; now <= end; now += 20) frame(now);
+  return now;
+}
+
 test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
   const { board, canvas, intersect } = await mountBoard(t);
   const { state } = board.game;
-  function up() {
-    const key = new Event('keydown', { cancelable: true });
-    key.code = 'ArrowUp';
-    window.dispatchEvent(key);
-    return key.defaultPrevented;
-  }
 
   intersect(false);
   assert.equal(up(), false);
@@ -129,14 +139,112 @@ test('scrolling off screen prevents moves and queued input until the board retur
   canvas.dispatchEvent(new Event('pointerdown'));
   canvas.dispatchEvent(new Event('pointerup'));
   assert.equal(state.queued, null);
+  board.disconnectedCallback();
+});
+
+test('scrolling the board away pauses the run, which counts down before carrying on', async (t) => {
+  const { board, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
   intersect(true);
+  up();
+  frame(0);
+  frame(500);
+  const clock = state.clock;
+
+  intersect(false);
+  assert.equal(state.paused, true);
+  assert.equal(frame(600), 0, 'the loop stops behind the pause card');
+  intersect(true);
+  assert.equal(state.paused, true, 'coming back does not carry on by itself');
+  assert.equal(frame(700), 0);
   assert.equal(up(), true);
-  assert.deepEqual(state.queued, [0, -1]);
+  assert.equal(state.player.row, START.row - 1, 'a move on the pause card does nothing');
+
+  press('KeyP');
+  assert.equal(state.countdown, COUNTDOWN);
+  assert.equal(frame(800), 1, 'the loop runs to count down');
+  up();
+  const now = countDown(frame, 820);
+  assert.equal(state.player.row, START.row - 1, 'a move during the countdown does nothing');
+  assert.equal(state.countdown, 0);
+  assert.ok(state.clock > clock);
+  frame(now + 200);
+  up();
+  assert.equal(state.player.row, START.row - 2);
+  board.disconnectedCallback();
+});
+
+test('losing the window pauses a run, but not before the first step or after it is over', async (t) => {
+  const { board, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  window.dispatchEvent(new Event('blur'));
+  assert.equal(state.paused, false, 'nothing to pause before the first step');
+
+  up();
+  document.activeElement = { tagName: 'IFRAME' };
+  window.dispatchEvent(new Event('blur'));
+  assert.equal(state.paused, false, 'a frame on the same page keeps the run going');
+  delete document.activeElement;
+
+  window.dispatchEvent(new Event('blur'));
+  assert.equal(state.paused, true);
+  const clock = state.clock;
+  assert.equal(frame(100), 0, 'the loop stops behind the pause card');
+  assert.equal(state.clock, clock);
+  window.dispatchEvent(new Event('focus'));
+  assert.equal(state.paused, true, 'coming back waits for Resume');
+
+  board.game.resume();
+  countDown(frame, 200);
+  state.mode = 'over';
+  window.dispatchEvent(new Event('blur'));
+  assert.equal(state.paused, false, 'nothing to pause after the run is over');
+  board.disconnectedCallback();
+});
+
+test('P, Esc, a hidden tab or a lost window during the countdown pauses again, and it restarts from 3', async (t) => {
+  const { board, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  up();
+  const ways = {
+    P: () => press('KeyP'),
+    Esc: () => press('Escape'),
+    'hidden tab': () => {
+      document.hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    'lost window': () => window.dispatchEvent(new Event('blur')),
+    'scrolled away': () => {
+      intersect(false);
+      intersect(true);
+    },
+  };
+  let now = 0;
+  board.game.pause();
+  for (const [name, pauseAgain] of Object.entries(ways)) {
+    press('KeyP');
+    assert.equal(state.countdown, COUNTDOWN, `${name}: starts from 3`);
+    for (const end = now + 1500; now <= end; now += 20) frame(now);
+    assert.equal(Math.ceil(state.countdown), 2, `${name}: counting down`);
+    pauseAgain();
+    assert.equal(state.paused, true, `${name}: paused again`);
+    assert.equal(state.countdown, 0, `${name}: countdown stopped`);
+    assert.equal(frame(now), 0, `${name}: no loop behind the pause card`);
+  }
+  press('KeyP');
+  assert.equal(state.countdown, COUNTDOWN);
+  countDown(frame, now);
+  assert.equal(state.paused, false);
+  assert.equal(state.countdown, 0);
   board.disconnectedCallback();
 });
 
 test('scrolling off screen lets go of a held key, and coming back needs a fresh press', async (t) => {
-  const { board, intersect } = await mountBoard(t);
+  const { board, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   function key(type) {
     const e = new Event(type, { cancelable: true });
@@ -152,6 +260,9 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
   intersect(true);
   assert.equal(state.held, null, 'the key from before does not start walking again');
   key('keyup'); // let go while the board was away: nobody heard it
+  assert.equal(state.paused, true, 'scrolling away paused the run');
+  press('KeyP');
+  countDown(frame, 0);
   key('keydown');
   assert.deepEqual(state.held, [0, -1], 'a fresh press holds again');
   board.disconnectedCallback();
