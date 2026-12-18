@@ -14,6 +14,7 @@ export const SPAN = COLS + Math.max(4, LONGEST);
 const WRAP_LEFT = -LONGEST;
 const WRAP_RIGHT = WRAP_LEFT + SPAN;
 const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
+export const SPEED_RANGE = [0.85, 1.15]; // each lane's speed is its kind's, times something in here
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
 
@@ -47,7 +48,7 @@ export function generateDay(day, seed) {
       const guest = own.find((g) => KINDS[g].joins === kind);
       lane.kind = kind;
       lane.dir = dir;
-      lane.speed = k.speed * diff.speed * rng.range(0.85, 1.15);
+      lane.speed = k.speed * diff.speed * rng.range(...SPEED_RANGE);
       lane.ents = fillLane(rng, k, guest, diff.gap);
       if (k.naps) lane.nap = { sleeping: rng.next() < 0.5, timer: rng.range(0.5, 2) };
     }
@@ -62,7 +63,7 @@ export function generateDay(day, seed) {
 
   const s = seed >>> 0;
   const nights = nightRng(day, s);
-  const night = pickNight(day, nights);
+  const night = pickNight(day, s, nights);
   if (night === 'rain') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   return {
@@ -90,11 +91,27 @@ function nightRng(day, seed) {
   return createRng((h ^ (h >>> 16)) >>> 0);
 }
 
-function pickNight(day, rng) {
+function pickNight(day, seed, rng) {
   if (day < 2 || rng.next() >= EVENT_CHANCE) return null;
   const list = NIGHTS.filter((n) => (n.from || 1) <= day);
-  let left = rng.next() * list.reduce((sum, n) => sum + n.odds, 0);
-  return list.find((n) => (left -= n.odds) < 0).id;
+  const first = list.filter((n) => !n.later);
+  let total = first.reduce((sum, n) => sum + n.odds, 0);
+  let left = rng.next() * total;
+  let night = first.find((n) => (left -= n.odds) < 0).id;
+  // A later event takes over some of those nights, with numbers of its own, so
+  // every other night stays as it was. Each event still comes up as often as
+  // its odds say.
+  for (const n of list.filter((n) => n.later)) {
+    total += n.odds;
+    if (nightRng(day, seed ^ idNumber(n.id)).next() < n.odds / total) night = n.id;
+  }
+  return night;
+}
+
+function idNumber(id) {
+  let h = 0;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+  return h >>> 0;
 }
 
 // Leaves a snack on some of the grass and on LBS field: mostly samosas,
@@ -141,7 +158,7 @@ function placeCrowd(rng, lanes, diff) {
   const lane = lanes.find((l) => l.type === 'field');
   lane.kind = 'crowd';
   lane.dir = rng.next() < 0.5 ? 1 : -1;
-  lane.speed = k.speed * diff.speed * rng.range(0.85, 1.15);
+  lane.speed = k.speed * diff.speed * rng.range(...SPEED_RANGE);
   lane.ents = fillLane(rng, k, null, diff.gap).slice(0, k.most);
   lane.ents.forEach((e, i) => (e.dir = i % 2 ? -lane.dir : lane.dir));
 }
