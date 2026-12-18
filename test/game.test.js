@@ -278,6 +278,48 @@ test('pausing stops the clock', () => {
   assert.ok(game.state.clock > 0.9);
 });
 
+test('pausing does nothing before the first move', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type) => events.push(type) });
+  game.pause();
+  assert.equal(game.state.paused, false);
+  assert.equal(game.state.mode, 'ready');
+  assert.ok(!events.includes('pause'));
+});
+
+test('pausing does nothing once the run is over', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type) => events.push(type) });
+  game.start();
+  game.state.mode = 'over';
+  game.pause();
+  assert.equal(game.state.paused, false);
+  assert.ok(!events.includes('pause'));
+});
+
+test('pausing twice is one pause, and resuming when not paused does nothing', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type) => events.push(type) });
+  game.resume();
+  game.start();
+  game.pause();
+  game.pause();
+  game.resume();
+  game.resume();
+  assert.equal(events.filter((t) => t === 'pause').length, 1);
+  assert.equal(events.filter((t) => t === 'resume').length, 1);
+  assert.equal(game.state.paused, false);
+});
+
+test('a restart after pausing comes back unpaused', () => {
+  const game = createGame({ seed: 5 });
+  game.start();
+  game.pause();
+  game.restart();
+  assert.equal(game.state.paused, false);
+  assert.equal(game.state.mode, 'play');
+});
+
 test('a high score carries over', () => {
   let best = null;
   const game = createGame({ seed: 5, best: 500, onEvent: (type, data) => type === 'over' && (best = data.best) });
