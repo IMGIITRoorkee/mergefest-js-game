@@ -25,7 +25,7 @@ class FakeSurface extends EventTarget {
   }
 }
 
-let binds = 0;
+let binds = 0; // a test may bind more than once; the fake window goes with the last
 function setup(t, extra = {}) {
   globalThis.window ??= new EventTarget();
   binds++;

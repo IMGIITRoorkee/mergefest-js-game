@@ -268,9 +268,6 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
 
   intersect(false);
   assert.equal(state.held, null);
-
-  key('keyup'); // Key release happens while the board is away.
-
   intersect(true);
   assert.equal(state.held, null, 'the key from before does not start walking again');
   key('keyup'); // let go while the board was away: nobody heard it

@@ -54,7 +54,7 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
       if (e.repeat) return;
 
       const was = down.indexOf(e.code);
-      if (was >= 0) down.splice(was, 1);
+      if (was >= 0) down.splice(was, 1); // its keyup was missed: a fresh press
 
       down.push(e.code);
       onMove(move[0], move[1]);

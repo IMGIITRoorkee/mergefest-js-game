@@ -151,28 +151,18 @@ class CrossToTheMess extends HTMLElement {
       },
     });
 
-
     let visible = false;
     let unbind;
-
     function syncLoop() {
       const inView = visible && !document.hidden;
-
-      if (inView && !unbind) {
-        unbind = bindInput(input);
-      }
-
+      if (inView && !unbind) unbind = bindInput(input);
       if (!inView && unbind) {
         unbind();
         unbind = null;
         synth.silence();
       }
-
-      if (inView && !game.state.paused && !finalFrameReached()) {
-        loop.start();
-      } else {
-        loop.stop();
-      }
+      if (inView && !game.state.paused && !finalFrameReached()) loop.start();
+      else loop.stop();
     }
 
     // A run pauses when the board scrolls off screen, so it can't carry on
