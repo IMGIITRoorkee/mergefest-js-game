@@ -1,5 +1,7 @@
-import { box, circle, ellipse, line } from './shapes.js';
-import { COLS } from '../game/config.js';
+import { box, circle, ellipse, glow, line } from './shapes.js';
+import { COLS, HOP_TIME, dayDifficulty } from '../game/config.js';
+import { KINDS } from '../game/kinds.js';
+import { SPEED_RANGE } from '../game/level.js';
 
 // Drawings for the night events in src/data/nights.js.
 
@@ -126,5 +128,87 @@ export function createDark() {
       c.fillRect(-1, -1, 2, 2);
     }
     ctx.drawImage(layer, 0, 0, W, H);
+  };
+}
+
+// How far the student sees in fog. Anything that could hit them in the next
+// second has to be in sight, on any day. Things only move sideways, so that's
+// the way the student has to see far: what the fastest thing covers in a
+// second and a hop, plus its length so all of it shows, plus half the
+// student's own tile. With the delivery rider that's about 13.5 tiles, so on
+// most screens the student's own row is clear from side to side.
+const TOP_SPEED = dayDifficulty(Infinity).speed * SPEED_RANGE[1];
+export const SIGHT = 0.5 + Math.max(...Object.values(KINDS).map((k) => k.speed * TOP_SPEED * (1 + HOP_TIME) + k.len));
+
+// The clear part is an oval round the student, `x` by `y` tiles from its
+// middle. It's wider than SIGHT, so that it's still SIGHT wide at the far
+// edge of the next row, 1.5 tiles up or down.
+const CLEAR_Y = 2;
+const CLEAR = { x: SIGHT / Math.sqrt(1 - (1.5 / CLEAR_Y) ** 2), y: CLEAR_Y };
+
+// How thick the fog is, by distance, where 1 is the edge of the clear oval. A
+// student running flat out gets about 9 rows up in a second, which is 4.8 here,
+// so up to there things still show through. Beyond that the fog closes.
+const FOG = [[0, 0], [0.5, 0], [1, 0.1], [1.8, 0.48], [4.8, 0.6], [6, 0.92]];
+const FOG_END = FOG[FOG.length - 1][0];
+
+// How much the fog covers something (dx, dy) tiles from the student: 0 is clear, 1 is hidden.
+export function fogAt(dx, dy) {
+  const d = Math.hypot(dx / CLEAR.x, dy / CLEAR.y);
+  const i = FOG.findIndex(([at]) => at > d);
+  if (i < 0) return FOG[FOG.length - 1][1];
+  const [[d0, a0], [d1, a1]] = [FOG[i - 1], FOG[i]];
+  return a0 + ((a1 - a0) * (d - d0)) / (d1 - d0);
+}
+
+const PUFFS = 128; // px, the side of the cloud texture
+
+// Light and dark clouds that repeat without a seam.
+function drawPuffs() {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = PUFFS;
+  const c = tile.getContext('2d');
+  for (let i = 0; i < 14; i++) {
+    const r = 18 + (i % 4) * 7;
+    const x = ((i * 0.618034) % 1) * PUFFS;
+    const y = ((i * 0.754878) % 1) * PUFFS;
+    const color = i % 2 ? 'rgba(236,239,246,0.5)' : 'rgba(128,135,156,0.45)';
+    for (const ox of [-PUFFS, 0, PUFFS]) for (const oy of [-PUFFS, 0, PUFFS]) glow(c, x + ox, y + oy, r, color);
+  }
+  return tile;
+}
+
+// Fog round the student at (x, y), in tiles, with the camera at (ox, oy). It's
+// made at a quarter of the size, since it has no sharp edges. The clouds are
+// painted only onto fog that's there already ('source-atop'): they drift with
+// `t`, in seconds, but never make it thicker than fogAt says.
+export function createFog() {
+  const layer = document.createElement('canvas');
+  const c = layer.getContext('2d');
+  const clouds = c.createPattern(drawPuffs(), 'repeat');
+  const haze = c.createRadialGradient(0, 0, 0, 0, 0, FOG_END);
+  for (const [at, a] of FOG) haze.addColorStop(at / FOG_END, `rgba(180,186,200,${a})`);
+  return (ctx, W, H, T, ox, oy, x, y, t) => {
+    const w = Math.ceil(W / 4);
+    const h = Math.ceil(H / 4);
+    if (layer.width !== w || layer.height !== h) Object.assign(layer, { width: w, height: h });
+    const k = T / 4;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, w, h);
+    c.setTransform(CLEAR.x * k, 0, 0, CLEAR.y * k, (x - ox) * k, (y - oy) * k);
+    c.fillStyle = haze;
+    c.fillRect(-COLS, -COLS, 2 * COLS, 2 * COLS);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = clouds;
+    // Two sets of clouds, [tiles wide, tiles a second], slide over each other.
+    for (const [wide, speed] of [[11, 0.5], [7, -0.3]]) {
+      const size = wide * k;
+      const from = (tiles) => -((((tiles * k) % size) + size) % size);
+      const s = size / PUFFS;
+      c.setTransform(s, 0, 0, s, from(ox - t * speed), from(oy - t * speed * 0.3));
+      c.fillRect(0, 0, w / s + PUFFS, h / s + PUFFS);
+    }
+    ctx.drawImage(layer, 0, 0, w * 4, h * 4);
   };
 }
