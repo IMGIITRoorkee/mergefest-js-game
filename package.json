@@ -12,9 +12,13 @@
     "dev": "esbuild src/index.js --bundle --format=iife --outfile=dist/cross-to-the-mess.js --servedir=. --serve=8080",
     "build": "esbuild src/index.js --bundle --minify --format=iife --target=es2020 --outfile=dist/cross-to-the-mess.js",
     "size": "node scripts/size.js",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "test:visual": "playwright test --config test/visual/playwright.config.js --update-snapshots=none",
+    "snapshots:update": "playwright test --config test/visual/playwright.config.js --update-snapshots=all"
   },
   "devDependencies": {
+    "@fontsource/lato": "5.3.1",
+    "@playwright/test": "1.66.0",
     "esbuild": "0.28.2"
   }
 }

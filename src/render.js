@@ -173,7 +173,7 @@ export function createRenderer(canvas) {
     const dinner = state.mode === 'won' && state.meal;
     const eaten = WIN_PAUSE - state.wait;
     if (dinner) {
-      drawDinner(ctx, T, COLS, eaten, WIN_PAUSE, { x: px, y: py }, still, state.meal.place);
+      drawDinner(ctx, T, COLS, eaten, WIN_PAUSE, { x: px, y: py }, still, state.meal);
     } else {
       if (state.hurtAt !== knock.at) {
         knock.at = state.hurtAt;

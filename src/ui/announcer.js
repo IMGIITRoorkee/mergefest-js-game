@@ -1,4 +1,5 @@
 import { BUMP } from '../data/messages.js';
+import { COUNTDOWN } from '../game/config.js';
 
 // What screen readers hear. They queue polite messages and read them one by
 // one, and a message can't be taken back once it's on the page. So messages
@@ -122,6 +123,8 @@ export function createAnnouncer(write) {
 export function phrase(type, data) {
   if (type === 'toast') return data;
   if (type === 'area') return capital(data.replace(/^the /, ''));
+  if (type === 'countdown') return data === COUNTDOWN ? `Carrying on in ${data} seconds.` : '';
+  if (type === 'resume') return 'Go! The game has carried on.';
   if (type === 'soon') return `${data} seconds left.`;
   if (type === 'snack') return snackPhrase(data);
   if (type === 'arrive') return `${capital(data.place)} reached. Dinner: ${data.menu}.`;
