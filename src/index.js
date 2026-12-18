@@ -2,6 +2,7 @@ import { createGame } from './game/game.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
+import { t } from './i18n/t.js';
 import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
@@ -92,7 +93,7 @@ class CrossToTheMess extends HTMLElement {
           view.hideOverlay();
           view.hideToast();
           const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-          view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
+          view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
         } else if (type === 'arrive') {
           view.hideToast();
         } else if (type === 'toast') {
@@ -114,7 +115,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
-          view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
+          view.showOverlay(t(data.title), t([...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }]), 'Run again');
         }
         syncLoop();
       },
@@ -163,7 +164,7 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Click the board, or Tab to it and press an arrow key, to start running';
+    const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
     view.prompt(prompt);
     announcer.handle('toast', prompt);
 

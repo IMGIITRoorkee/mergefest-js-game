@@ -200,7 +200,7 @@ test('the fog goes over the cached scenery and vehicles, and under everything yo
   const { game, state } = demo();
   game.start();
   state.rush = { streak: 5, mult: 2, at: state.clock };
-  state.banner = { text: 'Day 6', age: 1 };
+  state.banner = { says: { id: 'banner', day: 6, bhawan: 'Govind' }, age: 1 };
   state.fx.push({ type: 'traffic', x: 7.5, y: 23.5, dir: 1, age: 0, life: 0.45 });
   const [canvas, renderer] = board(900);
   renderer.draw(state);
@@ -218,7 +218,7 @@ test('the fog goes over the cached scenery and vehicles, and under everything yo
     at((c) => image(c) === fog),
     at((c) => c.key === 'stroke' && c.stroke === '#ffdf54'), // the traffic arrow
     at((c) => c.key === 'fillText' && c.args[0] === 'x2'), // the rush
-    at((c) => c.key === 'fillText' && c.args[0] === state.banner.text),
+    at((c) => c.key === 'fillText' && c.args[0] === 'Day 6: Govind mess'),
   ];
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.ok(canvas.calls.findLastIndex((c) => image(c)) === order[2], 'nothing cached is drawn over the fog');

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createGame, timeText, rushMeter } from '../src/game/game.js';
 import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
-import { BUMP } from '../src/data/messages.js';
+import en from '../src/i18n/en.js';
+import { t } from '../src/i18n/t.js';
 
 // Clears the board so a test can place exactly what it needs.
 function emptyBoard(game) {
@@ -54,7 +55,7 @@ test('walking into a tree or a landmark sends a bump with what it was, and a toa
     assert.equal(game.state.player.row, ROWS - 1, `${what} blocks the way`);
     assert.deepEqual(events.filter((e) => e.type === 'bump'), [{ type: 'bump', data: what }]);
     const toast = events.find((e) => e.type === 'toast');
-    assert.ok(BUMP[what].includes(toast.data), `${what} has its own lines`);
+    assert.ok(en[`bump.${what}`].includes(t(toast.data)), `${what} has its own lines`);
   }
 });
 
@@ -161,7 +162,7 @@ test('a sideways hop checks the current position between columns', () => {
 
 test('an e-buggy among the e-rickshaws hits like itself', () => {
   const said = [];
-  const game = createGame({ seed: 5, onEvent: (type, text) => type === 'toast' && said.push(text) });
+  const game = createGame({ seed: 5, onEvent: (type, data) => type === 'toast' && said.push(t(data)) });
   emptyBoard(game);
   game.state.level.lanes[ROWS - 2] = {
     type: 'road',
@@ -215,7 +216,7 @@ test('running out of lives ends the run', () => {
     run(game, 2.5);
   }
   assert.equal(game.state.mode, 'over');
-  assert.equal(over.title, 'Out of lives');
+  assert.equal(t(over.title), 'Out of lives');
 });
 
 test('a new day waits for the first step', () => {
@@ -665,7 +666,7 @@ test('after two days the mess shuts sooner, and traffic speeds up 5% a day', asy
   assert.ok(Math.abs(dayDifficulty(3).speed - 1.1025) < 1e-9);
 
   const said = [];
-  const game = createGame({ seed: 5, onEvent: (type, text) => type === 'toast' && said.push(text) });
+  const game = createGame({ seed: 5, onEvent: (type, data) => type === 'toast' && said.push(t(data)) });
   for (let day = 1; day <= 2; day++) {
     emptyBoard(game);
     walkToTheTop(game);
@@ -687,7 +688,7 @@ test('each new part of campus is an event, but not every step', () => {
   const { game, of } = listen();
   emptyBoard(game);
   walkToTheTop(game);
-  assert.deepEqual(of('area'), ['MGCL', 'the main road', 'the Main Building', 'LBS ground', 'the bhawan gate']);
+  assert.deepEqual(of('area'), ['mgcl', 'road', 'thomason', 'lbs', 'gate']);
   assert.equal(of('arrive').length, 1, 'the top row is an arrival, not an area');
 });
 
@@ -695,7 +696,7 @@ test('going back to the start after a hit is not a new area', () => {
   const { game, of } = listen();
   emptyBoard(game);
   for (const lane of game.state.level.lanes) if (lane.blocks) lane.blocks = [];
-  const row = game.state.level.lanes.findLastIndex((lane) => lane.area === 'MGCL');
+  const row = game.state.level.lanes.findLastIndex((lane) => lane.area === 'mgcl');
   game.state.level.lanes[row].ents = [{ x: START.col, len: 1, phase: 0, look: 0 }];
   game.state.level.lanes[row].speed = 0;
   while (game.state.player.row > row) {
@@ -705,7 +706,7 @@ test('going back to the start after a hit is not a new area', () => {
   run(game, 1);
   assert.equal(game.state.player.row, START.row);
   assert.equal(of('hit').length, 1);
-  assert.deepEqual(of('area'), ['MGCL']);
+  assert.deepEqual(of('area'), ['mgcl']);
 });
 
 test('the countdown running low is said once, and again if chai pushed it back', () => {

@@ -1,12 +1,11 @@
 import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
-import { HIT, CLOSED, BUMP } from '../data/messages.js';
 import { CANTEEN } from '../data/menus.js';
-import { placeName } from '../data/places.js';
-import { nightSays } from '../data/nights.js';
 
 // The rules of the game, with no drawing and no DOM, so they can be tested.
+// No words either: whatever the player should read is sent as a message, a name
+// with its values, and src/i18n/ has the words. A toast is a list of messages.
 // Modes: ready (every day and restart, traffic runs while waiting for the first
 // move), play, won (eating), over (out of lives).
 //
@@ -248,7 +247,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     emit('bump', what);
     if (state.bumpWait > 0) return;
     state.bumpWait = BUMP_GAP;
-    emit('toast', rng.pick(BUMP[what] || BUMP.tree));
+    emit('toast', [{ id: `bump.${what}`, roll: rng.next() }]);
   }
 
   function addFx(type, x, y, extra) {
@@ -264,14 +263,14 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     rush.at = state.clock;
     const mult = rush.streak >= 8 ? 3 : rush.streak >= 4 ? 2 : 1;
     if (mult > rush.mult) {
-      addFx('text', col + 0.5, row - 0.2, { text: `Rush x${mult}!`, big: true });
+      addFx('text', col + 0.5, row - 0.2, { says: { id: 'rush', mult }, big: true });
       emit('rush', mult);
     }
     rush.mult = mult;
     const points = 10 * (state.furthest - row) * mult;
     state.score += points;
     state.furthest = row;
-    if (mult > 1) addFx('text', col + 0.5, row + 0.1, { text: `+${points}` });
+    if (mult > 1) addFx('text', col + 0.5, row + 0.1, { says: { id: 'points', points } });
   }
 
   function eatSnack(lane, col, row) {
@@ -280,12 +279,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (i < 0) return;
     const { kind } = lane.snacks[i];
     lane.snacks.splice(i, 1);
-    let text;
+    let id = kind; // the message that floats up
     const got = { kind }; // what it gave: points, seconds or lives
     if (kind === 'samosa') {
       got.points = SNACKS.samosa.points;
       state.score += SNACKS.samosa.points;
-      text = `Samosa! +${SNACKS.samosa.points}`;
     } else if (kind === 'chai') {
       if (!state.level.closed) {
         state.level.closesAt += SNACKS.chai.seconds;
@@ -293,32 +291,30 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
         got.seconds = SNACKS.chai.seconds;
         if (state.level.closesAt - state.clock > SOON) state.level.soon = false;
       }
-      text = state.level.closed ? 'Chai!' : 'Chai! More time';
+      if (state.level.closed) id = 'chaiLate';
     } else if (state.lives < LIVES) {
       state.lives += 1;
       got.lives = state.lives;
-      text = '+1 life';
     } else {
       got.points = SNACKS.life.points;
       state.score += SNACKS.life.points;
-      text = `+${SNACKS.life.points}`;
+      id = 'points';
     }
     addFx('sparkle', col + 0.5, row + 0.5, { kind });
-    addFx('text', col + 0.5, row - 0.1, { text, big: true });
+    addFx('text', col + 0.5, row - 0.1, { says: { id, points: got.points }, big: true });
     emit('snack', got);
   }
 
   function showBanner() {
-    const day = `Day ${state.day}: ${state.level.bhawan} mess`;
-    const says = nightSays(state.level.night);
-    state.banner = { text: says ? `${day}. ${says}` : day, age: 0, long: Boolean(says) };
+    const { day, level: { bhawan, night } } = state;
+    state.banner = { says: { id: night ? 'bannerNight' : 'banner', day, bhawan, night }, age: 0, long: Boolean(night) };
   }
 
   function emitDay(sooner = false) {
     announced = true;
     const { bhawan, closesAt, night } = state.level;
     const news = { day: state.day, bhawan, closesAt, sooner };
-    if (night) news.says = nightSays(night);
+    if (night) news.night = night;
     emit('day', news);
   }
 
@@ -343,7 +339,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function closeMess() {
     state.level.closed = true;
-    emit('toast', rng.pick(CLOSED));
+    emit('toast', [{ id: 'closed', roll: rng.next() }]);
     emit('closed');
   }
 
@@ -353,10 +349,10 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.level = generateDay(state.day, state.level.seed);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
-    const news = [nightSays(state.level.night)];
-    if (sooner) news.push(`From today the mess shuts after ${state.level.closesAt} seconds.`);
-    const text = news.filter(Boolean).join(' ');
-    if (text) emit('toast', text);
+    const news = [];
+    if (state.level.night) news.push({ id: `night.${state.level.night}` });
+    if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
+    if (news.length) emit('toast', news);
     state.player = newPlayer();
     state.clock = 0;
     state.safe = 0;
@@ -375,7 +371,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   function hit(lane, thing) {
     const kind = thing.kind || lane.kind;
     const asleep = kind === 'dog' && lane.nap && lane.nap.sleeping;
-    const text = rng.pick(HIT[asleep ? 'dogAsleep' : kind] || ['Ouch.']);
+    const says = { id: `hit.${asleep ? 'dogAsleep' : kind}`, roll: rng.next() };
     const p = state.player;
     state.lives -= 1;
     state.queued = null;
@@ -386,8 +382,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.rush = { streak: 0, mult: 1, at: -9 };
     addFx('bonk', p.col + 0.5, p.row + 0.5);
     emit('hit', kind);
-    if (state.lives <= 0) return end('Out of lives', text);
-    emit('toast', `${text} Back to ${placeName(state.level.start)}.`);
+    if (state.lives <= 0) return end(says);
+    emit('toast', [says, { id: 'back', place: state.level.start }]);
   }
 
   // After a hit the student lies flat for a moment, then goes back to the start.
@@ -397,14 +393,14 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.safe = SAFE_TIME;
   }
 
-  function end(title, text) {
+  function end(says) {
     state.mode = 'over';
     state.queued = null;
     const newBest = state.score > state.best; // a tie is not a new best
     state.best = Math.max(state.best, state.score);
     emit('over', {
-      title,
-      text: `${text} You reached day ${state.day} with ${state.score} points.`,
+      title: { id: 'outOfLives' },
+      text: [says, { id: 'reached', day: state.day, score: state.score }],
       best: state.best,
       newBest,
     });

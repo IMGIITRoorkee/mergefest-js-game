@@ -95,13 +95,16 @@ src/
     game.js       the rules: moving, getting hit, the stopwatch, closing time, scoring
   sprites/        one file per thing on the board, drawn in code;
                   places.js has the landmarks and LBS ground
-  data/           the campus route, bhawans, mess menus, places and messages
+  data/           the campus route, bhawans, mess menus and places
+  i18n/
+    en.js         everything the game says in English, by message name
+    t.js          puts a message together: picks the line and fills in the blanks
   ui/view.js      stopwatch, lives and score on the board, messages, pause and game-over cards
   ui/theme.js     Channel i theme colours
 test/             tests for the rules and the level builder
 ```
 
-The rules in `src/game/` never touch the page, so they can be tested with plain Node.
+The rules in `src/game/` never touch the page, so they can be tested with plain Node. They don't contain any sentences either: they send a message's name and its values, like `{ id: 'back', place: 'lhc' }`, and `src/i18n/` has the words.
 
 ## Scripts
 
