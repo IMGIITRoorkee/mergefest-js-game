@@ -7,7 +7,7 @@ import { KINDS } from '../src/game/kinds.js';
 import { SIGHT, createFog, fogAt } from '../src/sprites/nights.js';
 import { createRenderer } from '../src/render.js';
 
-const DEMO = 21500; // has fog on day 6
+const DEMO = 35982; // has fog on day 6
 const CLEAR = 0.1; // this much fog is hardly there
 const HAZY = 0.6; // this much still shows what's behind it
 const FRAME = 1 / 60;

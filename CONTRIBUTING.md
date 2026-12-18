@@ -40,6 +40,22 @@ npm run size
 
 CI runs the same ones on your pull request.
 
+### Canvas screenshots
+
+Install the browser from the lockfile after `npm ci`, then run the screenshot checks:
+
+```sh
+npx playwright install chromium --only-shell
+npm run test:visual
+```
+
+On Linux, use `npx playwright install --with-deps chromium --only-shell` if Chromium needs system libraries.
+The tests render fixed game states with local Lato fonts and compare the canvas against PNGs in `test/visual/baselines/`.
+The CI screenshots use pinned Chromium on Windows. The commands also run on macOS and Linux.
+
+If you intentionally change how a scene looks, run `npm run snapshots:update`, review the PNG changes, and commit the intended ones. Check that the comparisons pass on the Windows CI job before accepting baselines generated on another operating system.
+Failure details are in `test/visual/results/` locally and in the **canvas-screenshot-differences** artifact on the Actions run. Compare the expected, actual, and diff images before deciding whether to update a baseline.
+
 ## Picking an issue
 
 - Issues are labelled by difficulty: [easy](https://github.com/IMGIITRoorkee/mergefest-js-game/labels/easy), [medium](https://github.com/IMGIITRoorkee/mergefest-js-game/labels/medium) and [hard](https://github.com/IMGIITRoorkee/mergefest-js-game/labels/hard).
@@ -77,7 +93,8 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 
 | You want to... | Look at |
 | --- | --- |
-| Add a bhawan, a menu item or a funny message | `src/data/` |
+| Add a bhawan, a menu item or a funny message | `src/data/` (a dish lists the parts on its plate, see `src/data/menus.js`) |
+| Add a new part for plates, like a dosa | `PARTS` in `src/sprites/meal.js` |
 | Change the route or move a landmark | `src/data/route.js` |
 | Add a campus landmark | `src/data/places.js`, a drawing in `src/sprites/places.js`, and a spot in `src/data/route.js` |
 | Add something new that moves | `src/game/kinds.js`, a sprite in `src/sprites/`, and `src/sprites/index.js` |

@@ -15,7 +15,7 @@ const SEEDS = Array.from({ length: 150 }, (_, i) => i * 7717 + 3);
 const DAYS = [1, 2, 3, 5, 8, 12];
 const FRAME = 1 / 60;
 // This seed has rain, Thomso night, a clear day, a power cut and fog on days 2 to 6.
-const DEMO = 21500;
+const DEMO = 35982;
 
 // Every day from SEEDS and DAYS with this event (null for none).
 function daysWith(night) {
@@ -125,21 +125,29 @@ test('screen readers hear the event in the message for the day', (t) => {
     t.mock.timers.tick(1000);
     return writes.filter(Boolean);
   };
-  assert.deepEqual(heardOn(2), ["Day 2. Indira mess. It's raining. 15 seconds."]);
-  assert.deepEqual(heardOn(3), ["Day 3. Himalaya mess. It's Thomso night. Now only 10 seconds."]);
+  assert.deepEqual(heardOn(2), ["Day 2. Vigyan mess. It's raining. 15 seconds."]);
+  assert.deepEqual(heardOn(3), ["Day 3. Rajendra mess. It's Thomso night. Now only 10 seconds."]);
   assert.deepEqual(heardOn(4).map((text) => /^Day 4\. \w+ mess\. 10 seconds\.$/.test(text)), [true]);
-  assert.deepEqual(heardOn(5), ['Day 5. Rajendra mess. The power has gone. 10 seconds.']);
-  assert.deepEqual(heardOn(6), ['Day 6. Cautley mess. Fog has rolled in. 10 seconds.']);
+  assert.deepEqual(heardOn(5), ['Day 5. Govind mess. The power has gone. 10 seconds.']);
+  assert.deepEqual(heardOn(6), ['Day 6. Ravindra mess. Fog has rolled in. 10 seconds.']);
 });
 
-// Adding an event to NIGHTS changes which one a day gets, but not whether it gets one.
-test('the days with an event are the same however many events there are', (t) => {
-  const some = () => SEEDS.map((seed) => DAYS.map((day) => generateDay(day, seed).night !== null));
-  const before = some();
+// Fog only takes over nights that already had an event. Every other day, with
+// its event, puddles and crowd, is exactly what it was before fog.
+test('adding fog changes no night except the ones that become foggy', (t) => {
+  const days = () => SEEDS.flatMap((seed) => DAYS.map((day) => generateDay(day, seed)));
+  const now = days();
   const all = [...NIGHTS];
   t.after(() => NIGHTS.splice(0, NIGHTS.length, ...all));
   NIGHTS.splice(3); // as it was before fog
-  assert.deepEqual(some(), before);
+  const before = days();
+  let foggy = 0;
+  now.forEach((level, i) => {
+    if (level.night !== 'fog') return assert.deepEqual(level, before[i]);
+    foggy += 1;
+    assert.notEqual(before[i].night, null, 'fog only comes on a night that had an event');
+  });
+  assert.ok(foggy > 20, `${foggy} foggy nights`);
   assert.deepEqual([2, 3, 4, 5, 6].map((day) => generateDay(day, 74).night), ['rain', 'thomso', null, 'powercut', 'thomso']);
 });
 
