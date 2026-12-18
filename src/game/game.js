@@ -405,6 +405,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
     if (state.mode !== 'play') return;
     state.clock += dt; // a knock-down costs time too
+    // A rush ends as soon as its time runs out, not on the next step forward.
+    const rush = state.rush;
+    if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = { streak: 0, mult: 1, at: rush.at };
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
     if (!state.level.closed) {
       const left = Math.ceil(state.level.closesAt - state.clock);
@@ -460,6 +463,16 @@ export function playerPosition(p, snap = false) {
     col: p.fromCol + (p.col - p.fromCol) * t,
     row: p.fromRow + (p.row - p.fromRow) * t,
   };
+}
+
+// What the board shows about a rush: the multiplier, the steps taken towards
+// the next one (out of 4) and the share of RUSH_GAP left before it ends.
+// Nothing for a single step, which is every ordinary walk.
+export function rushMeter(rush, clock) {
+  if (rush.streak < 2) return null;
+  const left = Math.max(0, 1 - (clock - rush.at) / RUSH_GAP);
+  const steps = rush.mult === 3 ? 4 : rush.streak - (rush.mult === 2 ? 4 : 0);
+  return { mult: rush.mult, steps, max: rush.mult === 3, left };
 }
 
 // The stopwatch: "0:07", "1:02".
