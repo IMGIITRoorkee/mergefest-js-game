@@ -1,15 +1,14 @@
 import { mixSeed } from './level.js';
 import { timeText } from './game.js';
 
-// Asia/Kolkata is UTC+05:30 year-round. Read UTC fields after shifting
+// Asia/Kolkata is UTC+05:30 year-round. Take the ISO date after shifting
 // the timestamp so the player's local time zone never enters the date.
 export function istDate(timestamp) {
-  const d = new Date(timestamp + 330 * 60000);
-  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+  return new Date(timestamp + 330 * 60000).toISOString().slice(0, 10);
 }
 
 export function dailySeed(date) {
-  return mixSeed(date);
+  return mixSeed(Number(date.replace(/-/g, '')));
 }
 
 export function runOptions(seed, daily, timestamp) {
@@ -20,11 +19,8 @@ export function runOptions(seed, daily, timestamp) {
 }
 
 export function resultText(date, { day, score }, crossings) {
-  const month = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Math.floor(date / 100) % 100 - 1];
-  const title = `Cross to the Mess · ${date % 100} ${month} ${Math.floor(date / 10000)}`;
-  const summary = `${title}\nDay ${day} · ${score.toLocaleString('en-US')} pts\n`;
-  if (!crossings.length) return summary + 'No completed crossings.';
-  const meals = crossings.map(({ place }) => place === 'mess' ? '🍛' : '🍜');
-  const names = crossings.map(({ place }) => place === 'mess' ? 'Mess' : 'Canteen');
-  return summary + `${meals.join('')} (${names.join(', ')})\n⏱ ${crossings.map(c => timeText(c.time)).join(' ')}`;
+  const meals = crossings.map(({ place, time }) =>
+    `${place === 'mess' ? '🍛 Mess' : '🍜 Canteen'} ${timeText(time)}`);
+  return `Cross to the Mess · ${date}\nDay ${day} · ${score.toLocaleString('en-US')} pts\n` +
+    (meals.join('\n') || 'No completed crossings.');
 }

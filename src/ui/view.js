@@ -2,10 +2,10 @@ import { timeText } from '../game/game.js';
 import { SOON } from '../game/config.js';
 
 const CSS = `
-:host{--accent:#6435c9;--accent-text:#fff;--ink:rgba(0,0,0,.87);--mute:rgba(0,0,0,.6);--line:rgba(34,36,38,.15);--soft:#f9fafb;--red:#db2828;--radius:.28571429rem;display:block;color:var(--ink);font:15px/1.4285em Lato,"Helvetica Neue",Arial,Helvetica,sans-serif}
+:host{--accent:#6435c9;--accent-text:#fff;--ink:rgba(0,0,0,.87);--mute:rgba(0,0,0,.6);--line:rgba(34,36,38,.15);--radius:.28571429rem;display:block;color:var(--ink);font:15px/1.4285em Lato,"Helvetica Neue",Arial,Helvetica,sans-serif}
 *{box-sizing:border-box;min-width:0}
 .board{position:relative;height:var(--board-height,clamp(360px,calc(100svh - 260px),900px));border-radius:var(--radius);overflow:hidden;background:#233d3c;box-shadow:0 0 0 1px var(--line),0 2px 4px 0 rgba(34,36,38,.12),0 2px 10px 0 rgba(34,36,38,.15)}
-.board:focus-within{box-shadow:0 0 0 2px var(--accent),0 2px 10px 0 rgba(34,36,38,.15)}
+.board:focus-within{outline:2px solid var(--accent)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
 .chips{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .left{display:flex;align-items:center;gap:6px}
@@ -27,30 +27,26 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .toast{position:absolute;left:50%;top:96px;width:max-content;max-width:calc(100% - 24px);margin:0;padding:.7em 1em;border-radius:var(--radius);background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 10px rgba(0,0,0,.25);font-size:14px;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-6px);transition:opacity .2s,transform .2s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .live{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.overlay{position:absolute;inset:0;display:grid;place-items:safe center center;overflow:auto;padding:16px;background:rgba(0,0,0,.55)}
-.overlay[hidden]{display:none}
-.result{white-space:pre-line;overflow-wrap:anywhere;margin-bottom:12px;padding:10px;background:var(--soft);border-radius:var(--radius);user-select:all}
-.card .copy{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
-.copy:not([hidden])~.btn,.card .copy{margin:3px;padding:0 12px}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:rgba(0,0,0,.55)}
+.result{white-space:pre-line}
 .count{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font:900 clamp(72px,24vmin,160px)/1 Lato,"Helvetica Neue",Arial,sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.45),0 0 24px rgba(0,0,0,.6);pointer-events:none}
-.count[hidden]{display:none}
 .count.a{animation:pa .9s ease-out both}
 .count.b{animation:pb .9s ease-out both}
 @keyframes pa{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
 @keyframes pb{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
 .card{max-width:320px;padding:1.25rem 1.5rem;border-radius:var(--radius);background:#fff;box-shadow:0 1px 3px 0 #d4d4d5,0 0 0 1px #d4d4d5;text-align:center}
 .card h2{margin:0;font-size:1.43rem;line-height:1.2;font-weight:700}
-.card p{color:var(--mute);margin:.6em 0 1.2em}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 1.5em;border-radius:var(--radius);border:0;background:var(--accent);color:var(--accent-text);font:700 15px Lato,"Helvetica Neue",Arial,sans-serif;cursor:pointer}
+.card p{margin:.6em 0}
+.btn{min-height:44px;padding:0 12px;margin:3px;border-radius:var(--radius);border:0;background:var(--accent);color:var(--accent-text);font:inherit;font-weight:700;cursor:pointer}
 .btn:hover{filter:brightness(.93)}
-.btn[hidden]{display:none}
+[hidden]{display:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}.closing.soon,.count.a,.count.b{animation:none}}
 `;
 
 const HTML = `
 <div class="board">
-  <canvas data-el="canvas" tabindex="0" role="img" aria-label="Campus at night: the start at the bottom, the mess at the top, and in between roads, dirt tracks, footpaths and LBS ground, with cycles, e-rickshaws, dogs, joggers and monkeys, and campus buildings in the way."></canvas>
+  <canvas data-el="canvas" tabindex="0" role="img" aria-label="Night campus. Cross from the bottom to the mess at the top. Dodge traffic, joggers, dogs and monkeys. Go around buildings."></canvas>
   <div class="chips">
     <div class="left">
       <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
@@ -68,11 +64,9 @@ const HTML = `
   <div class="overlay" data-el="overlay" hidden>
     <div class="card">
       <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
-      <div class="result" data-el="result" hidden></div>
-      <span class="live" id="crossings" data-el="crossings"></span>
-      <button class="btn copy" type="button" data-el="copy" aria-describedby="crossings" hidden>Copy result</button>
+      <p class="result" data-el="result" hidden></p>
+      <button class="btn" type="button" data-el="copy" hidden>Copy result</button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
-      <div data-el="feedback" aria-hidden="true"></div>
     </div>
   </div>
 </div>
@@ -104,6 +98,8 @@ function mountView(root) {
 export function createView(root) {
   mountView(root);
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
+  const copy = $('copy');
+  const result = $('result');
   const el = {
     canvas: $('canvas'),
     muteButton: $('mute'),
@@ -115,25 +111,21 @@ export function createView(root) {
 
   return {
     ...el,
-    result(text, crossings, announcer) {
-      const result = $('result');
-      const copy = $('copy');
+    result(text, announcer) {
       result.hidden = copy.hidden = false;
       result.textContent = text;
-      $('crossings').textContent = crossings.map(({ place, time }, i) =>
-        `Day ${i + 1}, ${place}, ${Math.floor(time)} seconds.`).join(' ');
-      $('overlay').scrollTop = 0;
       copy.onclick = async function send() {
-        let message = 'Copied';
+        let copied = false;
         try {
           await navigator.clipboard.writeText(text);
+          copied = true;
         } catch {
-          if (copy.onclick !== send) return;
-          window.getSelection()?.selectAllChildren(result);
-          message = 'Copy failed. Copy the selected result manually.';
+          // Insecure contexts and denied permission both need manual copy.
         }
         if (copy.onclick !== send) return;
-        $('feedback').textContent = message;
+        if (!copied) window.getSelection()?.selectAllChildren(result);
+        const message = copied ? 'Copied' : 'Copy failed. Copy manually.';
+        $('overlay-text').textContent = message;
         announcer.handle('toast', message);
       };
     },
@@ -185,11 +177,8 @@ export function createView(root) {
     },
 
     toast(text) {
-      const t = $('toast');
-      t.textContent = text;
-      t.classList.add('on');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+      this.prompt(text);
+      toastTimer = setTimeout(this.hideToast, 2600);
     },
 
     showOverlay(title, text, button) {
@@ -207,10 +196,8 @@ export function createView(root) {
     },
 
     hideOverlay() {
-      $('copy').onclick = null;
-      $('copy').hidden = $('result').hidden = true;
-      $('crossings').textContent = '';
-      $('feedback').textContent = '';
+      copy.onclick = null;
+      copy.hidden = result.hidden = true;
       $('overlay').hidden = true;
     },
 

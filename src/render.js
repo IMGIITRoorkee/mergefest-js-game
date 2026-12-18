@@ -297,7 +297,6 @@ export function createRenderer(canvas) {
 
 
   return {
-    resize(next) { size = next; cam.level = null; },
     resize(next) {
       campusLevel = background = null;
       vehicles.clear();

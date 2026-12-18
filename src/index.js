@@ -107,7 +107,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
-          if (run.date) view.result(resultText(run.date, game.state, crossings), crossings, announcer);
+          if (run.date) view.result(resultText(run.date, game.state, crossings), announcer);
           view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
         syncLoop();
@@ -138,11 +138,9 @@ class CrossToTheMess extends HTMLElement {
 
     view.overlayButton.addEventListener('click', () => {
       if (game.state.mode === 'over') {
-        if (run.date) {
-          run = runOptions(0, true, Date.now());
-          crossings.length = 0;
-        }
-        game.restart(run.date ? run.seed : undefined);
+        if (run.date) run = runOptions(0, true, Date.now());
+        crossings.length = 0;
+        game.restart(run.date && run.seed);
       } else game.resume();
       view.canvas.focus();
     });

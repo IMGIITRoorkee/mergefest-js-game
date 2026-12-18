@@ -106,7 +106,7 @@ async function mountBoard(t, daily = false) {
   const elements = new Map();
   if (daily) {
     board.getAttribute = name => name === 'daily' ? '' : null;
-    for (const key of ['result', 'overlay-btn', 'copy', 'crossings']) {
+    for (const key of ['result', 'overlay-btn', 'copy']) {
       elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {} }));
     }
   }
@@ -138,13 +138,13 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   board.game.move(0, -1);
   for (let i = 0; i < 600 && state.mode === 'won'; i++) board.game.step(1 / 60);
   lose();
-  assert.equal(get('crossings').textContent, 'Day 1, mess, 9 seconds.');
+  assert.match(get('result').textContent, /🍛 Mess 0:09$/);
   retry();
   assert.equal(state.level.seed, seed);
   t.mock.timers.tick(1);
   lose();
   assert.equal(state.level.seed, seed);
-  assert.match(get('result').textContent, /16 Dec 2026\nDay 1 .*\nNo completed crossings\./);
+  assert.match(get('result').textContent, /2026-12-16\nDay 1 .*\nNo completed crossings\./);
   retry();
   assert.notEqual(state.level.seed, seed);
   assert.equal(get('copy').hidden, true);
