@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+﻿import { expect, test } from '@playwright/test';
 import { KINDS } from '../../src/game/kinds.js';
 import { ROUTE } from '../../src/data/route.js';
 import { startFixtureServer } from './serve.js';
@@ -6,14 +6,15 @@ import { startFixtureServer } from './serve.js';
 const desktop = { width: 720, height: 432 };
 const scenes = [
   { name: 'lecture-hall-blocks', seed: 3, day: 4, row: 24, ticks: 12, landmarks: ['apj', 'gargi', 'mgcl'] },
-  { name: 'main-building', seed: 1, day: 4, row: 15, ticks: 15, landmarks: ['thomason'], kinds: ['cycle'] },
-  { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['monkey', 'scooter', 'jogger'] },
+  { name: 'main-building', seed: 1, day: 4, row: 15, ticks: 15, landmarks: ['thomason'], kinds: ['jogger', 'scooter', 'dog'] },
+  { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['dog', 'studyGroup', 'cycle', 'jogger'] },
   { name: 'thomso-crowd', seed: 6, day: 3, row: 13, ticks: 15, kinds: ['crowd'] },
   { name: 'fog-night', seed: 35982, day: 6, row: 20, ticks: 15, kinds: ['rickshaw', 'delivery'], night: 'fog' },
   { name: 'storm-dark', seed: 12, day: 4, row: 20, ticks: 30, kinds: ['scooter'], night: 'storm' },
   { name: 'storm-flash', seed: 12, day: 4, row: 20, ticks: 66, kinds: ['scooter'], night: 'storm' },
   { name: 'mixed-rickshaw-lane', seed: 6, day: 4, row: 18, ticks: 16, kinds: ['rickshaw', 'buggy'], bothDirections: true },
   { name: 'delivery-rider', seed: 1, day: 3, row: 15, ticks: 12, kinds: ['delivery'] },
+  { name: 'monkey-lane', seed: 1, day: 4, row: 1, ticks: 14, kinds: ['monkey'] },
   { name: 'mess-open', seed: 3, day: 4, row: 1, ticks: 14, kinds: ['dog'], closed: false },
   { name: 'mess-closed', seed: 3, day: 4, row: 1, ticks: 10, moment: 'closed', closed: true },
   { name: 'mess-dinner', seed: 3, day: 4, row: 1, ticks: 50, moment: 'dinner', meal: 'mess' },
