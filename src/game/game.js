@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, COUNTDOWN, HOLD_STEP, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
@@ -111,7 +111,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function countDown(dt) {
     const shown = Math.ceil(state.countdown);
-    state.countdown = Math.max(0, state.countdown - dt);
+    state.countdown -= dt;
+    if (state.countdown < 1e-9) state.countdown = 0; // no extra step for rounding errors
     const now = Math.ceil(state.countdown);
     if (now === shown) return;
     if (now > 0) emit('countdown', now);
@@ -122,7 +123,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   // edge of the board), 'queued' (made mid-hop, so it waits) or 'rejected'
   // (paused, hurt, or the day is over).
   function move(dc, dr) {
-    if (state.paused || state.countdown > 0) return;
+    if (state.paused || state.countdown > 0) return 'rejected';
     if (state.mode === 'ready') start();
     if (state.mode !== 'play' || state.hurt > 0) return 'rejected';
 
@@ -148,13 +149,14 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   // A hit, a win, a pause, a restart or a new day stops the walking, and the
   // hold stays locked until `hold(null)` says every key is up. So neither
   // resuming nor pressing another key brings the walking back. A press that
-  // the game can't act on (paused, hurt, day over) starts nothing either.
+  // the game can't act on (paused, counting down, hurt, day over) starts
+  // nothing either.
   function hold(dc, dr) {
     if (dc === null || dc === undefined) {
       Object.assign(state, { held: null, holdT: 0, holdLock: false, blocked: null });
       return;
     }
-    if (state.holdLock || state.paused || state.mode !== 'play' || state.hurt > 0) return;
+    if (state.holdLock || state.paused || state.countdown > 0 || state.mode !== 'play' || state.hurt > 0) return;
     const [hc, hr] = state.held || [];
     if (hc === dc && hr === dr) return;
     state.held = [dc, dr];
@@ -425,6 +427,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
     if (state.mode !== 'play') return;
     state.clock += dt; // a knock-down costs time too
+    // A rush ends as soon as its time runs out, not on the next step forward.
+    const rush = state.rush;
+    if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = { streak: 0, mult: 1, at: rush.at };
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
     if (!state.level.closed) {
       const left = Math.ceil(state.level.closesAt - state.clock);
@@ -480,6 +485,16 @@ export function playerPosition(p, snap = false) {
     col: p.fromCol + (p.col - p.fromCol) * t,
     row: p.fromRow + (p.row - p.fromRow) * t,
   };
+}
+
+// What the board shows about a rush: the multiplier, the steps taken towards
+// the next one (out of 4) and the share of RUSH_GAP left before it ends.
+// Nothing for a single step, which is every ordinary walk.
+export function rushMeter(rush, clock) {
+  if (rush.streak < 2) return null;
+  const left = Math.max(0, 1 - (clock - rush.at) / RUSH_GAP);
+  const steps = rush.mult === 3 ? 4 : rush.streak - (rush.mult === 2 ? 4 : 0);
+  return { mult: rush.mult, steps, max: rush.mult === 3, left };
 }
 
 // The stopwatch: "0:07", "1:02".

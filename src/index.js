@@ -5,29 +5,14 @@ import { createAnnouncer } from './ui/announcer.js';
 import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
-import { themeColor } from './ui/theme.js';
+import { themeColor, themeTextColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
+import { loadBest, settleBest } from './best.js';
 import { COUNTDOWN } from './game/config.js';
 
-const BEST_KEY = 'cross-to-the-mess:best';
 const MUTE_KEY = 'cross-to-the-mess:muted';
-
-function loadBest() {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(best) {
-  try {
-    localStorage.setItem(BEST_KEY, String(best));
-  } catch {
-    // Private mode or storage turned off: the best score lasts this visit only.
-  }
-}
+const storage = () => localStorage;
 
 function loadMuted() {
   try {
@@ -54,7 +39,9 @@ class CrossToTheMess extends HTMLElement {
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
     const announcer = createAnnouncer(view.announce);
-    this.style.setProperty('--accent', themeColor(this.getAttribute('theme')));
+    const accent = themeColor(this.getAttribute('theme'));
+    this.style.setProperty('--accent', accent);
+    this.style.setProperty('--accent-text', themeTextColor(accent));
 
     const seedAttr = Number(this.getAttribute('seed'));
     const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
@@ -82,8 +69,13 @@ class CrossToTheMess extends HTMLElement {
 
     const game = createGame({
       seed,
-      best: loadBest(),
+      best: loadBest(storage),
       onEvent(type, data) {
+        if (type === 'over') {
+          // Another tab may have saved a higher best while this one was open.
+          Object.assign(data, settleBest(storage, data.best, data.newBest));
+          game.state.best = data.best;
+        }
         announcer.handle(type, data);
         const cue = cues.pick(type, data, game.state, document.hidden || !visible);
         if (cue) synth.play(cue, data?.dir);
@@ -111,7 +103,6 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
-          saveBest(data.best);
           view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
         syncLoop();
@@ -154,6 +145,7 @@ class CrossToTheMess extends HTMLElement {
         if (finalFrameReached()) loop.stop();
       },
       draw: () => {
+        if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
         renderer.draw(game.state);
         view.hud(game.state);
       },

@@ -244,7 +244,7 @@ test('P, Esc, a hidden tab or a lost window during the countdown pauses again, a
 });
 
 test('scrolling off screen lets go of a held key, and coming back needs a fresh press', async (t) => {
-  const { board, intersect } = await mountBoard(t);
+  const { board, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   function key(type) {
     const e = new Event(type, { cancelable: true });
@@ -260,6 +260,9 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
   intersect(true);
   assert.equal(state.held, null, 'the key from before does not start walking again');
   key('keyup'); // let go while the board was away: nobody heard it
+  assert.equal(state.paused, true, 'scrolling away paused the run');
+  press('KeyP');
+  countDown(frame, 0);
   key('keydown');
   assert.deepEqual(state.held, [0, -1], 'a fresh press holds again');
   board.disconnectedCallback();
