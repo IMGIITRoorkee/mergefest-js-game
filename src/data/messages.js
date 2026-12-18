@@ -48,23 +48,22 @@ export const HIT = {
     'A monkey took your chips and your dignity.',
     'A monkey grabbed your phone. It is on the MGCL roof now.',
   ],
-<<<<<<< HEAD
   crowd: [
     'Swept away by the Thomso crowd.',
     'You walked into a group dancing to the soundcheck.',
     'The Thomso crowd was going the other way. So are you now.',
-=======
+  ],
   studyGroup: [
     'A study group took the whole footpath. You bumped though you were not invited.',
     'Walked into a study group. Now they think you have the notes.',
     'A study group mid-gossip. Zero studying, zero spatial awareness.',
     'Three people debating formulas on the path — nobody saw you coming.',
->>>>>>> 7607d9e (Add walking study group entities on path lanes)
   ],
-};
 
 // What shows up when the student walks into a landmark (keyed by its id in
 // src/data/places.js) or a tree. The code picks one line at random.
+};
+
 export const BUMP = {
   tree: [
     'A tree. It was here before you and it is not moving.',
