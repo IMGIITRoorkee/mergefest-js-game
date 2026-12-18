@@ -16,11 +16,17 @@ const MUTE_KEY = 'cross-to-the-mess:muted';
 const RUN = 'cross-to-the-mess:day:2';
 const storage = () => localStorage;
 
-function read(key) {
+function fresh(time) {
+  const age = Date.now() - time;
+  return age >= 0 && age <= 86400000;
+}
+
+// A missing item returns null. Only use the fallback if both reads throw.
+function read(key, fallback, retry = true) {
   try {
     return storage().getItem(key);
   } catch {
-    return null;
+    return retry ? read(key, fallback, false) : fallback;
   }
 }
 
@@ -50,12 +56,7 @@ class CrossToTheMess extends HTMLElement {
     // A new revision distinguishes identical saves made in the same millisecond.
     const random = () => Math.floor(Math.random() * 0xffffffff) + 1;
 
-    function fresh(time) {
-      const age = Date.now() - time;
-      return age >= 0 && age <= 86400000;
-    }
-
-    let snapshot = read(RUN);
+    let snapshot = read(RUN, null);
     let loaded;
     if (snapshot) {
       // time, seed, day, day-start score, remaining lives, heart rows, revision.
@@ -112,23 +113,23 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.focus();
     });
 
-    // Track the exact record this run set. An earlier record does not turn
-    // a later tie with another tab into a win.
+    // Keep this run's latest settlement. A local record is provisional until
+    // it wins the final comparison or we already saved that exact score.
     let record;
     const game = createGame({
       seed: fixed ?? random(),
       ...loaded,
       best: loadBest(storage),
       onEvent(type, data) {
-        if (type === 'save') return checkpoint(data);
+        if (type === 'save') {
+          checkpoint(data);
+          return;
+        }
         if (type === 'score' || type === 'over') {
-          Object.assign(data, settleBest(storage, data.best, data.newBest));
-          state.best = data.best;
-          if (data.newBest) record = data.best;
-          if (type === 'over') {
-            data.newBest = record === state.best;
-            record = null;
-          }
+          const result = settleBest(storage, data.best, data.newBest || record?.newBest);
+          state.best = data.best = result.best;
+          data.newBest = result.newBest || record?.saved === data.best;
+          record = type === 'over' ? null : result;
         }
         announcer.handle(type, data);
         const cue = cues.pick(type, data, state, document.hidden || !visible);
@@ -160,13 +161,15 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
-          view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
+          const text = `${data.text} ${data.newBest ? 'New best!' : `Best: ${state.best}.`}`;
+          announcer.handle('toast', text);
+          view.showOverlay(data.title, text, 'Run again');
         }
         syncLoop();
       },
     });
 
-    const { state } = game;
+    const state = game.state;
     view.pauseButton.addEventListener('click', game.pause);
 
     const renderer = createRenderer(view.canvas);
@@ -195,10 +198,16 @@ class CrossToTheMess extends HTMLElement {
 
     function choose(event) {
       if (state.paused) game.resume();
-      else if (snapshot !== read(RUN) || (loaded && !fresh(loaded.time))) {
-        return location.reload();
-      } else if (loaded && event.target === view.overlayButton) game.start();
-      else game.restart(fixed);
+      else {
+        const resume = loaded && event.target === view.overlayButton;
+        // Resume needs a verified save. New run can start locally during
+        // an outage. checkpoint() still checks the actual slot before writing.
+        if (snapshot !== read(RUN, resume ? null : snapshot) || (loaded && !fresh(loaded.time))) {
+          return location.reload();
+        }
+        if (resume) game.start();
+        else game.restart(fixed);
+      }
       view.canvas.focus();
     }
     view.overlayButton.addEventListener('click', choose);

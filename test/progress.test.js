@@ -378,15 +378,30 @@ test('age limit includes exactly one day, and is checked again at the choice', a
   assert.equal(open().offered(), false);
 });
 
-test('wrong rule version, malformed fields, unsafe ranges and extra data are ignored', async t => {
+test('the old v1 JSON checkpoint is ignored, even for the same seed', async t => {
+  const { open, data } = await browser(t);
+  const legacy = JSON.stringify({
+    runId: 'tab-a', seed: 3, day: 2, score: 350, lives: 2,
+    usedLifeRows: [], version: 1, savedAt: Date.now(),
+  });
+  data.set('cross-to-the-mess:run', legacy);
+  for (const key of [null, RUN]) {
+    if (key) data.set(key, legacy);
+    const tab = open(3);
+    assert.equal(tab.offered(), false);
+    assert.equal(tab.state.day, 1);
+    assert.equal(tab.state.score, 0);
+    assert.equal(tab.state.lives, LIVES);
+    tab.close();
+  }
+});
+
+test('malformed fields, unsafe ranges and extra data are ignored', async t => {
   const { open, data } = await browser(t);
   const a = open();
   a.game.start();
   a.close();
   const raw = data.get(RUN);
-  data.set(RUN + '-old', raw);
-  data.delete(RUN);
-  assert.equal(open().offered(), false);
   const bad = ['', 'null', 'undefined', '{', '[]', raw + ',0', raw.slice(1), '0'.repeat(5000)];
   const fields = raw.split(',');
   for (const [i, value] of [[0, 'NaN'], [1, -1], [1, 2 ** 32], [2, 0], [2, 1.5],
@@ -570,17 +585,22 @@ test('a failed first read recovers only if the slot really is empty', async t =>
   assert.equal(data.get(RUN), active);
 });
 
-test('a higher score written before a delayed event wins, including a later tie by real moves', async t => {
-  const { open, data } = await browser(t);
+test('the scoring move rereads the shared best without waiting for a storage event', async t => {
+  const { open, data, storage } = await browser(t);
   const a = open();
   for (let row = 22; row <= 23; row++) a.state.level.lanes[row] = { type: 'grass' };
   a.game.move(0, -1);
   assert.equal(data.get(BEST_KEY), '10');
   data.set(BEST_KEY, '20');
+  const reads = t.mock.method(storage, 'getItem');
   a.state.player.hop = 1;
   a.game.move(0, -1);
   assert.equal(a.state.score, 20);
+  assert.ok(reads.mock.calls.some(call => call.arguments[0] === BEST_KEY));
+  assert.equal(a.state.best, 20);
+  assert.equal(data.get(BEST_KEY), '20');
   window.dispatchEvent(Object.assign(new Event('storage'), { key: BEST_KEY, newValue: '10' }));
+  assert.equal(a.state.best, 20);
   const message = finish(a);
   assert.match(message, /Best: 20/);
   assert.doesNotMatch(message, /New best/);
@@ -646,4 +666,175 @@ test('non-finite best and a 24th or zeroth row in a heart mask are rejected', as
     data.set(RUN, fields.with(5, mask).join());
     assert.equal(open().offered(), false);
   }
+});
+
+// Both ways of losing contact with the shared best must remain provisional
+// until we can compare again. Use the actual score and game-over paths.
+for (const failure of ['read', 'write']) {
+  for (const [stored, expected] of [[5, 'New best!'], [10, 'Best: 10.'], [20, 'Best: 20.']]) {
+    test(`a failed best ${failure} followed by a stored ${stored} settles a 10-point run`, async t => {
+      const { open, data, storage } = await browser(t);
+      data.set(BEST_KEY, String(failure === 'read' ? stored : 5));
+      storage[failure + 'Error'] = BEST_KEY;
+      const tab = open();
+      tab.game.move(0, -1);
+      assert.equal(tab.state.score, 10);
+      assert.equal(tab.state.best, 10);
+      assert.equal(data.get(BEST_KEY), String(failure === 'read' ? stored : 5));
+      if (failure === 'write') data.set(BEST_KEY, String(stored)); // another tab
+      storage[failure + 'Error'] = null;
+
+      const message = finish(tab);
+      assert.ok(message.endsWith(expected), message);
+      assert.equal(tab.state.best, Math.max(10, stored));
+      assert.equal(data.get(BEST_KEY), String(tab.state.best));
+      tab.click();
+      tab.game.move(0, -1);
+      assert.doesNotMatch(finish(tab), /New best/);
+    });
+  }
+}
+
+test('a local best still counts during an outage, but the next run cannot claim a tie', async t => {
+  const { open, storage, data } = await browser(t);
+  storage.writeError = BEST_KEY;
+  const a = open();
+  a.game.move(0, -1);
+  assert.match(finish(a), /New best!/);
+  assert.equal(data.has(BEST_KEY), false);
+  a.click();
+  a.game.move(0, -1);
+  storage.writeError = null;
+  assert.doesNotMatch(finish(a), /New best/);
+  assert.equal(data.get(BEST_KEY), '10');
+});
+
+test('a confirmed record stays a record if the final read fails', async t => {
+  const { open, storage, data } = await browser(t);
+  const a = open();
+  a.game.move(0, -1);
+  assert.equal(data.get(BEST_KEY), '10');
+  storage.readError = BEST_KEY;
+  assert.match(finish(a), /New best!/);
+});
+
+test('a failed record write followed by a successful higher record still wins', async t => {
+  const { open, storage, data } = await browser(t);
+  const tab = open();
+  tab.state.level.lanes[22] = { type: 'grass' };
+  storage.writeError = BEST_KEY;
+  tab.game.move(0, -1);
+  storage.writeError = null;
+  tab.state.player.hop = 1;
+  tab.game.move(0, -1);
+  assert.equal(data.get(BEST_KEY), '20');
+  assert.match(finish(tab), /New best!/);
+});
+
+test('the live region and overlay give the same result after a recovered tie and a new record', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { open, storage, data } = await browser(t);
+  data.set(BEST_KEY, '10');
+  storage.readError = BEST_KEY;
+  const tab = open();
+  tab.game.move(0, -1);
+  storage.readError = null;
+  const tie = finish(tab);
+  t.mock.timers.tick(500);
+  assert.equal(tab.node('live').textContent, tie);
+  assert.match(tie, /Best: 10\.$/);
+  tab.click();
+  tab.state.level.lanes[22] = { type: 'grass' };
+  tab.game.move(0, -1);
+  tab.state.player.hop = 1;
+  tab.game.move(0, -1);
+  const win = finish(tab);
+  t.mock.timers.tick(500);
+  assert.equal(tab.node('live').textContent, win);
+  assert.match(win, /New best!$/);
+});
+
+function failNextRead(storage) {
+  const read = storage.getItem;
+  storage.getItem = function (key) {
+    if (key !== RUN) return read.call(this, key);
+    this.getItem = read;
+    throw Error('transient checkpoint read');
+  };
+}
+
+for (const [choice, day, label] of [['overlay-btn', 2, 'Resume'], ['new', 1, 'New run']]) {
+  test(`${label} survives a transient checkpoint read failure`, async t => {
+    const { open, storage, data, location } = await browser(t);
+    const a = open();
+    const score = arrive(a);
+    a.close();
+    const b = open();
+    assert.ok(b.offered());
+    failNextRead(storage);
+    b.click(choice);
+    assert.equal(location.reloads, 0);
+    assert.equal(b.state.mode, 'play');
+    assert.equal(b.state.day, day);
+    assert.equal(b.state.score, day === 2 ? score : 0);
+    assert.equal(+data.get(RUN).split(',')[2], day);
+  });
+}
+
+test('a transient read fault cannot hide a deleted or replaced checkpoint', async t => {
+  const { open, storage, data, location } = await browser(t);
+  const a = open();
+  a.game.start();
+  const b = open();
+  const c = open();
+  hit(a);
+  const changed = data.get(RUN);
+  failNextRead(storage);
+  b.click('new');
+  assert.equal(b.state.mode, 'ready');
+  assert.equal(data.get(RUN), changed);
+  data.delete(RUN);
+  failNextRead(storage);
+  c.click();
+  assert.equal(c.state.mode, 'ready');
+  assert.equal(data.has(RUN), false);
+  assert.equal(location.reloads, 2);
+});
+
+test('New run can start locally if storage stays blocked after the card appeared', async t => {
+  const { open, storage, data, location } = await browser(t);
+  const a = open();
+  arrive(a);
+  a.close();
+  const b = open();
+  assert.ok(b.offered());
+  const previous = data.get(RUN);
+  storage.readError = RUN;
+  b.click('new');
+  assert.equal(location.reloads, 0);
+  assert.equal(b.state.mode, 'play');
+  assert.equal(b.state.day, 1);
+  assert.equal(b.state.score, 0);
+  assert.equal(data.get(RUN), previous);
+  b.game.move(0, -1);
+  assert.ok(b.state.score > 0);
+});
+
+test('Resume must not trust a cached checkpoint when storage stays blocked', async t => {
+  const { open, storage, data, location } = await browser(t);
+  const a = open();
+  arrive(a);
+  a.close();
+  const b = open();
+  assert.ok(b.offered());
+  data.delete(RUN);
+  storage.readError = RUN;
+  b.click();
+  assert.equal(location.reloads, 1);
+  assert.equal(b.state.mode, 'ready');
+  assert.equal(data.has(RUN), false);
+  const fresh = open();
+  assert.equal(fresh.offered(), false);
+  fresh.game.move(0, -1);
+  assert.equal(fresh.state.mode, 'play');
 });
