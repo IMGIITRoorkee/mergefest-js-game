@@ -1,4 +1,5 @@
 import { BUMP } from '../data/messages.js';
+import { COUNTDOWN } from '../game/config.js';
 
 // What screen readers hear. They queue polite messages and read them one by
 // one, and a message can't be taken back once it's on the page. So messages
@@ -98,7 +99,10 @@ export function createAnnouncer(write) {
     // Takes every event from the game; the ones with nothing to say are ignored.
     handle(type, data) {
       if (type === 'area') return enterArea(data);
-      if (type === 'start' || type === 'over') return stop();
+      // A restart or the end of a run drops what was waiting. `start` doesn't:
+      // it fires on the first step of every day, which can come right after
+      // the day's announcement.
+      if (type === 'restart' || type === 'over') return stop();
       // The student is somewhere else now, so a waiting area is out of date.
       if (type === 'hit' || type === 'arrive' || type === 'day') forgetArea();
       // Its words come in the toast the game sends right after. The hit that
@@ -122,6 +126,8 @@ export function createAnnouncer(write) {
 export function phrase(type, data) {
   if (type === 'toast') return data;
   if (type === 'area') return capital(data.replace(/^the /, ''));
+  if (type === 'countdown') return data === COUNTDOWN ? `Carrying on in ${data} seconds.` : '';
+  if (type === 'resume') return 'Go! The game has carried on.';
   if (type === 'soon') return `${data} seconds left.`;
   if (type === 'snack') return snackPhrase(data);
   if (type === 'arrive') return `${capital(data.place)} reached. Dinner: ${data.menu}.`;

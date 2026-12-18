@@ -194,7 +194,7 @@ test('a second hit replaces the first, and a new run drops what was waiting', (t
   announcer.handle('toast', 'Never wake a sleeping dog. Back to LHC.');
   wait(300);
   announcer.handle('toast', SHUT);
-  announcer.handle('start');
+  announcer.handle('restart');
   wait(8000);
   assert.deepEqual(heard(), [HIT, 'Never wake a sleeping dog. Back to LHC.']);
 });
@@ -203,12 +203,23 @@ test('the hit that ends a run has no toast, so the next toast is an ordinary one
   const { announcer, heard, wait } = setup(t);
   announcer.handle('hit', 'cycle');
   announcer.handle('over', {});
-  announcer.handle('start');
+  announcer.handle('restart');
   announcer.handle('toast', SHUT);
   wait(500);
   announcer.handle('snack', { kind: 'chai' });
   wait(500);
   assert.deepEqual(heard(), [SHUT, 'Chai.'], 'not held back as if it were a hit');
+});
+
+test('a quick first step on a new day does not drop its announcement', (t) => {
+  const { game, heard, clear, run, walk } = setupGame(t);
+  walk(() => game.state.mode === 'won');
+  run(WIN_PAUSE);
+  assert.equal(game.state.day, 2);
+  clear();
+  game.move(0, -1); // a real step, well inside the 100 ms the message waits
+  run(1);
+  assert.ok(heard().some((message) => message.startsWith('Day 2.')));
 });
 
 test('walking into a tree never takes the place of another message', (t) => {
@@ -279,6 +290,19 @@ test('messages are short and start with what matters', () => {
   assert.equal(phrase('arrive', { place: 'canteen', menu: 'Maggi' }), 'Canteen reached. Dinner: Maggi.');
   assert.equal(phrase('day', { day: 2, bhawan: 'Cautley', closesAt: 15, sooner: false }), 'Day 2. Cautley mess. 15 seconds.');
   assert.equal(phrase('pause'), '');
+  assert.equal(phrase('countdown', 3), 'Carrying on in 3 seconds.');
+  assert.equal(phrase('countdown', 2), '', 'only the start of the countdown is read out');
+  assert.equal(phrase('resume'), 'Go! The game has carried on.');
+});
+
+test('the countdown is big, hidden from screen readers, and still under reduced motion', () => {
+  const root = { innerHTML: '', querySelector: () => null };
+  createView(root);
+  assert.match(root.innerHTML, /<p class="count" data-el="count" aria-hidden="true" hidden>/);
+  const css = root.innerHTML.match(/<style>([^]*)<\/style>/)[1];
+  assert.match(css, /\.count\{[^}]*font:900 clamp\(72px/);
+  const reduced = css.match(/@media \(prefers-reduced-motion:reduce\)\{(.*)\}/)[1];
+  assert.match(reduced, /\.count\.a,\.count\.b\{animation:none\}/);
 });
 
 test('the board has one live region, and it is not the visible toast', () => {

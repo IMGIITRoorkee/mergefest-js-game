@@ -5,28 +5,14 @@ import { createAnnouncer } from './ui/announcer.js';
 import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
-import { themeColor } from './ui/theme.js';
+import { themeColor, themeTextColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
+import { loadBest, settleBest } from './best.js';
+import { COUNTDOWN } from './game/config.js';
 
-const BEST_KEY = 'cross-to-the-mess:best';
 const MUTE_KEY = 'cross-to-the-mess:muted';
-
-function loadBest() {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(best) {
-  try {
-    localStorage.setItem(BEST_KEY, String(best));
-  } catch {
-    // Private mode or storage turned off: the best score lasts this visit only.
-  }
-}
+const storage = () => localStorage;
 
 function loadMuted() {
   try {
@@ -53,7 +39,9 @@ class CrossToTheMess extends HTMLElement {
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
     const announcer = createAnnouncer(view.announce);
-    this.style.setProperty('--accent', themeColor(this.getAttribute('theme')));
+    const accent = themeColor(this.getAttribute('theme'));
+    this.style.setProperty('--accent', accent);
+    this.style.setProperty('--accent-text', themeTextColor(accent));
 
     const seedAttr = Number(this.getAttribute('seed'));
     const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
@@ -81,11 +69,16 @@ class CrossToTheMess extends HTMLElement {
 
     const game = createGame({
       seed,
-      best: loadBest(),
+      best: loadBest(storage),
       onEvent(type, data) {
+        if (type === 'over') {
+          // Another tab may have saved a higher best while this one was open.
+          Object.assign(data, settleBest(storage, data.best, data.newBest));
+          game.state.best = data.best;
+        }
         announcer.handle(type, data);
-        const cue = cues.pick(type, data, game.state, document.hidden);
-        if (cue) synth.play(cue);
+        const cue = cues.pick(type, data, game.state, document.hidden || !visible);
+        if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
           view.hidePrompt();
@@ -101,18 +94,28 @@ class CrossToTheMess extends HTMLElement {
           view.toast(data);
         } else if (type === 'pause') {
           synth.suspend();
+          view.count(0);
+          view.setPaused();
           view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
+        } else if (type === 'countdown') {
+          if (data === COUNTDOWN) {
+            // Resume was just pressed: still inside the click or key press,
+            // which browsers need before they play sound again.
+            unlockAudio();
+            view.hideOverlay();
+            view.canvas.focus();
+          }
+          view.count(data);
         } else if (type === 'resume') {
-          unlockAudio();
-          view.hideOverlay();
-          view.canvas.focus();
+          view.count(0);
         } else if (type === 'over') {
-          saveBest(data.best);
           view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
         syncLoop();
       },
     });
+
+    view.pauseButton.addEventListener('click', () => game.pause());
 
     const renderer = createRenderer(view.canvas);
     const unfit = fitCanvas(view.canvas, (size) => {
@@ -123,6 +126,7 @@ class CrossToTheMess extends HTMLElement {
     const input = {
       surface: view.canvas,
       onMove: (dc, dr) => game.move(dc, dr),
+      onHold: (dc, dr) => game.hold(dc, dr),
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
     };
 
@@ -149,6 +153,7 @@ class CrossToTheMess extends HTMLElement {
         if (finalFrameReached()) loop.stop();
       },
       draw: () => {
+        if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
         renderer.draw(game.state);
         view.hud(game.state);
       },
@@ -162,13 +167,17 @@ class CrossToTheMess extends HTMLElement {
       if (!inView && unbind) {
         unbind();
         unbind = null;
+        synth.silence();
       }
       if (inView && !game.state.paused && !finalFrameReached()) loop.start();
       else loop.stop();
     }
 
+    // A run pauses when the board scrolls off screen, so it can't carry on
+    // unseen when it scrolls back.
     const observer = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
+      if (!visible) game.pause();
       syncLoop();
     });
     observer.observe(view.canvas);
@@ -181,6 +190,14 @@ class CrossToTheMess extends HTMLElement {
       syncLoop();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Another window took the keys. Focus moving into a frame on this same
+    // page blurs the window too, but the board is still in front of the player.
+    const onBlur = () => {
+      if (document.activeElement?.tagName === 'IFRAME') return;
+      game.pause();
+    };
+    window.addEventListener('blur', onBlur);
 
     this.game = game;
     this.teardown = () => {
@@ -196,6 +213,7 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.removeEventListener('pointerdown', unlockAudio);
       view.canvas.removeEventListener('touchstart', unlockAudio);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onBlur);
     };
   }
 

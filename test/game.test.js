@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, timeText } from '../src/game/game.js';
-import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP } from '../src/game/config.js';
+import { createGame, timeText, rushMeter } from '../src/game/game.js';
+import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import { BUMP } from '../src/data/messages.js';
 
@@ -349,8 +349,96 @@ test('pausing stops the clock', () => {
   run(game, 5);
   assert.equal(game.state.clock, 0);
   game.resume();
-  run(game, 1);
+  run(game, COUNTDOWN + 1);
   assert.ok(game.state.clock > 0.9);
+});
+
+test('a paused run counts down 3, 2, 1 with the traffic, the clock and moves standing still', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push(data === undefined ? type : `${type} ${data}`) });
+  emptyBoard(game);
+  const lane = game.state.level.lanes.find((l) => l.ents);
+  lane.ents = [{ x: 3, len: 1, phase: 0 }];
+  lane.speed = 2;
+  game.move(0, -1);
+  run(game, 1);
+  const { clock } = game.state;
+  const row = game.state.player.row;
+  const x = lane.ents[0].x;
+
+  game.pause();
+  events.length = 0;
+  game.resume();
+  assert.equal(game.state.countdown, COUNTDOWN);
+  game.move(0, -1);
+  run(game, COUNTDOWN - 0.1);
+  game.move(0, -1);
+  assert.equal(game.state.clock, clock, 'the clock stands still');
+  assert.equal(lane.ents[0].x, x, 'so does the traffic');
+  assert.equal(game.state.player.row, row, 'moves during the countdown do not count');
+  assert.equal(game.state.queued, null);
+  assert.deepEqual(events, ['countdown 3', 'countdown 2', 'countdown 1']);
+
+  run(game, 0.2);
+  assert.deepEqual(events.slice(3), ['resume']);
+  assert.equal(game.state.countdown, 0);
+  assert.ok(game.state.clock > clock);
+  assert.notEqual(lane.ents[0].x, x);
+  game.move(0, -1);
+  assert.equal(game.state.player.row, row - 1, 'after the countdown, moves count again');
+});
+
+test('pausing during the countdown stops it, and the next one starts from 3', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push(data === undefined ? type : `${type} ${data}`) });
+  game.start();
+  game.pause();
+  game.resume();
+  run(game, 1.5);
+  assert.equal(Math.ceil(game.state.countdown), 2);
+  events.length = 0;
+  game.pause();
+  assert.equal(game.state.paused, true);
+  assert.equal(game.state.countdown, 0);
+  run(game, 5);
+  assert.deepEqual(events, ['pause'], 'no countdown and no resume while paused');
+  game.resume();
+  assert.equal(game.state.countdown, COUNTDOWN);
+  run(game, COUNTDOWN + 0.1);
+  assert.deepEqual(events, ['pause', 'countdown 3', 'countdown 2', 'countdown 1', 'resume']);
+});
+
+test('nothing pauses before the first step or after the run is over', () => {
+  const game = createGame({ seed: 5 });
+  game.pause();
+  assert.equal(game.state.paused, false);
+  game.state.mode = 'over';
+  game.pause();
+  assert.equal(game.state.paused, false);
+});
+
+test('pausing twice is one pause, and resuming when not paused does nothing', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push(data === undefined ? type : `${type} ${data}`) });
+  game.resume();
+  game.start();
+  events.length = 0;
+  game.pause();
+  game.pause();
+  game.resume();
+  game.resume();
+  run(game, COUNTDOWN + 0.1);
+  assert.deepEqual(events, ['pause', 'countdown 3', 'countdown 2', 'countdown 1', 'resume']);
+  assert.equal(game.state.paused, false);
+});
+
+test('a restart after pausing comes back unpaused', () => {
+  const game = createGame({ seed: 5 });
+  game.start();
+  game.pause();
+  game.restart();
+  assert.equal(game.state.paused, false);
+  assert.equal(game.state.mode, 'ready'); // a restart waits for the first step
 });
 
 test('a high score carries over', () => {
@@ -460,6 +548,68 @@ test('quick steps forward build a rush that doubles the points', () => {
   const before = game.state.score;
   game.move(0, -1);
   assert.equal(game.state.score - before, 10, 'a pause ends the rush');
+});
+
+// A clear board and `steps` quick steps forward, 0.15 s apart.
+function rushGame(steps) {
+  const game = createGame({ seed: 5 });
+  emptyBoard(game);
+  for (const lane of game.state.level.lanes) if (lane.blocks) lane.blocks = [];
+  for (let i = 0; i < steps; i++) {
+    game.move(0, -1);
+    if (i < steps - 1) run(game, 0.15);
+  }
+  return game;
+}
+
+test('a rush ends the moment its time runs out, not on the next step', () => {
+  const game = rushGame(5);
+  assert.equal(game.state.rush.mult, 2);
+  const frames = Math.floor(RUSH_GAP * 60) - 1;
+  for (let i = 0; i < frames; i++) game.step(1 / 60);
+  assert.equal(game.state.rush.mult, 2, 'still on just before RUSH_GAP');
+  for (let i = 0; i < 3; i++) game.step(1 / 60);
+  assert.equal(game.state.rush.mult, 1, 'over once RUSH_GAP has passed');
+  assert.equal(game.state.rush.streak, 0);
+});
+
+test('a hit ends a rush straight away', () => {
+  const game = rushGame(5);
+  const row = game.state.player.row - 1;
+  game.state.level.lanes[row] = {
+    type: 'road',
+    kind: 'cycle',
+    dir: 1,
+    speed: 0,
+    ents: [{ x: START.col, len: 1, phase: 0, look: 0 }],
+    tufts: [],
+  };
+  run(game, 0.15);
+  game.move(0, -1);
+  run(game, 0.05);
+  assert.equal(game.state.lives, LIVES - 1);
+  assert.equal(game.state.rush.mult, 1);
+  assert.equal(game.state.rush.streak, 0);
+});
+
+test('a new day starts without a rush', () => {
+  const game = rushGame(ROWS - 1);
+  assert.equal(game.state.mode, 'won');
+  assert.equal(game.state.rush.mult, 3, 'ran all the way in one rush');
+  run(game, WIN_PAUSE + 0.2);
+  assert.equal(game.state.day, 2);
+  assert.equal(game.state.rush.mult, 1);
+  assert.equal(game.state.rush.streak, 0);
+});
+
+test('the rush meter shows the multiplier, steps to the next one and time left', () => {
+  assert.equal(rushMeter({ streak: 1, mult: 1, at: 0 }, 0), null, 'one step is not a rush yet');
+  assert.deepEqual(rushMeter({ streak: 3, mult: 1, at: 2 }, 2), { mult: 1, steps: 3, max: false, left: 1 });
+  assert.deepEqual(rushMeter({ streak: 6, mult: 2, at: 2 }, 2), { mult: 2, steps: 2, max: false, left: 1 });
+  assert.deepEqual(rushMeter({ streak: 11, mult: 3, at: 2 }, 2), { mult: 3, steps: 4, max: true, left: 1 });
+  const half = rushMeter({ streak: 5, mult: 2, at: 2 }, 2 + RUSH_GAP / 2);
+  assert.ok(Math.abs(half.left - 0.5) < 1e-9);
+  assert.equal(rushMeter({ streak: 5, mult: 2, at: 2 }, 3).left, 0);
 });
 
 test('after two days the mess shuts sooner, and traffic speeds up 5% a day', async () => {
