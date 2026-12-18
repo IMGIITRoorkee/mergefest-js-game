@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { KINDS } from '../../src/game/kinds.js';
 import { ROUTE } from '../../src/data/route.js';
 import { startFixtureServer } from './serve.js';
