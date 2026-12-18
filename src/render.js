@@ -1,13 +1,15 @@
 import { COLS, ROWS, WIN_PAUSE } from './game/config.js';
-import { playerPosition } from './game/game.js';
-import { drawSnack, drawKnocked, drawFx, drawBanner } from './sprites/effects.js';
+import { playerPosition, rushMeter } from './game/game.js';
+import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
-import { drawPuddle, drawRain, drawNotes, createDark, litSpots, hasHeadlight } from './sprites/nights.js';
+import { drawPuddle, drawRain, drawNotes, createDark, createFog, litSpots, hasHeadlight } from './sprites/nights.js';
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow } from './sprites/index.js';
 
 const LAMP = 'rgba(255,196,110,0.22)';
 const HEADLIGHT = 'rgba(255,240,190,0.16)';
+const FOG_LAMP = 'rgba(255,160,70,0.42)'; // in fog, lights are bigger and softer
+const FOG_HEADLIGHT = 'rgba(255,236,180,0.3)';
 const WET = 'rgba(255,236,180,0.5)';
 const FAINT = 'rgba(190,205,255,0.14)'; // round things without a headlight, in a power cut
 const FLOOD = 'rgba(210,225,255,0.16)';
@@ -29,11 +31,14 @@ export function createRenderer(canvas) {
   let size = { width: 0, height: 0, dpr: 1 };
   const cam = { x: 0, y: 0, level: null };
   const knock = { at: null, start: 0 };
+  const rushUp = { mult: 1, at: -9 };
   let background, vignette;
   let campusLevel, closed;
   const vehicles = new Map();
   let accent = null;
+  let keepOut = [];
   let drawDark = null;
+  let drawFog = null;
   const still = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // Runs `draw` with tile units: (0, 0) at (x, y) tiles, one tile = 1.
@@ -111,6 +116,7 @@ export function createRenderer(canvas) {
     const viewRows = size.height / T;
     const { lanes, night } = state.level;
     const dark = night === 'powercut';
+    const fog = night === 'fog';
 
     const p = state.player;
     const pos = playerPosition(p, still);
@@ -171,7 +177,7 @@ export function createRenderer(canvas) {
     const dinner = state.mode === 'won' && state.meal;
     const eaten = WIN_PAUSE - state.wait;
     if (dinner) {
-      drawDinner(ctx, T, COLS, eaten, WIN_PAUSE, { x: px, y: py }, still, state.meal.place);
+      drawDinner(ctx, T, COLS, eaten, WIN_PAUSE, { x: px, y: py }, still, state.meal);
     } else {
       if (state.hurtAt !== knock.at) {
         knock.at = state.hurtAt;
@@ -204,6 +210,13 @@ export function createRenderer(canvas) {
       drawDark(ctx, size.width, size.height, T, ox, oy, spots);
       ctx.restore();
     }
+    if (fog) {
+      if (!drawFog) drawFog = createFog();
+      ctx.save();
+      ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+      drawFog(ctx, size.width, size.height, T, ox, oy, px, py, still ? 0 : now);
+      ctx.restore();
+    }
 
     // Night lighting: lamps, floodlights, headlights and buildings. A power cut
     // leaves only the floodlights and headlights.
@@ -217,8 +230,9 @@ export function createRenderer(canvas) {
         glow(ctx, (mid + 3.5) * T, 0.7 * T, 1.9 * T, 'rgba(255,200,110,0.22)');
       }
       if (lane.lamps && !dark) {
-        glow(ctx, 0.2 * T, y, 1.3 * T, LAMP);
-        glow(ctx, (COLS - 0.2) * T, y, 1.3 * T, LAMP);
+        const [reach, color] = fog ? [1.9, FOG_LAMP] : [1.3, LAMP];
+        glow(ctx, 0.2 * T, y, reach * T, color);
+        glow(ctx, (COLS - 0.2) * T, y, reach * T, color);
       }
       if (lane.type === 'ground' || lane.type === 'field') {
         glow(ctx, 0.3 * T, y, 2 * T, FLOOD);
@@ -232,8 +246,9 @@ export function createRenderer(canvas) {
         for (const e of lane.ents) {
           const front = lane.dir > 0 ? e.x + e.len : e.x;
           const x = front + lane.dir * 0.35;
-          if (x + 0.8 < ox || x - 0.8 > ox + viewCols) continue;
-          glow(ctx, x * T, y, 0.8 * T, HEADLIGHT);
+          const [reach, color] = fog ? [1.4, FOG_HEADLIGHT] : [0.8, HEADLIGHT];
+          if (x + reach < ox || x - reach > ox + viewCols) continue;
+          glow(ctx, x * T, y, reach * T, color);
           // On a wet road the light also shines back up, in a long streak.
           if (night === 'rain') inTiles(ctx, T, x, r + 0.75, false, () => {
             ctx.scale(0.35, 1);
@@ -253,6 +268,13 @@ export function createRenderer(canvas) {
     ctx.globalCompositeOperation = 'source-over';
     if (night === 'thomso') inTiles(ctx, T, 0, lanes.findIndex((l) => l.type === 'field'), false, () => drawNotes(ctx, now, still));
     for (const f of state.fx) drawFx(ctx, T, f);
+    const meter = !dinner && !state.hurtAt && rushMeter(state.rush, state.clock);
+    if (meter) {
+      if (meter.mult > rushUp.mult) rushUp.at = now;
+      const pop = still ? 0 : Math.max(0, 1 - (now - rushUp.at) / 0.25);
+      drawRush(ctx, px * T, py * T, ox * T, (ox + viewCols) * T, T, meter, pop);
+    }
+    rushUp.mult = meter ? meter.mult : 1;
     if (dinner) drawDinnerText(ctx, T, COLS, eaten, state.meal, still);
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
@@ -269,11 +291,13 @@ export function createRenderer(canvas) {
 
     if (state.banner) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';
-      drawBanner(ctx, W, state.banner, accent);
+      drawBanner(ctx, W, state.banner, accent, keepOut);
     }
   }
 
+
   return {
+    resize(next) { size = next; cam.level = null; },
     resize(next) {
       campusLevel = background = null;
       vehicles.clear();
@@ -282,5 +306,8 @@ export function createRenderer(canvas) {
       cam.level = null;
     },
     draw,
+    setKeepOut(rects) {
+      keepOut = rects;
+    },
   };
 }

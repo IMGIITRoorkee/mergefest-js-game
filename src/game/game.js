@@ -1,5 +1,5 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
-import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle } from './level.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
+import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
 import { CANTEEN } from '../data/menus.js';
@@ -10,21 +10,29 @@ import { nightSays } from '../data/nights.js';
 // Modes: ready (traffic runs, waiting for the first move), play, won (eating),
 // over (out of lives).
 //
+// A paused run doesn't carry on at once: `state.countdown` counts down from
+// COUNTDOWN first, with the traffic and the clock standing still and moves
+// ignored. Pausing during the countdown stops it, and the next one starts
+// from the top again.
+//
 // `state.clock` is a stopwatch from the first step of the day. The mess
 // shuts when it reaches level.closesAt; after that the student can still
 // reach the bhawan, but eats at the canteen for fewer points.
 //
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
-const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4 };
-export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,usedLifeRows = [],onEvent = () => {}} = {}) {
+const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
+export function createGame({
+  seed = 1, day = 1, hearts = 0, score: dayScore = 0, lives = LIVES, best = 0, onEvent = () => {},
+} = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
     mode: 'ready',
     paused: false,
+    countdown: 0,
     day,
     lives,
-    score,
+    score: dayScore,
     best,
     level: generateDay(day, seed),
     player: newPlayer(),
@@ -33,6 +41,10 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     wait: 0,
     furthest: START.row,
     queued: null,
+    held: null,
+    holdT: 0,
+    holdLock: false,
+    blocked: null,
     meal: null,
     hurt: 0,
     hurtAt: null,
@@ -42,29 +54,34 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     banner: null,
     fx: [],
   };
-  for (const row of usedLifeRows) {
-    const lane = state.level.lanes[row];
+  // There are 25 rows, with at most one snack per row (placeSnacks).
+  // A bit for each row identifies spent hearts without changing the RNG.
+  state.level.lanes.forEach((lane, row) => {
+    if ((hearts & (1 << row)) && lane.snacks?.[0]?.kind === 'life') lane.snacks.pop();
+  });
 
-    if (lane?.snacks) {
-      lane.snacks = lane.snacks.filter(
-        snack => snack.kind !== 'life'
-      );
-    }
-  }
   const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
+
+  // Keep the score at the start of the day separate from points earned
+  // since then. Lives and spent hearts always reflect the most recent move.
+  function save(day = state.day) {
+    emit('save', [state.level.seed, day, dayScore, state.lives, hearts]);
+  }
 
   function start() {
     if (state.mode !== 'ready') return;
     state.mode = 'play';
+    save();
     emit('start');
     emitDay();
   }
 
   function restart(newSeed = rng.int(1, 2147483646)) {
     Object.assign(state, {
-      mode: 'play',
+      mode: 'ready',
       paused: false,
+      countdown: 0,
       day: 1,
       lives: LIVES,
       score: 0,
@@ -83,37 +100,109 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
       rush: { streak: 0, mult: 1, at: -9 },
       fx: [],
     });
+    stopHold();
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
-    emit('start');
-    emitDay();
+    dayScore = hearts = 0;
+    start();
   }
 
   function pause() {
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
+    state.countdown = 0;
     state.queued = null;
+    stopHold();
     emit('pause');
   }
 
+  // Starts the countdown; the run carries on when it reaches 0.
   function resume() {
     if (!state.paused) return;
     state.paused = false;
-    emit('resume');
+    state.countdown = COUNTDOWN;
+    emit('countdown', COUNTDOWN);
   }
 
-  function move(dc, dr) {
-    if (state.paused) return;
-    if (state.mode === 'ready') start();
-    if (state.mode !== 'play' || state.hurt > 0) return;
+  function countDown(dt) {
+    const shown = Math.ceil(state.countdown);
+    state.countdown -= dt;
+    if (state.countdown < 1e-9) state.countdown = 0; // no extra step for rounding errors
+    const now = Math.ceil(state.countdown);
+    if (now === shown) return;
+    if (now > 0) emit('countdown', now);
+    else emit('resume');
+  }
 
-    const p = state.player;
-    if (p.hop < 1) {
+  // Says what came of the move: 'moved', 'blocked' (a tree, a landmark or the
+  // edge of the board), 'queued' (made mid-hop, so it waits) or 'rejected'
+  // (paused, hurt, or the day is over).
+  function move(dc, dr) {
+    if (state.paused || state.countdown > 0) return 'rejected';
+    if (state.mode === 'ready') start();
+    if (state.mode !== 'play' || state.hurt > 0) return 'rejected';
+
+    if (state.player.hop < 1) {
       state.queued = [dc, dr]; // remember one move made mid-hop
+      return 'queued';
+    }
+    return walk(dc, dr);
+  }
+
+  function walk(dc, dr) {
+    state.player.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
+    const result = go(dc, dr, false);
+    state.blocked = result === 'blocked' ? [dc, dr] : null;
+    return result;
+  }
+
+  // The direction a key or finger is being held in, or `hold(null)` once it
+  // is let go. The press itself is a `move`; this only keeps the student
+  // walking, one step every HOLD_STEP seconds of game time. The clock starts
+  // at the press, and carries on if the same direction is reported again.
+  //
+  // A hit, a win, a pause, a restart or a new day stops the walking, and the
+  // hold stays locked until `hold(null)` says every key is up. So neither
+  // resuming nor pressing another key brings the walking back. A press that
+  // the game can't act on (paused, counting down, hurt, day over) starts
+  // nothing either.
+  function hold(dc, dr) {
+    if (dc === null || dc === undefined) {
+      Object.assign(state, { held: null, holdT: 0, holdLock: false, blocked: null });
       return;
     }
-    p.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
-    go(dc, dr, false);
+    if (state.holdLock || state.paused || state.countdown > 0 || state.mode !== 'play' || state.hurt > 0) return;
+    const [hc, hr] = state.held || [];
+    if (hc === dc && hr === dr) return;
+    state.held = [dc, dr];
+    state.holdT = 0;
+  }
+
+  // Walking stops. If something is still held, it stays locked out until it
+  // is let go; if nothing is, the next press works at once.
+  function stopHold() {
+    if (state.held) state.holdLock = true;
+    Object.assign(state, { held: null, holdT: 0, blocked: null });
+  }
+
+  // True when the held direction ran into a tree, a landmark or the edge:
+  // no more tries until it changes or the key is pressed again.
+  function stalled() {
+    const [hc, hr] = state.held;
+    return Boolean(state.blocked) && state.blocked[0] === hc && state.blocked[1] === hr;
+  }
+
+  // Called once per step, after the hop. A step that falls due while the
+  // student is still hopping waits for the hop to end. It is never queued,
+  // so holding can't pile up moves.
+  function repeatHold(dt) {
+    if (!state.held || state.mode !== 'play' || state.hurt > 0 || stalled()) return;
+    state.holdT += dt;
+    if (state.holdT + 1e-9 < HOLD_STEP || state.player.hop < 1) return;
+    // The step is paid for; any time it was late is kept, but never enough
+    // to be due again before the new hop could end.
+    state.holdT = Math.min(state.holdT - HOLD_STEP, HOLD_STEP - HOP_TIME);
+    walk(state.held[0], state.held[1]);
   }
 
   // One tile in some direction, if nothing is in the way.
@@ -121,9 +210,12 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     const p = state.player;
     const col = p.col + dc;
     const row = p.row + dr;
-    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return; // off the edge of the board, the program just ignores the step
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return 'blocked'; // off the edge of the board, the program just ignores the step
     const blocker = blockerAt(state.level.lanes[row], col);
-    if (blocker) return bump(blocker);
+    if (blocker) {
+      bump(blocker);
+      return 'blocked';
+    }
 
     const from = state.level.lanes[p.row].area;
     const { area } = state.level.lanes[row];
@@ -133,6 +225,9 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
     else if (area && area !== from) emit('area', area);
+    // Settle the whole step once, including any snack or dinner.
+    if (state.score > state.best) emit('score', { best: state.score, newBest: true });
+    return 'moved';
   }
 
   // A step that ends on a puddle carries on one more tile the same way. It's a
@@ -142,7 +237,8 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     const p = state.player;
     if (p.slide || !isPuddle(state.level.lanes[p.row], p.col)) return;
     addFx('splash', p.col + 0.5, p.row + 0.5);
-    go(p.col - p.fromCol, p.row - p.fromRow, true);
+    const [dc, dr] = [p.col - p.fromCol, p.row - p.fromRow];
+    if (go(dc, dr, true) === 'blocked') state.blocked = [dc, dr];
   }
 
   // The code sends a bump event every time the student walks into a tree or a
@@ -173,17 +269,14 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     rush.mult = mult;
     const points = 10 * rows * mult;
     state.score += points;
-    emit('score', state.score);
     state.furthest = row;
     if (mult > 1) addFx('text', col + 0.5, row + 0.1, { text: `+${points}` });
   }
 
   function eatSnack(lane, col, row) {
-    if (!lane.snacks) return;
-    const i = lane.snacks.findIndex((s) => s.col === col);
-    if (i < 0) return;
-    const { kind } = lane.snacks[i];
-    lane.snacks.splice(i, 1);
+    // The only snack on a lane, if present, is also its last one.
+    if (lane.snacks?.[0]?.col !== col) return;
+    const { kind } = lane.snacks.pop();
     let text;
     const got = { kind }; // what it gave: points, seconds or lives
     if (kind === 'samosa') {
@@ -209,6 +302,11 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     }
     addFx('sparkle', col + 0.5, row + 0.5, { kind });
     addFx('text', col + 0.5, row - 0.1, { text, big: true });
+    if (kind === 'life') {
+      // Even at full lives, a heart must never be available after a hit.
+      hearts |= 1 << row;
+      save();
+    }
     emit('snack', got);
   }
 
@@ -231,14 +329,19 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     const bonus = late ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
     state.score += bonus;
     state.mode = 'won';
+    stopHold();
     state.wait = WIN_PAUSE;
     state.meal = {
       place: late ? 'canteen' : 'mess',
-      menu: late ? rng.pick(CANTEEN) : level.menu,
+      menu: late ? rng.pick(CANTEEN).name : level.menu,
       bhawan: level.bhawan,
       bonus,
       time: state.clock,
     };
+    hearts = 0;
+    dayScore = state.score;
+    // A reload during dinner must start tomorrow.
+    save(state.day + 1);
     emit('arrive', state.meal);
   }
 
@@ -263,6 +366,7 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     state.safe = 0;
     state.furthest = START.row;
     state.queued = null;
+    stopHold();
     state.meal = null;
     state.fx = [];
     state.rush = { streak: 0, mult: 1, at: -9 };
@@ -279,6 +383,7 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     const p = state.player;
     state.lives -= 1;
     state.queued = null;
+    stopHold();
     state.hurt = HURT_TIME;
     state.hurtAt = { col: p.col, row: p.row, face: p.face };
     state.shake = 0.35;
@@ -286,6 +391,7 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     addFx('bonk', p.col + 0.5, p.row + 0.5);
     emit('hit', kind);
     if (state.lives <= 0) return end('Out of lives', text);
+    save();
     emit('toast', `${text} Back to ${placeName(state.level.start)}.`);
   }
 
@@ -297,6 +403,7 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
   }
 
   function end(title, text) {
+    emit('save'); // no checkpoint survives game over
     state.mode = 'over';
     state.queued = null;
     const newBest = state.score > state.best; // a tie is not a new best
@@ -311,6 +418,7 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
 
   function step(dt) {
     if (state.paused) return;
+    if (state.countdown > 0) return countDown(dt);
     advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
       if (Math.abs(row - state.player.row) <= 4) emit('wake');
     });
@@ -336,6 +444,7 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
         move(dc, dr);
       }
     }
+    repeatHold(dt);
 
     if (state.mode === 'won') {
       state.wait -= dt;
@@ -344,6 +453,9 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
     }
     if (state.mode !== 'play') return;
     state.clock += dt; // a knock-down costs time too
+    // A rush ends as soon as its time runs out, not on the next step forward.
+    const rush = state.rush;
+    if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = { streak: 0, mult: 1, at: rush.at };
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
     if (!state.level.closed) {
       const left = Math.ceil(state.level.closesAt - state.clock);
@@ -364,20 +476,26 @@ export function createGame({seed = 1,day = 1,score = 0,lives = LIVES,best = 0,us
       return;
     }
     if (state.safe > 0) state.safe -= dt;
-    if (state.safe <= 0) {
-      // Switch lanes halfway across the drawn hop. Sideways hits use the exact column.
-      const pos = playerPosition(p);
-      const row = Math.round(pos.row);
-      const lane = state.level.lanes[row];
-      const thing = hitAt(lane, pos.col);
-      if (thing) {
-        Object.assign(p, { col: pos.col, row, hop: 1 });
-        hit(lane, thing);
-      }
+    // Switch lanes halfway across the drawn hop. Sideways hits use the exact column.
+    const pos = playerPosition(p);
+    const row = Math.round(pos.row);
+    const lane = state.level.lanes[row];
+    const thing = state.safe <= 0 && hitAt(lane, pos.col);
+    if (thing) {
+      Object.assign(p, { col: pos.col, row, hop: 1 });
+      hit(lane, thing);
+      return;
+    }
+    const traffic = approachingTraffic(state.level.lanes, row, pos.col);
+    if (traffic) {
+      const { vehicle, pass, kind, dir, seconds } = traffic;
+      vehicle.warned = pass;
+      addFx('traffic', pos.col + 0.5, traffic.row + 0.5, { dir, life: Math.min(seconds, FX_LIFE.traffic) });
+      emit('traffic', { kind, dir, row: traffic.row, seconds });
     }
   }
 
-  return { state, start, restart, pause, resume, move, step };
+  return { state, start, restart, pause, resume, move, hold, step };
 }
 
 function newPlayer() {
@@ -393,6 +511,16 @@ export function playerPosition(p, snap = false) {
     col: p.fromCol + (p.col - p.fromCol) * t,
     row: p.fromRow + (p.row - p.fromRow) * t,
   };
+}
+
+// What the board shows about a rush: the multiplier, the steps taken towards
+// the next one (out of 4) and the share of RUSH_GAP left before it ends.
+// Nothing for a single step, which is every ordinary walk.
+export function rushMeter(rush, clock) {
+  if (rush.streak < 2) return null;
+  const left = Math.max(0, 1 - (clock - rush.at) / RUSH_GAP);
+  const steps = rush.mult === 3 ? 4 : rush.streak - (rush.mult === 2 ? 4 : 0);
+  return { mult: rush.mult, steps, max: rush.mult === 3, left };
 }
 
 // The stopwatch: "0:07", "1:02".

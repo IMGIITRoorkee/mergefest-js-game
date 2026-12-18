@@ -1,839 +1,649 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRun, saveRun, clearRun } from '../src/progress.js';
-import { LIVES, ROWS } from '../src/game/config.js';
+import { generateDay } from '../src/game/level.js';
+import { LIVES, START, SNACKS } from '../src/game/config.js';
+import { BEST_KEY } from '../src/best.js';
 
-const RUN = 'cross-to-the-mess:run';
-const BEST = 'cross-to-the-mess:best';
-const DAY = 24 * 60 * 60 * 1000;
-
-// Create a valid checkpoint with default values.
-// Individual tests can override the fields they need.
-function run(changes = {}) {
-  return Object.assign({
-    runId: 'tab-a',
-    seed: 3,
-    day: 2,
-    score: 350,
-    lives: 2,
-    usedLifeRows: [],
-    version: 1,
-    savedAt: Date.now(),
-  }, changes);
-}
-
-// Replace a global property temporarily and restore its original
-// value or getter after the test finishes.
-function replaceGlobal(t, name, value) {
-  const original = Object.getOwnPropertyDescriptor(globalThis, name);
-
-  Object.defineProperty(globalThis, name, {
-    configurable: true,
-    writable: true,
-    value,
-  });
-
-  t.after(() => {
-    if (original) {
-      Object.defineProperty(globalThis, name, original);
-    } else {
-      delete globalThis[name];
-    }
-  });
-}
-
-// Simulate localStorage using a Map.
-// Each test gets its own storage, while boards created within
-// the same test share their saved progress.
-function storage(t) {
-  const data = new Map();
-
-  replaceGlobal(t, 'localStorage', {
-    getItem(key) {
-      return data.get(key) ?? null;
-    },
-
-    setItem(key, value) {
-      data.set(key, String(value));
-    },
-
-    removeItem(key) {
-      data.delete(key);
-    },
-  });
-}
-
-// Check that a saved run can be restored and that a different
-// fixed seed cannot load progress from another campus.
-test('a checkpoint survives saving and respects a fixed seed', (t) => {
-  storage(t);
-
-  assert.equal(loadRun(), null);
-
-  const saved = run({ usedLifeRows: [5] });
-
-  // Freeze time because saveRun updates the savedAt timestamp.
-  t.mock.method(Date, 'now', () => saved.savedAt);
-
-  saveRun(saved, true);
-
-  assert.equal(loadRun(4), null);
-  assert.deepEqual(loadRun(3), saved);
-  assert.deepEqual(loadRun(), saved);
-});
-
-// Invalid or manually edited checkpoints should be ignored
-// without interrupting the game.
-test('corrupt or incompatible checkpoints are ignored', (t) => {
-  storage(t);
-
-  // Simulate malformed JSON in localStorage.
-  localStorage.setItem(RUN, '{bad json');
-
-  assert.equal(loadRun(), null);
-
-  // Change one field at a time to check each validation rule.
-  for (const change of [
-    { version: 99 },
-    { runId: '' },
-    { seed: -1 },
-    { day: 0 },
-    { day: 1.5 },
-    { score: -1 },
-    { score: '20' },
-    { lives: 0 },
-    { lives: LIVES + 1 },
-    { usedLifeRows: null },
-    { usedLifeRows: [0] },
-    { usedLifeRows: [ROWS - 1] },
-    { usedLifeRows: [5, 5] },
-    { savedAt: null },
-  ]) {
-    // Write directly to storage to bypass saveRun validation.
-    localStorage.setItem(RUN, JSON.stringify(run(change)));
-
-    assert.equal(loadRun(), null, JSON.stringify(change));
-  }
-});
-
-// Check the 24-hour expiry rule and reject future timestamps.
-test('expired and future checkpoints are ignored', (t) => {
-  storage(t);
-
-  const now = Date.now();
-
-  // Keep the current time fixed throughout the test.
-  t.mock.method(Date, 'now', () => now);
-
-  // Test just before expiry, just after expiry and a future save.
-  for (const age of [DAY - 1, DAY + 1, -1]) {
-    localStorage.setItem(
-      RUN,
-      JSON.stringify(run({ savedAt: now - age }))
-    );
-
-    assert.equal(loadRun() !== null, age === DAY - 1);
-  }
-});
-
-// An older tab should lose permission to update the checkpoint
-// once another tab takes ownership of the run.
-test('an old tab cannot overwrite, delete or revive a newer run', (t) => {
-  storage(t);
-
-  const old = run();
-
-  // Tab A starts a run.
-  saveRun(old, true);
-
-  // Tab B takes ownership with a different run ID.
-  saveRun(run({ runId: 'tab-b' }), true);
-
-  const latest = loadRun();
-
-  assert.equal(latest.runId, 'tab-b');
-
-  // Tab A attempts to update and delete the newer checkpoint.
-  old.lives = 1;
-
-  saveRun(old);
-  clearRun(old.runId);
-
-  assert.deepEqual(loadRun(), latest);
-
-  // Once Tab B finishes, Tab A must not restore its old progress.
-  clearRun(latest.runId);
-
-  assert.equal(localStorage.getItem(RUN), null);
-
-  saveRun(old);
-
-  assert.equal(loadRun(), null);
-});
-
-// Node caches index.js after its first import.
-// Keep the registered game class so each test can create a fresh board.
+const RUN = 'cross-to-the-mess:day:2';
+const DAY = 86400000;
 let Board;
 
-// Simulate the browser APIs required by the game so that
-// the actual game and event handlers can run inside Node.js.
+// Mount the actual element with a shared store. Only the page and clock are fake.
 async function browser(t) {
-  storage(t);
-
-  replaceGlobal(t, 'window', new EventTarget());
-  replaceGlobal(t, 'document', new EventTarget());
-
-  // Advance the game manually using game.step() so tests
-  // do not depend on real animation frames.
-  replaceGlobal(t, 'requestAnimationFrame', () => 1);
-  replaceGlobal(t, 'cancelAnimationFrame', () => {});
-
-  // Provide the HTML element methods used by the game.
-  replaceGlobal(t, 'HTMLElement', class {
-    style = {
-      setProperty() {},
-    };
-
-    getAttribute(name) {
-      return name === 'seed' ? this.seed : null;
-    }
-  });
-
-  // Capture the custom element registered by index.js.
-  replaceGlobal(t, 'customElements', {
-    get() {
-      return Board;
+  const data = new Map();
+  const tabs = new Set();
+  const storage = {
+    getItem(key) {
+      if (this.readError === key) throw Error('read denied');
+      return data.get(key) ?? null;
     },
-
-    define(name, component) {
-      Board = component;
+    setItem(key, value) {
+      if (this.writeError === key) throw Error('quota');
+      data.set(key, String(value));
     },
+    removeItem(key) { data.delete(key); },
+  };
+  const location = { reloads: 0, reload() { this.reloads++; } };
+  const globals = {
+    location, window: Object.assign(new EventTarget(), { location }), document: new EventTarget(),
+    localStorage: storage, crypto: undefined,
+    HTMLElement: class {
+      style = { setProperty() {} };
+      getAttribute(key) { return key === 'seed' ? this.seed : null; }
+    },
+    customElements: { get() {}, define(name, element) { Board = element; } },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class {
+      constructor(fn) { this.show = fn; }
+      observe() { this.show([{ isIntersecting: true }]); }
+      disconnect() {}
+      takeRecords() { return []; }
+    },
+    requestAnimationFrame() { return 1; },
+    cancelAnimationFrame() {},
+  };
+  t.after(() => {
+    for (const board of tabs) board.disconnectedCallback();
   });
+  for (const [key, value] of Object.entries(globals)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original);
+      else delete globalThis[key];
+    });
+  }
+  if (process.env.RUN_DIST) await import('../dist/cross-to-the-mess.js');
+  else await import('../src/index.js');
 
-  // Canvas resizing is unnecessary for progress tests.
-  replaceGlobal(t, 'ResizeObserver', class {
-    observe() {}
-    disconnect() {}
-  });
-
-  // Treat the board as visible so normal input handling is enabled.
-  replaceGlobal(t, 'IntersectionObserver', class {
-    constructor(callback) {
-      this.callback = callback;
-    }
-
-    observe() {
-      this.callback([{ isIntersecting: true }]);
-    }
-
-    disconnect() {}
-
-    takeRecords() {
-      return [];
-    }
-  });
-
-  // Import the game after setting up the browser environment.
-  await import('../src/index.js');
-
-  // Mounting another board simulates reopening or reloading the page.
-  return function mount(seed = null) {
-    const nodes = new Map();
-
-    // Return the same element for repeated queries so event
-    // listeners remain attached to the correct buttons.
-    function element(name) {
-      if (!nodes.has(name)) {
-        const node = new EventTarget();
-
-        node.hidden = name === 'overlay' || name === 'new-run-btn';
-        node.children = [];
-        node.getContext = () => null;
-        node.setAttribute = () => {};
-        node.focus = () => {};
-
-        node.classList = {
-          add() {},
-          remove() {},
-          toggle() {},
-        };
-
-        nodes.set(name, node);
-      }
-
-      return nodes.get(name);
-    }
-
+  function open(seed = 3) {
     const board = new Board();
-
     board.seed = seed;
-
-    // Simulate the shadow DOM used by the game interface.
-    board.shadowRoot = {
-      querySelector(selector) {
-        return element(selector.split('"')[1]);
-      },
-    };
-
+    const nodes = new Map();
+    function node(key) {
+      if (!nodes.has(key)) nodes.set(key, Object.assign(new EventTarget(), {
+        getContext() {}, focus() {}, setAttribute() {}, children: [], hidden: true,
+        classList: { add() {}, remove() {}, toggle() {} },
+      }));
+      return nodes.get(key);
+    }
+    board.shadowRoot = { querySelector: selector => node(selector.split('"')[1]) };
     board.connectedCallback();
-
+    tabs.add(board);
     return {
-      game: board.game,
-      element,
-
-      // Trigger the actual click handler registered by index.js.
-      click(name) {
-        element(name).dispatchEvent(new Event('click'));
-      },
-
-      // Remove listeners and stop the game when the board closes.
-      close() {
-        board.disconnectedCallback();
-      },
+      game: board.game, state: board.game.state, node,
+      offered: () => !node('overlay').hidden && !node('new').hidden,
+      click: (key = 'overlay-btn') => node(key).dispatchEvent(new Event('click')),
+      close() { board.disconnectedCallback(); tabs.delete(board); },
     };
-  };
+  }
+  return { open, data, storage, location };
 }
 
-// Place a stationary cycle on the player and let the game's
-// collision logic handle the hit and any resulting game over.
-function hit(game) {
-  const { player, level } = game.state;
-
-  level.lanes[player.row] = {
-    type: 'road',
-    kind: 'cycle',
-    dir: 1,
-    speed: 0,
-    ents: [
-      {
-        x: player.col,
-        len: 1,
-        phase: 0,
-      },
-    ],
+function hit(tab) {
+  const { state, game } = tab;
+  const { player, lives } = state;
+  state.hurt = state.safe = 0;
+  player.hop = 1;
+  state.level.lanes[player.row] = {
+    type: 'road', kind: 'cycle', dir: 1, speed: 0,
+    ents: [{ x: player.col, len: 1, phase: 0 }],
   };
-
   game.step(1 / 60);
+  assert.equal(state.lives, lives - 1);
 }
 
-// The game should remain playable when browser storage is disabled.
-test('blocked storage does not stop gameplay', async (t) => {
-  const mount = await browser(t);
-
-  function blocked() {
-    throw new Error('Storage disabled');
-  }
-
-  localStorage.getItem = blocked;
-  localStorage.setItem = blocked;
-  localStorage.removeItem = blocked;
-
-  assert.equal(loadRun(), null);
-
-  const board = mount('3');
-
-  board.game.start();
-
-  hit(board.game);
-
-  assert.equal(board.game.state.lives, LIVES - 1);
-
-  board.close();
-});
-
-// A checkpoint should be created on the first move and removed
-// when the player loses the last life.
-test('the first move saves a run and game over clears it', async (t) => {
-  const mount = await browser(t);
-  const board = mount('40');
-
-  assert.equal(loadRun(), null);
-
-  board.game.move(0, -1);
-
-  assert.equal(loadRun().seed, 40);
-
-  // Allow the first hop to finish before forcing a collision.
-  for (let i = 0; i < 30; i++) {
-    board.game.step(1 / 60);
-  }
-
-  assert.equal(loadRun().lives, LIVES);
-
-  // Reduce the player to one life to trigger game over.
-  board.game.state.lives = 1;
-
-  hit(board.game);
-
-  assert.equal(board.game.state.mode, 'over');
-  assert.equal(localStorage.getItem(RUN), null);
-
-  board.close();
-});
-
-// Check that the player must choose whether to continue and
-// that losing a life is reflected in the next restored checkpoint.
-test('Carry on waits for a choice and preserves damage across reloads', async (t) => {
-  const mount = await browser(t);
-
-  saveRun(run(), true);
-
-  const board = mount();
-
-  // Arrow keys should not start the game while the prompt is open.
-  const key = new Event('keydown', {
-    cancelable: true,
-  });
-
-  key.code = 'ArrowUp';
-
-  window.dispatchEvent(key);
-
-  assert.equal(board.game.state.mode, 'ready');
-  assert.equal(board.element('overlay').hidden, false);
-  assert.equal(board.element('new-run-btn').hidden, false);
-
-  // Continue the saved run.
-  board.click('overlay-btn');
-
-  assert.equal(board.game.state.mode, 'play');
-  assert.equal(board.element('overlay').hidden, true);
-
-  // Continuing assigns a new run ID to prevent older tabs
-  // from overwriting the resumed game.
-  assert.notEqual(loadRun().runId, 'tab-a');
-
-  hit(board.game);
-
-  assert.equal(loadRun().lives, 1);
-
-  board.close();
-
-  // Simulate reloading the page after losing a life.
-  const next = mount();
-
-  assert.match(
-    next.element('overlay-text').textContent,
-    /1 life\b/
-  );
-
-  next.click('overlay-btn');
-
-  const state = next.game.state;
-
-  assert.deepEqual(
-    [state.level.seed, state.day, state.score, state.lives],
-    [3, 2, 350, 1]
-  );
-
-  next.close();
-});
-
-// Starting a new run should discard previous progress while
-// respecting a seed explicitly supplied to the game.
-test('Start a new run resets progress and keeps a fixed seed', async (t) => {
-  const mount = await browser(t);
-
-  saveRun(run({ usedLifeRows: [5] }), true);
-
-  const board = mount('3');
-
-  board.click('new-run-btn');
-
-  const saved = loadRun();
-
-  assert.notEqual(saved.runId, 'tab-a');
-
-  assert.deepEqual(
-    [saved.seed, saved.day, saved.score, saved.lives],
-    [3, 1, 0, LIVES]
-  );
-
-  assert.deepEqual(saved.usedLifeRows, []);
-
-  board.close();
-});
-
-// A collected heart should restore a life only once,
-// even when the player reloads during the same day.
-test('reloading keeps the extra life but removes the collected heart', async (t) => {
-  const mount = await browser(t);
-
-  saveRun(run(), true);
-
-  const board = mount();
-
-  board.click('overlay-btn');
-
-  const state = board.game.state;
-  const row = state.player.row - 1;
-
-  // Seed 3 on day 2 generates a heart directly above the start.
-  // Find its column so the normal movement logic collects it.
-  const heart = state.level.lanes[row].snacks.find(
-    s => s.kind === 'life'
-  );
-
-  assert.ok(
-    heart,
-    'Seed 3 on day 2 should have a heart above the start'
-  );
-
-  state.player.col = heart.col;
-
-  board.game.move(0, -1);
-
-  assert.equal(loadRun().lives, 3);
-  assert.deepEqual(loadRun().usedLifeRows, [row]);
-
-  // The checkpoint retains the score from the start of the day.
-  // The best score still includes points earned during the day.
-  assert.equal(loadRun().score, 350);
-  assert.ok(state.score > 350);
-
-  assert.equal(
-    Number(localStorage.getItem(BEST)),
-    state.score
-  );
-
-  board.close();
-
-  // After reloading, the extra life should remain and the
-  // previously collected heart should be absent.
-  const next = mount();
-  const restored = next.game.state;
-
-  assert.equal(restored.lives, 3);
-  assert.equal(restored.score, 350);
-
-  assert.equal(
-    restored.level.lanes[row].snacks.some(
-      s => s.kind === 'life'
-    ),
-    false
-  );
-
-  next.close();
-});
-
-// Reaching the destination should save the next day's checkpoint
-// immediately, even if the page closes during the meal animation.
-test('arrival saves the next day before the meal animation ends', async (t) => {
-  const mount = await browser(t);
-
-  saveRun(run({ usedLifeRows: [5] }), true);
-
-  const board = mount();
-
-  board.click('overlay-btn');
-
-  const state = board.game.state;
-
-  // Place the player one step away from the destination.
-  state.player.row = 1;
-
-  board.game.move(0, -1);
-
-  // The meal animation is still active at this point.
+function finish(tab) {
+  while (tab.state.lives) hit(tab);
+  assert.equal(tab.state.mode, 'over');
+  return tab.node('overlay-text').textContent;
+}
+
+// Skip the trip, keeping the game's real scoring and dinner transitions.
+function arrive({ game, state }) {
+  state.hurt = 0;
+  Object.assign(state.player, { row: 1, hop: 1 });
+  game.move(0, -1);
   assert.equal(state.mode, 'won');
+  return state.score;
+}
 
-  const saved = loadRun();
+function snack(tab, kind) {
+  const item = tab.state.level.lanes[23].snacks[0];
+  assert.equal(item.kind, kind);
+  tab.state.player.col = item.col;
+  tab.game.move(0, -1);
+}
 
-  assert.equal(saved.day, 3);
-  assert.ok(saved.score > 350);
-  assert.equal(saved.score, state.score);
-  assert.equal(saved.lives, 2);
-
-  // Hearts can be collected again on a new day.
-  assert.deepEqual(saved.usedLifeRows, []);
-
-  board.close();
+test('arrival saves the next day before dinner ends and freezes the exact regenerated board until a choice', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  assert.equal(data.has(RUN), false);
+  const score = arrive(a);
+  assert.equal(+data.get(BEST_KEY), score);
+  a.close();
+  const b = open();
+  assert.ok(b.offered());
+  assert.equal(b.state.score, score);
+  assert.equal(b.state.day, 2);
+  assert.ok(b.state.level.night);
+  assert.deepEqual(b.state.level, generateDay(2, 3));
+  window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowUp' }));
+  assert.equal(b.state.mode, 'ready');
+  assert.equal(b.state.held, null);
+  b.click();
+  assert.equal(b.state.mode, 'play');
+  assert.equal(b.state.clock, 0);
+  assert.equal(b.state.player.row, START.row);
+  assert.deepEqual(b.state.level, generateDay(2, 3));
+  b.game.pause();
+  assert.equal(b.node('new').hidden, true);
+  b.click();
+  assert.ok(b.state.countdown > 0);
 });
 
-// A continue prompt may become outdated if another tab
-// starts or resumes a run while the prompt remains open.
-test('a stale Carry on prompt reloads instead of replacing progress', async (t) => {
-  const mount = await browser(t);
-
-  let reloads = 0;
-
-  // Count reload requests without actually refreshing the page.
-  window.location = {
-    reload() {
-      reloads++;
-    },
-  };
-
-  saveRun(run(), true);
-
-  const board = mount();
-
-  // Another tab replaces the saved checkpoint.
-  saveRun(run({
-    runId: 'tab-b',
-    lives: 1,
-  }), true);
-
-  board.click('overlay-btn');
-
-  // The original tab should reload and leave the newer save intact.
-  assert.equal(reloads, 1);
-  assert.equal(loadRun().runId, 'tab-b');
-  assert.equal(loadRun().lives, 1);
-
-  board.close();
-});
-
-// A higher best score achieved in another tab should remain
-// available when the current game ends.
-test('a higher best from another tab survives game over', async (t) => {
-  const mount = await browser(t);
-  const board = mount('3');
-
-  board.game.start();
-
-  // Simulate another tab saving a higher score.
-  localStorage.setItem(BEST, '900');
-
-  // The mock storage does not automatically dispatch browser
-  // storage events, so trigger the notification manually.
-  const event = new Event('storage');
-
-  event.key = BEST;
-
-  window.dispatchEvent(event);
-
-  assert.equal(board.game.state.best, 900);
-
-  // End the current run with a lower score.
-  board.game.state.lives = 1;
-
-  hit(board.game);
-
-  // Both storage and the game-over screen should retain the higher score.
-  assert.equal(localStorage.getItem(BEST), '900');
-
-  assert.match(
-    board.element('overlay-text').textContent,
-    /Best: 900/
-  );
-
-  board.close();
-});
-
-test('a newer tab taking ownership stops the older board', async (t) => {
-  const mount = await browser(t);
-  const boardA = mount('3');
-  boardA.game.start();
-
-  const boardB = mount('3');
-  boardB.click('overlay-btn');
-
-  const event = new Event('storage');
-  event.key = RUN;
-  window.dispatchEvent(event);
-
-  assert.equal(boardA.game.state.paused, true);
-  assert.equal(boardA.element('overlay').hidden, false);
-  assert.equal(boardA.element('overlay-btn').textContent, 'Reload');
-
-  assert.equal(boardB.game.state.paused, false);
-  assert.equal(boardB.element('overlay').hidden, true);
-
-  const tabBRunId = loadRun().runId;
-  const tabBLives = loadRun().lives;
-
-  // Late collision on the displaced board must not affect Tab B's checkpoint.
-  hit(boardA.game);
-  assert.equal(loadRun().runId, tabBRunId);
-  assert.equal(loadRun().lives, tabBLives);
-
-  boardA.close();
-  boardB.close();
-});
-
-test('reloading a displaced tab preserves the actual owner\'s remaining lives', async (t) => {
-  const mount = await browser(t);
-  const boardA = mount('3');
-  boardA.game.start();
-
-  const boardB = mount('3');
-  boardB.click('overlay-btn');
-
-  const event = new Event('storage');
-  event.key = RUN;
-  window.dispatchEvent(event);
-
-  hit(boardB.game);
-  assert.equal(loadRun().lives, 2);
-
-  boardA.close();
-  const reloadedA = mount('3');
-  assert.equal(reloadedA.game.state.lives, 2);
-  assert.match(reloadedA.element('overlay-text').textContent, /2 lives/);
-
-  reloadedA.close();
-  boardB.close();
-});
-
-test('delayed storage events cannot allow stale movement', async (t) => {
-  const mount = await browser(t);
-  const board = mount('3');
-  board.game.start();
-
-  const startRow = board.game.state.player.row;
-
-  // Replace checkpoint without dispatching a storage event.
-  saveRun(run({ runId: 'tab-b' }), true);
-
-  const keyEvent = new Event('keydown');
-  keyEvent.code = 'ArrowUp';
-  window.dispatchEvent(keyEvent);
-
-  assert.equal(board.game.state.paused, true);
-  assert.equal(board.element('overlay').hidden, false);
-  assert.equal(board.element('overlay-btn').textContent, 'Reload');
-  assert.equal(board.game.state.player.row, startRow);
-
-  board.close();
-});
-
-test('a deleted checkpoint prevents a paused board from resuming', async (t) => {
-  const mount = await browser(t);
-  const board = mount('3');
-  board.game.start();
-  board.game.pause();
-
-  localStorage.removeItem(RUN);
-  board.click('overlay-btn');
-
-  assert.equal(board.game.state.paused, true);
-  assert.equal(board.element('overlay').hidden, false);
-  assert.equal(board.element('overlay-btn').textContent, 'Reload');
-  assert.equal(loadRun(), null);
-
-  board.close();
-});
-
-test('a stale Start a new run button protects newer progress', async (t) => {
-  const mount = await browser(t);
-  let reloads = 0;
-  window.location = {
-    reload() {
-      reloads++;
-    },
-  };
-
-  saveRun(run(), true);
-  const board = mount();
-
-  saveRun(run({ runId: 'tab-b', lives: 1 }), true);
-  board.click('new-run-btn');
-
-  assert.equal(reloads, 1);
-  assert.equal(loadRun().runId, 'tab-b');
-  assert.equal(loadRun().lives, 1);
-
-  board.close();
-});
-
-test('a temporary storage read failure does not displace the player', async (t) => {
-  const mount = await browser(t);
-  const board = mount('3');
-  board.game.start();
-
-  const startRow = board.game.state.player.row;
-  const originalGetItem = localStorage.getItem.bind(localStorage);
-
-  localStorage.getItem = () => {
-    throw new Error('storage read blocked');
-  };
-
-  try {
-    const keyEvent = new Event('keydown');
-  keyEvent.code = 'ArrowUp';
-  window.dispatchEvent(keyEvent);
-  } finally {
-    localStorage.getItem = originalGetItem;
+test('a full-life heart stays spent after damage and multiple reloads', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  const score = arrive(a);
+  a.close();
+  const b = open();
+  b.click();
+  snack(b, 'life');
+  assert.equal(b.state.score, score + 10 + SNACKS.life.points);
+  assert.equal(+data.get(BEST_KEY), b.state.score);
+  hit(b);
+  b.close();
+  for (let i = 0; i < 3; i++) {
+    const tab = open();
+    tab.click();
+    assert.equal(tab.state.lives, LIVES - 1);
+    assert.equal(tab.state.score, score);
+    assert.equal(tab.state.level.lanes[23].snacks.length, 0);
+    tab.state.player.col = 0;
+    tab.game.move(0, -1);
+    assert.equal(tab.state.lives, LIVES - 1);
+    assert.equal(tab.state.score, score + 10);
+    tab.close();
   }
-
-  assert.equal(board.element('overlay').hidden, true);
-  assert.equal(board.game.state.paused, false);
-  assert.ok(board.game.state.player.row < startRow);
-
-  board.close();
 });
 
-test('a temporary storage write failure does not displace the player', async (t) => {
-  const mount = await browser(t);
-  const board = mount('3');
-  board.game.start();
+test('a healing heart restores one missing life exactly once', async t => {
+  const { open } = await browser(t);
+  const a = open();
+  a.game.start();
+  hit(a);
+  const score = arrive(a);
+  a.close();
+  const b = open();
+  b.click();
+  assert.equal(b.state.lives, LIVES - 1);
+  snack(b, 'life');
+  assert.equal(b.state.lives, LIVES);
+  assert.equal(b.state.score, score + 10);
+  b.close();
+  const c = open();
+  c.click();
+  assert.equal(c.state.lives, LIVES);
+  assert.equal(c.state.level.lanes[23].snacks.length, 0);
+  hit(c);
+  c.close();
+  const d = open();
+  assert.equal(d.state.lives, LIVES - 1);
+  assert.equal(d.state.level.lanes[23].snacks.length, 0);
+});
 
-  const originalSetItem = localStorage.setItem.bind(localStorage);
-  localStorage.setItem = () => {
-    throw new Error('quota exceeded');
-  };
-
-  try {
-    hit(board.game);
-  } finally {
-    localStorage.setItem = originalSetItem;
+test('samosa points never accumulate on replay, chai and its time reset together', async t => {
+  const { open, data } = await browser(t);
+  for (const [seed, kind] of [[6, 'samosa'], [1, 'chai']]) {
+    const a = open(seed);
+    const score = arrive(a);
+    a.close();
+    for (let i = 0; i < 3; i++) {
+      const b = open(seed);
+      b.click();
+      assert.equal(b.state.score, score);
+      const level = generateDay(2, seed);
+      assert.deepEqual(b.state.level, level);
+      snack(b, kind);
+      assert.equal(+data.get(RUN).split(',')[5], 0);
+      assert.equal(b.state.score, score + 10 + (SNACKS[kind].points || 0));
+      assert.equal(b.state.level.closesAt, level.closesAt + (SNACKS[kind].seconds || 0));
+      assert.ok(+data.get(BEST_KEY) >= b.state.score);
+      b.close();
+    }
   }
-
-  assert.equal(board.game.state.lives, 2);
-  assert.equal(board.element('overlay').hidden, true);
-  assert.equal(board.game.state.paused, false);
-
-  board.close();
 });
 
-test('storage recovery allows subsequent checkpoint saves', async (t) => {
-  const mount = await browser(t);
-  const board = mount('3');
-  board.game.start();
+test('new run clears day progress, retains best and respects fixed seed on both restart paths', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  const score = arrive(a);
+  a.close();
+  assert.equal(open(4).offered(), false);
+  const b = open();
+  b.click('new');
+  assert.equal(b.state.day, 1);
+  assert.equal(b.state.score, 0);
+  assert.equal(b.state.lives, LIVES);
+  assert.equal(b.state.best, score);
+  assert.deepEqual(b.state.level, generateDay(1, 3));
+  assert.equal(open().state.day, 1);
+  assert.doesNotMatch(finish(b), /New best/);
+  assert.equal(data.has(RUN), false);
+  assert.equal(open().offered(), false);
+  b.click();
+  assert.equal(b.state.mode, 'play');
+  assert.deepEqual(b.state.level, generateDay(1, 3));
+});
 
-  const originalSetItem = localStorage.setItem.bind(localStorage);
-  localStorage.setItem = () => {
-    throw new Error('quota exceeded');
-  };
+test('unseeded play restores the saved campus without crypto or randomUUID', async t => {
+  const { open } = await browser(t);
+  const a = open(null);
+  a.game.start();
+  const level = structuredClone(a.state.level);
+  a.close();
+  Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+  const b = open(null);
+  assert.ok(b.offered());
+  b.click();
+  assert.deepEqual(b.state.level, level);
+});
 
-  try {
-    hit(board.game);
-    assert.equal(board.game.state.lives, 2);
-  } finally {
-    localStorage.setItem = originalSetItem;
+test('unfinished record is immediate, announced once on loss, and a tie is silent', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  a.game.move(0, -1);
+  const score = a.state.score;
+  assert.ok(score > 0);
+  assert.equal(+data.get(BEST_KEY), score);
+  assert.match(finish(a), /New best/);
+  a.click();
+  a.game.move(0, -1);
+  assert.equal(a.state.score, score);
+  assert.doesNotMatch(finish(a), /New best/);
+});
+
+test('an external record beats a provisional best even if this run later ties it', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  a.game.move(0, -1);
+  data.set(BEST_KEY, '900');
+  a.state.score = 900;
+  assert.doesNotMatch(finish(a), /New best/);
+  assert.equal(a.state.best, 900);
+  assert.equal(data.get(BEST_KEY), '900');
+});
+
+test('held steps, queued moves and automatic slides all settle immediately', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  for (let row = 20; row <= 23; row++) a.state.level.lanes[row] = { type: 'grass' };
+  a.state.level.lanes[23].puddles = [START.col];
+  a.game.move(0, -1);
+  assert.equal(a.game.move(0, -1), 'queued');
+  for (let i = 0; i < 7; i++) a.game.step(1 / 60);
+  assert.equal(a.state.player.row, 22);
+  assert.equal(+data.get(BEST_KEY), 20);
+  for (let i = 0; i < 7; i++) a.game.step(1 / 60);
+  assert.equal(a.state.player.row, 21);
+  assert.equal(+data.get(BEST_KEY), 30);
+  a.game.hold(0, -1);
+  for (let i = 0; i < 12; i++) a.game.step(1 / 60);
+  assert.equal(a.state.player.row, 20);
+  assert.equal(+data.get(BEST_KEY), 50);
+});
+
+test('two pending cards in the same millisecond cannot reclaim, replace or erase a changed save', async t => {
+  const { open, data, location } = await browser(t);
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const a = open();
+  a.game.start();
+  const initial = data.get(RUN);
+  const b = open();
+  const c = open();
+  const d = open();
+  b.click();
+  assert.notEqual(data.get(RUN), initial);
+  hit(b);
+  const current = data.get(RUN);
+  c.click();
+  d.click('new');
+  assert.equal(location.reloads, 2);
+  assert.equal(c.state.mode, 'ready');
+  assert.equal(d.state.mode, 'ready');
+  assert.equal(data.get(RUN), current);
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: RUN, newValue: initial }));
+  hit(a);
+  finish(a);
+  assert.equal(data.get(RUN), current);
+  assert.equal(open().state.lives, LIVES - 1);
+  finish(b);
+  assert.equal(data.has(RUN), false);
+});
+
+test('two already-open boards can play locally, only the first saves, both compete for best', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  const b = open();
+  a.game.start();
+  const current = data.get(RUN);
+  b.game.move(0, -1);
+  assert.equal(data.get(RUN), current);
+  assert.equal(+data.get(BEST_KEY), b.state.score);
+  const score = arrive(b);
+  assert.equal(+data.get(BEST_KEY), score);
+  assert.equal(data.get(RUN), current);
+  assert.doesNotMatch(finish(a), /New best/);
+  assert.equal(data.has(RUN), false);
+  assert.equal(+data.get(BEST_KEY), score);
+});
+
+test('stale held movement and slides cannot restore a save removed by the other tab', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  a.state.level.lanes[23] = { type: 'grass', puddles: [START.col] };
+  a.state.level.lanes[22] = { type: 'grass', snacks: [{ col: START.col, kind: 'life' }] };
+  a.state.level.lanes[21] = { type: 'grass' };
+  a.game.move(0, -1);
+  a.game.hold(0, -1);
+  const b = open();
+  b.click();
+  finish(b);
+  assert.equal(data.has(RUN), false);
+  for (let i = 0; i < 15; i++) a.game.step(1 / 60);
+  assert.equal(a.state.player.row, 21);
+  assert.equal(a.state.score, 130);
+  assert.equal(data.has(RUN), false);
+  assert.equal(+data.get(BEST_KEY), 130);
+});
+
+test('age limit includes exactly one day, and is checked again at the choice', async t => {
+  const { open, location } = await browser(t);
+  let time = Date.now();
+  t.mock.method(Date, 'now', () => time);
+  const a = open();
+  a.game.start();
+  a.close();
+  time += DAY;
+  const b = open();
+  assert.ok(b.offered());
+  time++;
+  b.click();
+  assert.equal(location.reloads, 1);
+  assert.equal(b.state.mode, 'ready');
+  assert.equal(open().offered(), false);
+  time -= DAY + 2;
+  assert.equal(open().offered(), false);
+});
+
+test('wrong rule version, malformed fields, unsafe ranges and extra data are ignored', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  a.game.start();
+  a.close();
+  const raw = data.get(RUN);
+  data.set(RUN + '-old', raw);
+  data.delete(RUN);
+  assert.equal(open().offered(), false);
+  const bad = ['', 'null', 'undefined', '{', '[]', raw + ',0', raw.slice(1), '0'.repeat(5000)];
+  const fields = raw.split(',');
+  for (const [i, value] of [[0, 'NaN'], [1, -1], [1, 2 ** 32], [2, 0], [2, 1.5],
+    [3, -1], [3, 2 ** 53], [3, ''], [4, 0], [4, LIVES + 1], [5, 2 ** 25], [6, 'oops']]) {
+    bad.push(fields.with(i, value).join());
   }
-
-  for (let i = 0; i < 120; i++) board.game.step(1 / 60);
-  hit(board.game);
-  assert.equal(board.game.state.lives, 1);
-  assert.equal(loadRun().lives, 1);
-
-  board.close();
+  for (const text of bad) {
+    data.set(RUN, text);
+    const b = open(null);
+    assert.equal(b.offered(), false, text.slice(0, 60));
+    b.game.move(0, -1);
+    assert.equal(b.state.mode, 'play');
+    b.close();
+  }
 });
 
-test('storage recovery detects ownership taken by another tab', async (t) => {
-  const mount = await browser(t);
-  const board = mount('3');
-  board.game.start();
+test('a blocked localStorage getter allows play, game over and another run', async t => {
+  const { open } = await browser(t);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('blocked'); } });
+  const a = open();
+  a.game.move(0, -1);
+  assert.ok(a.state.best > 0);
+  assert.match(finish(a), /New best/);
+  a.click();
+  assert.equal(a.state.mode, 'play');
+});
 
-  const originalGetItem = localStorage.getItem.bind(localStorage);
-  localStorage.getItem = () => {
-    throw new Error('storage read blocked');
-  };
+test('temporary failures do not lower another best or take over a changed slot', async t => {
+  const { open, data, storage } = await browser(t);
+  const a = open();
+  a.game.start();
+  data.set(BEST_KEY, '2000');
+  storage.readError = BEST_KEY;
+  a.game.move(0, -1);
+  assert.equal(data.get(BEST_KEY), '2000');
+  storage.readError = RUN;
+  hit(a);
+  storage.readError = null;
+  const b = open();
+  b.click('new');
+  const current = data.get(RUN);
+  finish(a);
+  assert.equal(data.get(RUN), current);
+  assert.equal(data.get(BEST_KEY), '2000');
+  assert.equal(a.state.best, 2000);
+});
 
-  // Another tab writes to the underlying storage while this tab's reads fail.
-  saveRun(run({ runId: 'tab-b' }), true);
+test('after a failed write the next successful checkpoint saves the current lives', async t => {
+  const { open, storage } = await browser(t);
+  const a = open();
+  a.game.start();
+  storage.writeError = RUN;
+  hit(a);
+  storage.writeError = null;
+  hit(a);
+  a.close();
+  const b = open();
+  assert.ok(b.offered());
+  assert.equal(b.state.lives, 1);
+});
 
-  localStorage.getItem = originalGetItem;
-  const keyEvent = new Event('keydown');
-  keyEvent.code = 'ArrowUp';
-  window.dispatchEvent(keyEvent);
+test('day seven matches generated traffic, landmarks, menus, snacks and night for twenty seeds', async t => {
+  const { open, data } = await browser(t);
+  const nights = new Set();
+  for (let seed = 1; seed <= 20; seed++) {
+    data.delete(RUN);
+    let a = open(seed);
+    for (let day = 1; day < 7; day++) {
+      assert.equal(a.state.day, day);
+      arrive(a);
+      a.close();
+      a = open(seed);
+      assert.ok(a.offered());
+      a.click();
+    }
+    const expected = generateDay(7, seed);
+    nights.add(expected.night);
+    assert.deepEqual(a.state.level, expected);
+    a.close();
+  }
+  assert.ok(nights.size > 1);
+});
 
-  assert.equal(board.game.state.paused, true);
-  assert.equal(board.element('overlay').hidden, false);
-  assert.equal(board.element('overlay-btn').textContent, 'Reload');
-  assert.equal(loadRun().runId, 'tab-b');
+test('an old Run again card cannot overwrite a new checkpoint', async t => {
+  const { open, data, location } = await browser(t);
+  const a = open();
+  a.game.start();
+  finish(a);
+  const b = open();
+  b.game.start();
+  hit(b);
+  const saved = data.get(RUN);
+  a.click();
+  assert.equal(location.reloads, 1);
+  assert.equal(data.get(RUN), saved);
+  assert.equal(open().state.lives, 2);
+});
 
-  board.close();
+test('even an edit preserving revision and timestamp invalidates both old choices', async t => {
+  const { open, data, location } = await browser(t);
+  const a = open();
+  a.game.start();
+  hit(a);
+  const b = open();
+  const c = open();
+  const edited = data.get(RUN).split(',').with(4, '1').join();
+  data.set(RUN, edited);
+  b.click();
+  c.click('new');
+  assert.equal(location.reloads, 2);
+  assert.equal(data.get(RUN), edited);
+  assert.equal(open().state.lives, 1);
+});
+
+test('a stale board that saw an empty slot cannot revive it once the owner finishes', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  const b = open();
+  a.game.start();
+  b.game.start();
+  finish(a);
+  b.game.pause();
+  b.click();
+  for (let i = 0; i < 182; i++) b.game.step(1 / 60);
+  hit(b);
+  assert.equal(data.has(RUN), false);
+  assert.equal(open().offered(), false);
+});
+
+test('a queued heart and a hit in the displaced tab leave the actual owner untouched', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  a.state.level.lanes[23] = { type: 'grass' };
+  a.state.level.lanes[22] = { type: 'grass', snacks: [{ col: START.col, kind: 'life' }] };
+  a.game.move(0, -1);
+  a.game.move(0, -1);
+  const b = open();
+  b.click();
+  hit(b);
+  const active = data.get(RUN);
+  for (let i = 0; i < 8; i++) a.game.step(1 / 60);
+  assert.equal(a.state.score, 120);
+  hit(a);
+  assert.equal(data.get(RUN), active);
+  a.close();
+  assert.equal(open().state.lives, 2);
+});
+
+test('one failing checkpoint write or removal retries against the current slot', async t => {
+  const { open, storage, data } = await browser(t);
+  const a = open();
+  a.game.start();
+  for (const method of ['setItem', 'removeItem']) {
+    const original = storage[method];
+    storage[method] = function (key, value) {
+      if (key === RUN) {
+        this[method] = original;
+        throw Error('transient');
+      }
+      return original.call(this, key, value);
+    };
+  }
+  hit(a);
+  assert.equal(open().state.lives, 2);
+  finish(a);
+  assert.equal(data.has(RUN), false);
+});
+
+test('a failed first read recovers only if the slot really is empty', async t => {
+  const { open, storage, data } = await browser(t);
+  storage.readError = RUN;
+  const a = open();
+  const b = open();
+  storage.readError = null;
+  a.game.start();
+  hit(a);
+  const active = data.get(RUN);
+  assert.ok(active);
+  b.game.start();
+  hit(b);
+  assert.equal(data.get(RUN), active);
+});
+
+test('a higher score written before a delayed event wins, including a later tie by real moves', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  for (let row = 22; row <= 23; row++) a.state.level.lanes[row] = { type: 'grass' };
+  a.game.move(0, -1);
+  assert.equal(data.get(BEST_KEY), '10');
+  data.set(BEST_KEY, '20');
+  a.state.player.hop = 1;
+  a.game.move(0, -1);
+  assert.equal(a.state.score, 20);
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: BEST_KEY, newValue: '10' }));
+  const message = finish(a);
+  assert.match(message, /Best: 20/);
+  assert.doesNotMatch(message, /New best/);
+  assert.equal(data.get(BEST_KEY), '20');
+});
+
+test('the next day clears spent hearts and keeps dinner points and remaining lives', async t => {
+  const { open, data } = await browser(t);
+  const a = open();
+  arrive(a);
+  a.close();
+  const b = open();
+  b.click();
+  snack(b, 'life');
+  assert.equal(+data.get(RUN).split(',')[5], 1 << 23);
+  hit(b);
+  const score = arrive(b);
+  assert.equal(+data.get(RUN).split(',')[5], 0);
+  b.close();
+  const c = open();
+  assert.equal(c.state.day, 3);
+  assert.equal(c.state.lives, 2);
+  assert.equal(c.state.score, score);
+  assert.deepEqual(c.state.level, generateDay(3, 3));
+});
+
+test('the choice expires if the clock moves backwards, even for New run', async t => {
+  const { open, data, location } = await browser(t);
+  let time = Date.now();
+  t.mock.method(Date, 'now', () => time);
+  const a = open();
+  a.game.start();
+  const current = data.get(RUN);
+  const b = open();
+  time--;
+  b.click('new');
+  assert.equal(location.reloads, 1);
+  assert.equal(data.get(RUN), current);
+});
+
+test('unseeded New run generates a fresh campus and has no carried points', async t => {
+  const { open } = await browser(t);
+  const a = open();
+  arrive(a);
+  a.close();
+  const b = open(null);
+  b.click('new');
+  assert.ok(b.state.level.seed > 0);
+  assert.notEqual(b.state.level.seed, 3);
+  assert.equal(b.state.day, 1);
+  assert.equal(b.state.score, 0);
+  assert.equal(b.state.lives, LIVES);
+});
+
+test('non-finite best and a 24th or zeroth row in a heart mask are rejected', async t => {
+  const { open, data } = await browser(t);
+  data.set(BEST_KEY, 'Infinity');
+  const a = open();
+  a.game.move(0, -1);
+  assert.equal(+data.get(BEST_KEY), a.state.score);
+  const fields = data.get(RUN).split(',');
+  for (const mask of [1, 1 << 24]) {
+    data.set(RUN, fields.with(5, mask).join());
+    assert.equal(open().offered(), false);
+  }
 });
