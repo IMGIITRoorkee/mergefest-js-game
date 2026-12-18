@@ -54,10 +54,9 @@ export const HIT = {
     'The Thomso crowd was going the other way. So are you now.',
   ],
   studyGroup: [
-    'A study group took the whole footpath. You bumped though you were not invited.',
-    'Walked into a study group. Now they think you have the notes.',
-    'A study group mid-gossip. Zero studying, zero spatial awareness.',
-    'Three people debating formulas on the path — nobody saw you coming.',
+    'Study group bump.',
+    'Study group gossip.',
+    'Debating formulas. Nobody saw you.',
   ],
 
 // What shows up when the student walks into a landmark (keyed by its id in
