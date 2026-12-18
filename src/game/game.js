@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { HIT, CLOSED, BUMP } from '../data/messages.js';
@@ -333,7 +333,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.level = generateDay(state.day, state.level.seed);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
-    const news = [nightSays(state.level.night)];
+    const news = [nightSays(state.level.night), state.level.storm?.joke];
     if (sooner) news.push(`From today the mess shuts after ${state.level.closesAt} seconds.`);
     const text = news.filter(Boolean).join(' ');
     if (text) emit('toast', text);
@@ -390,12 +390,24 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     });
   }
 
+  // Runs on game time, so a pause holds the lightning and the thunder too.
+  function stepStorm(storm, dt) {
+    const before = storm.age;
+    storm.age += dt;
+    if (before < STORM.thunder && storm.age >= STORM.thunder) emit('thunder');
+    if (storm.age >= storm.gaps[0]) {
+      storm.age = 0;
+      storm.gaps.push(storm.gaps.shift());
+    }
+  }
+
   function step(dt) {
     if (state.paused) return;
     if (state.countdown > 0) return countDown(dt);
     advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
       if (Math.abs(row - state.player.row) <= 4) emit('wake');
     });
+    if (state.level.storm) stepStorm(state.level.storm, dt);
     for (const f of state.fx) f.age += dt;
     state.fx = state.fx.filter((f) => f.age < f.life);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);

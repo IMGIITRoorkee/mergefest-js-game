@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS } from '../data/menus.js';
@@ -64,7 +64,7 @@ export function generateDay(day, seed) {
   const s = seed >>> 0;
   const nights = nightRng(day, s);
   const night = pickNight(day, s, nights);
-  if (night === 'rain') placePuddles(nights, lanes);
+  if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   return {
     day,
@@ -77,6 +77,17 @@ export function generateDay(day, seed) {
     start: 'lhc',
     night, // an id from src/data/nights.js, or null
     lanes,
+    ...(night === 'storm' && { storm: brewStorm(nights) }),
+  };
+}
+
+// Lightning strikes after each of the `gaps`, in seconds, over and over. `age`
+// is the time since the last strike; a day starts with that one faded out.
+function brewStorm(rng) {
+  return {
+    age: STORM.fade,
+    gaps: Array.from({ length: 8 }, () => rng.range(...STORM.gap)),
+    joke: rng.pick(NIGHTS.find((n) => n.id === 'storm').jokes),
   };
 }
 

@@ -10,6 +10,8 @@ const scenes = [
   { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['monkey', 'scooter', 'jogger'] },
   { name: 'thomso-crowd', seed: 6, day: 3, row: 13, ticks: 15, kinds: ['crowd'] },
   { name: 'fog-night', seed: 35982, day: 6, row: 20, ticks: 15, kinds: ['rickshaw', 'delivery'], night: 'fog' },
+  { name: 'storm-dark', seed: 12, day: 4, row: 20, ticks: 30, kinds: ['scooter'], night: 'storm' },
+  { name: 'storm-flash', seed: 12, day: 4, row: 20, ticks: 66, kinds: ['scooter'], night: 'storm' },
   { name: 'mixed-rickshaw-lane', seed: 6, day: 4, row: 18, ticks: 16, kinds: ['rickshaw', 'buggy'], bothDirections: true },
   { name: 'delivery-rider', seed: 1, day: 3, row: 15, ticks: 12, kinds: ['delivery'] },
   { name: 'mess-open', seed: 3, day: 4, row: 1, ticks: 14, kinds: ['dog'], closed: false },

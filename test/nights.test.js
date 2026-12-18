@@ -42,7 +42,7 @@ test('the same seed and day always give the same event', () => {
   for (const seed of SEEDS) for (const day of DAYS) assert.deepEqual(generateDay(day, seed), generateDay(day, seed));
 });
 
-test('one seed has all the events early on, for trying them out', () => {
+test('one seed has every event but the storm early on, for trying them out', () => {
   const nights = [1, 2, 3, 4, 5, 6].map((day) => generateDay(day, DEMO).night);
   assert.deepEqual(nights, [null, 'rain', 'thomso', null, 'powercut', 'fog']);
 });
@@ -80,7 +80,7 @@ test('take the event away and every day is what it was before there were events'
   const hash = createHash('sha256');
   for (const seed of SEEDS) {
     for (const day of DAYS) {
-      const { night, soon, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
+      const { night, soon, storm, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
         delete lane.puddles;
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
@@ -132,22 +132,25 @@ test('screen readers hear the event in the message for the day', (t) => {
   assert.deepEqual(heardOn(6), ['Day 6. Ravindra mess. Fog has rolled in. 10 seconds.']);
 });
 
-// Fog only takes over nights that already had an event. Every other day, with
-// its event, puddles and crowd, is exactly what it was before fog.
-test('adding fog changes no night except the ones that become foggy', (t) => {
+// A later event only takes over nights that already had one. Every other day,
+// with its event, puddles and crowd, is exactly what it was before.
+test('adding fog, then the storm, changes no night except the ones they take over', (t) => {
   const days = () => SEEDS.flatMap((seed) => DAYS.map((day) => generateDay(day, seed)));
-  const now = days();
   const all = [...NIGHTS];
   t.after(() => NIGHTS.splice(0, NIGHTS.length, ...all));
-  NIGHTS.splice(3); // as it was before fog
-  const before = days();
-  let foggy = 0;
-  now.forEach((level, i) => {
-    if (level.night !== 'fog') return assert.deepEqual(level, before[i]);
-    foggy += 1;
-    assert.notEqual(before[i].night, null, 'fog only comes on a night that had an event');
-  });
-  assert.ok(foggy > 20, `${foggy} foggy nights`);
+  let now = days();
+  for (const id of ['storm', 'fog']) {
+    assert.equal(NIGHTS.pop().id, id);
+    const before = days();
+    let taken = 0;
+    now.forEach((level, i) => {
+      if (level.night !== id) return assert.deepEqual(level, before[i]);
+      taken += 1;
+      assert.notEqual(before[i].night, null, `${id} only comes on a night that had an event`);
+    });
+    assert.ok(taken > 20, `${taken} nights of ${id}`);
+    now = before;
+  }
   assert.deepEqual([2, 3, 4, 5, 6].map((day) => generateDay(day, 74).night), ['rain', 'thomso', null, 'powercut', 'thomso']);
 });
 
@@ -359,7 +362,7 @@ test('walking into a group is a hit', () => {
   assert.ok(HIT.crowd.some((text) => toasts[0].startsWith(text)));
 });
 
-// DEMO has each event once; `day` starts the game right on it.
+// DEMO has each of these once; `day` starts the game right on it.
 const EVENT_DAYS = { rain: 2, thomso: 3, powercut: 5, fog: 6 };
 
 function startOn(day, options) {
