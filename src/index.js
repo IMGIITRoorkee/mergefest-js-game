@@ -90,6 +90,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'pause') {
           synth.suspend();
           view.count(0);
+          view.setPaused();
           view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
         } else if (type === 'countdown') {
           if (data === COUNTDOWN) {
@@ -108,6 +109,8 @@ class CrossToTheMess extends HTMLElement {
         syncLoop();
       },
     });
+
+    view.pauseButton.addEventListener('click', () => game.pause());
 
     const renderer = createRenderer(view.canvas);
     const unfit = fitCanvas(view.canvas, (size) => {

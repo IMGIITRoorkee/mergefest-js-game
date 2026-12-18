@@ -15,7 +15,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 @keyframes beat{50%{transform:scale(1.06)}}
 .chip{display:inline-flex;align-items:center;gap:10px;padding:4px 12px;border-radius:999px;background:rgba(14,12,34,.72);color:#fff;font-weight:700;font-size:15px;line-height:1.6;white-space:nowrap}
 .mute{border:0;cursor:pointer;pointer-events:auto;padding:6px 10px;font:inherit;min-height:32px}
-.mute:hover{background:rgba(14,12,34,.9)}
+.mute:hover:not(:disabled){background:rgba(14,12,34,.9)}
+.mute:disabled{cursor:default;opacity:.45}
 .mute svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
 .mute[aria-pressed="true"] .wave,.mute:not([aria-pressed="true"]) .off{display:none}
 .watch{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;margin-right:-4px}
@@ -50,6 +51,7 @@ const HTML = `
   <div class="chips">
     <div class="left">
       <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
+      <button class="chip mute" type="button" data-el="pause" aria-label="Pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg></button>
       <button class="chip mute" type="button" data-el="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2h2.5l3.5-2.8v9.2L5 9.8H2.5z"/><path class="wave" d="M11 5.6a3.4 3.4 0 0 1 0 4.8M12.8 4a5.6 5.6 0 0 1 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
     </div>
     <div class="side">
@@ -95,6 +97,7 @@ export function createView(root) {
   const el = {
     canvas: $('canvas'),
     muteButton: $('mute'),
+    pauseButton: $('pause'),
     overlayButton: $('overlay-btn'),
   };
   let lastHud = '';
@@ -107,9 +110,13 @@ export function createView(root) {
       const { level } = state;
       const clock = timeText(state.clock);
       const left = Math.max(0, Math.ceil(level.closesAt - state.clock));
-      const key = [clock, state.lives, state.score, level.closed, left].join('|');
+      // Pausing only works mid-run, so the button is off before the first move,
+      // on the game-over card and under the pause card.
+      const canPause = state.mode === 'play' && !state.paused;
+      const key = [clock, state.lives, state.score, level.closed, left, canPause].join('|');
       if (key === lastHud) return;
       lastHud = key;
+      el.pauseButton.disabled = !canPause;
       $('clock').textContent = clock;
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
@@ -121,6 +128,14 @@ export function createView(root) {
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
       lives.setAttribute('aria-label', `${state.lives} lives left`);
       $('score').textContent = String(state.score);
+    },
+
+    // The HUD isn't redrawn while the game is paused, so the pause card turns
+    // the button off itself. Forgetting the last frame makes the first frame
+    // after the resume turn it back on.
+    setPaused() {
+      el.pauseButton.disabled = true;
+      lastHud = '';
     },
 
     // Text for screen readers only. It's the one live region on the board, so

@@ -3,11 +3,13 @@ import { playerPosition, rushMeter } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
-import { drawPuddle, drawRain, drawNotes, createDark, litSpots, hasHeadlight } from './sprites/nights.js';
+import { drawPuddle, drawRain, drawNotes, createDark, createFog, litSpots, hasHeadlight } from './sprites/nights.js';
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow } from './sprites/index.js';
 
 const LAMP = 'rgba(255,196,110,0.22)';
 const HEADLIGHT = 'rgba(255,240,190,0.16)';
+const FOG_LAMP = 'rgba(255,160,70,0.42)'; // in fog, lights are bigger and softer
+const FOG_HEADLIGHT = 'rgba(255,236,180,0.3)';
 const WET = 'rgba(255,236,180,0.5)';
 const FAINT = 'rgba(190,205,255,0.14)'; // round things without a headlight, in a power cut
 const FLOOD = 'rgba(210,225,255,0.16)';
@@ -36,6 +38,7 @@ export function createRenderer(canvas) {
   let accent = null;
   let keepOut = [];
   let drawDark = null;
+  let drawFog = null;
   const still = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // Runs `draw` with tile units: (0, 0) at (x, y) tiles, one tile = 1.
@@ -113,6 +116,7 @@ export function createRenderer(canvas) {
     const viewRows = size.height / T;
     const { lanes, night } = state.level;
     const dark = night === 'powercut';
+    const fog = night === 'fog';
 
     const p = state.player;
     const pos = playerPosition(p, still);
@@ -206,6 +210,13 @@ export function createRenderer(canvas) {
       drawDark(ctx, size.width, size.height, T, ox, oy, spots);
       ctx.restore();
     }
+    if (fog) {
+      if (!drawFog) drawFog = createFog();
+      ctx.save();
+      ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+      drawFog(ctx, size.width, size.height, T, ox, oy, px, py, still ? 0 : now);
+      ctx.restore();
+    }
 
     // Night lighting: lamps, floodlights, headlights and buildings. A power cut
     // leaves only the floodlights and headlights.
@@ -219,8 +230,9 @@ export function createRenderer(canvas) {
         glow(ctx, (mid + 3.5) * T, 0.7 * T, 1.9 * T, 'rgba(255,200,110,0.22)');
       }
       if (lane.lamps && !dark) {
-        glow(ctx, 0.2 * T, y, 1.3 * T, LAMP);
-        glow(ctx, (COLS - 0.2) * T, y, 1.3 * T, LAMP);
+        const [reach, color] = fog ? [1.9, FOG_LAMP] : [1.3, LAMP];
+        glow(ctx, 0.2 * T, y, reach * T, color);
+        glow(ctx, (COLS - 0.2) * T, y, reach * T, color);
       }
       if (lane.type === 'ground' || lane.type === 'field') {
         glow(ctx, 0.3 * T, y, 2 * T, FLOOD);
@@ -234,8 +246,9 @@ export function createRenderer(canvas) {
         for (const e of lane.ents) {
           const front = lane.dir > 0 ? e.x + e.len : e.x;
           const x = front + lane.dir * 0.35;
-          if (x + 0.8 < ox || x - 0.8 > ox + viewCols) continue;
-          glow(ctx, x * T, y, 0.8 * T, HEADLIGHT);
+          const [reach, color] = fog ? [1.4, FOG_HEADLIGHT] : [0.8, HEADLIGHT];
+          if (x + reach < ox || x - reach > ox + viewCols) continue;
+          glow(ctx, x * T, y, reach * T, color);
           // On a wet road the light also shines back up, in a long streak.
           if (night === 'rain') inTiles(ctx, T, x, r + 0.75, false, () => {
             ctx.scale(0.35, 1);

@@ -106,6 +106,7 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
     return {
       ...visibleItems(state.level, transforms[1], width, height, tile),
       closed: state.level.closed,
+      night: state.level.night,
       meal: state.meal?.place ?? null,
       knocked: state.hurtAt !== null && state.hurt > 0,
       columns: width / tile,

@@ -342,6 +342,30 @@ test('nothing pauses before the first step or after the run is over', () => {
   assert.equal(game.state.paused, false);
 });
 
+test('pausing twice is one pause, and resuming when not paused does nothing', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push(data === undefined ? type : `${type} ${data}`) });
+  game.resume();
+  game.start();
+  events.length = 0;
+  game.pause();
+  game.pause();
+  game.resume();
+  game.resume();
+  run(game, COUNTDOWN + 0.1);
+  assert.deepEqual(events, ['pause', 'countdown 3', 'countdown 2', 'countdown 1', 'resume']);
+  assert.equal(game.state.paused, false);
+});
+
+test('a restart after pausing comes back unpaused', () => {
+  const game = createGame({ seed: 5 });
+  game.start();
+  game.pause();
+  game.restart();
+  assert.equal(game.state.paused, false);
+  assert.equal(game.state.mode, 'play');
+});
+
 test('a high score carries over', () => {
   let best = null;
   const game = createGame({ seed: 5, best: 500, onEvent: (type, data) => type === 'over' && (best = data.best) });
