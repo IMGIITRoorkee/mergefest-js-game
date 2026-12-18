@@ -22,15 +22,17 @@ import { nightSays } from '../data/nights.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
-export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
+export function createGame({
+  seed = 1, day = 1, hearts = 0, score: dayScore = 0, lives = LIVES, best = 0, onEvent = () => {},
+} = {}) {
   const rng = createRng(seed ^ 0x5bd1e995);
   const state = {
     mode: 'ready',
     paused: false,
     countdown: 0,
     day,
-    lives: LIVES,
-    score: 0,
+    lives,
+    score: dayScore,
     best,
     level: generateDay(day, seed),
     player: newPlayer(),
@@ -52,25 +54,38 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     banner: null,
     fx: [],
   };
+  // There are 25 rows, with at most one snack per row (placeSnacks).
+  // A bit for each row identifies spent hearts without changing the RNG.
+  state.level.lanes.forEach((lane, row) => {
+    if ((hearts & (1 << row)) && lane.snacks?.[0]?.kind === 'life') lane.snacks.pop();
+  });
+
   const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
+
+  // Keep the score at the start of the day separate from points earned
+  // since then. Lives and spent hearts always reflect the most recent move.
+  function save(day = state.day) {
+    emit('save', [state.level.seed, day, dayScore, state.lives, hearts]);
+  }
 
   function start() {
     if (state.mode !== 'ready') return;
     state.mode = 'play';
+    save();
     emit('start');
     emitDay();
   }
 
-  function restart() {
+  function restart(newSeed = rng.int(1, 2147483646)) {
     Object.assign(state, {
-      mode: 'play',
+      mode: 'ready',
       paused: false,
       countdown: 0,
       day: 1,
       lives: LIVES,
       score: 0,
-      level: generateDay(1, rng.int(1, 2147483646)),
+      level: generateDay(1, newSeed),
       player: newPlayer(),
       clock: 0,
       safe: 0,
@@ -88,8 +103,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     stopHold();
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
-    emit('start');
-    emitDay();
+    dayScore = hearts = 0;
+    start();
   }
 
   function pause() {
@@ -210,6 +225,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
     else if (area && area !== from) emit('area', area);
+    // Settle the whole step once, including any snack or dinner.
+    if (state.score > state.best) emit('score', { best: state.score, newBest: true });
     return 'moved';
   }
 
@@ -257,11 +274,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   }
 
   function eatSnack(lane, col, row) {
-    if (!lane.snacks) return;
-    const i = lane.snacks.findIndex((s) => s.col === col);
-    if (i < 0) return;
-    const { kind } = lane.snacks[i];
-    lane.snacks.splice(i, 1);
+    // The only snack on a lane, if present, is also its last one.
+    if (lane.snacks?.[0]?.col !== col) return;
+    const { kind } = lane.snacks.pop();
     let text;
     const got = { kind }; // what it gave: points, seconds or lives
     if (kind === 'samosa') {
@@ -287,6 +302,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
     addFx('sparkle', col + 0.5, row + 0.5, { kind });
     addFx('text', col + 0.5, row - 0.1, { text, big: true });
+    if (kind === 'life') {
+      // Even at full lives, a heart must never be available after a hit.
+      hearts |= 1 << row;
+      save();
+    }
     emit('snack', got);
   }
 
@@ -318,6 +338,10 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       bonus,
       time: state.clock,
     };
+    hearts = 0;
+    dayScore = state.score;
+    // A reload during dinner must start tomorrow.
+    save(state.day + 1);
     emit('arrive', state.meal);
   }
 
@@ -367,6 +391,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     addFx('bonk', p.col + 0.5, p.row + 0.5);
     emit('hit', kind);
     if (state.lives <= 0) return end('Out of lives', text);
+    save();
     emit('toast', `${text} Back to ${placeName(state.level.start)}.`);
   }
 
@@ -378,6 +403,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   }
 
   function end(title, text) {
+    emit('save'); // no checkpoint survives game over
     state.mode = 'over';
     state.queued = null;
     const newBest = state.score > state.best; // a tie is not a new best
