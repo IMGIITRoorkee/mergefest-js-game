@@ -100,6 +100,8 @@ class CrossToTheMess extends HTMLElement {
       },
     });
 
+    view.pauseButton.addEventListener('click', () => game.pause());
+
     const renderer = createRenderer(view.canvas);
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
