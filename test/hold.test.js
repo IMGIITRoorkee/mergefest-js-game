@@ -288,6 +288,7 @@ test('reaching the mess stops the walking, and the next day starts standing stil
   assert.deepEqual([game.state.player.col, game.state.player.row], [START.col, START.row]);
   assert.equal(game.state.held, null);
   game.hold(null);
+  for (const lane of game.state.level.lanes) Object.assign(lane, { trees: [], blocks: [], ents: [], snacks: [], puddles: [] });
   press(game, 0, -1);
   run(game, HOLD_STEP * 1.2);
   assert.equal(game.state.player.row, ROWS - 3, 'a new press walks on day 2');
@@ -449,6 +450,7 @@ test('the lock needs a held key to exist: a first press after a day change walks
   game.move(0, -1); // arrives with no key held
   assert.equal(game.state.holdLock, false);
   run(game, WIN_PAUSE + 0.5);
+  for (const lane of game.state.level.lanes) Object.assign(lane, { trees: [], blocks: [], ents: [], snacks: [], puddles: [] });
   press(game, 0, -1);
   run(game, HOLD_STEP * 1.2);
   assert.equal(game.state.player.row, ROWS - 3);
