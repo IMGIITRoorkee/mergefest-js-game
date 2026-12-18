@@ -57,6 +57,36 @@ function key(type, code, props = {}) {
 const down = (code, props) => key('keydown', code, props);
 const up = (code, props) => key('keyup', code, props);
 
+test('arrow keys do not move the player when the game is not focused', (t) => {
+  const { log, surface } = setup(t);
+  surface.blur();
+
+  down('ArrowRight');
+  assert.deepEqual(log, []);
+});
+
+test('clicking the game surface focuses it', (t) => {
+  const { surface } = setup(t);
+  surface.blur();
+
+  pointer(surface, 'pointerdown');
+
+  assert.equal(surface.getRootNode().activeElement, surface);
+});
+
+test('only the focused game responds when two games are present', (t) => {
+  const { log: log1, surface: surface1 } = setup(t);
+  const { log: log2, surface: surface2 } = setup(t);
+
+  surface1.focus();
+  surface2.blur();
+
+  down('ArrowRight');
+
+  assert.ok(log1.some((entry) => entry[0] === 'move'));
+  assert.deepEqual(log2, []);
+});
+
 test('a press moves at once and holds; letting go stops', (t) => {
   const { log } = setup(t);
   assert.equal(down('ArrowUp').defaultPrevented, true);

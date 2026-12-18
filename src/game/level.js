@@ -69,7 +69,7 @@ export function generateDay(day, seed) {
     day,
     seed: s,
     bhawan: BHAWANS[(day - 1 + (s % BHAWANS.length)) % BHAWANS.length],
-    menu: rng.pick(MENUS),
+    menu: rng.pick(MENUS).name,
     closesAt: diff.closesIn, // when the mess shuts; chai pushes it back
     closed: false,
     soon: false, // true once the countdown has reached SOON

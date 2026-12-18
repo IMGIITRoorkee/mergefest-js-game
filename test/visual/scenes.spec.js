@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { KINDS } from '../../src/game/kinds.js';
+import { ROUTE } from '../../src/data/route.js';
+import { startFixtureServer } from './serve.js';
+
+const desktop = { width: 720, height: 432 };
+const scenes = [
+  { name: 'lecture-hall-blocks', seed: 3, day: 4, row: 24, ticks: 12, landmarks: ['apj', 'gargi', 'mgcl'] },
+  { name: 'main-building', seed: 1, day: 4, row: 15, ticks: 15, landmarks: ['thomason'], kinds: ['cycle'] },
+  { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['monkey', 'scooter', 'jogger'] },
+  { name: 'thomso-crowd', seed: 6, day: 3, row: 13, ticks: 15, kinds: ['crowd'] },
+  { name: 'mixed-rickshaw-lane', seed: 6, day: 4, row: 18, ticks: 16, kinds: ['rickshaw', 'buggy'], bothDirections: true },
+  { name: 'delivery-rider', seed: 1, day: 3, row: 15, ticks: 12, kinds: ['delivery'] },
+  { name: 'mess-open', seed: 3, day: 4, row: 1, ticks: 14, kinds: ['dog'], closed: false },
+  { name: 'mess-closed', seed: 3, day: 4, row: 1, ticks: 10, moment: 'closed', closed: true },
+  { name: 'mess-dinner', seed: 3, day: 4, row: 1, ticks: 50, moment: 'dinner', meal: 'mess' },
+  { name: 'knock-down', seed: 40, day: 1, ticks: 7, moment: 'knock-down', knocked: true },
+  { name: 'phone-board', seed: 99, day: 4, row: 24, col: 13, ticks: 14, moment: 'phone', size: { width: 390, height: 680 } },
+];
+
+let server;
+test.beforeAll(async () => { server = await startFixtureServer(); });
+test.afterAll(async () => { await server?.close(); });
+
+test('scene catalog covers every kind and landmark on the route', () => {
+  expect(new Set(scenes.flatMap((scene) => scene.kinds ?? []))).toEqual(new Set(Object.keys(KINDS)));
+  expect(new Set(scenes.flatMap((scene) => scene.landmarks ?? []))).toEqual(new Set(ROUTE.flatMap((entry) => entry.landmarks ?? [])));
+});
+
+for (const scene of scenes) {
+  test(scene.name, async ({ page }) => {
+    const size = scene.size ?? desktop;
+    await page.setViewportSize(size);
+    await page.goto(server.origin);
+    const coverage = await page.evaluate((options) => window.drawScene(options), { ...scene, ...size });
+    for (const landmark of scene.landmarks ?? []) expect(coverage.landmarks).toContain(landmark);
+    for (const kind of scene.kinds ?? []) expect(coverage.kinds).toContain(kind);
+    if (scene.bothDirections) expect(new Set(coverage.directions)).toEqual(new Set([-1, 1]));
+    for (const property of ['closed', 'meal', 'knocked']) {
+      if (property in scene) expect(coverage[property]).toBe(scene[property]);
+    }
+    if (scene.moment === 'phone') expect(coverage.columns).toBeLessThan(coverage.totalColumns);
+    await expect(page.locator('canvas')).toHaveScreenshot(`${scene.name}.png`);
+  });
+}
