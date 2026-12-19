@@ -17,6 +17,8 @@ const MIN_TILE = 34; // px; on narrow screens the camera pans sideways instead
 const FOLLOW = 0.62; // keep the student this far down the view
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const blend = (from, to, alpha) => from + (to - from) * alpha;
+const hopArc = (p) => p.slide ? 0 : Math.sin(p.hop * Math.PI);
 
 // Where the camera should look so the student stays in view. When the whole
 // map fits, it is centred instead.
@@ -40,6 +42,23 @@ export function createRenderer(canvas) {
   let drawDark = null;
   let drawFog = null;
   const still = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const previousX = new WeakMap();
+  let previousLevel, previousPlayer, previousPosition, previousArc, previousSlide;
+  let previousMeal, previousWait;
+
+  // Save only the values that need blending before the rules mutate them.
+  function capture(state) {
+    previousLevel = state.level;
+    previousPlayer = state.player;
+    previousPosition = playerPosition(state.player, still);
+    previousArc = hopArc(state.player);
+    previousSlide = state.player.slide;
+    previousMeal = state.meal;
+    previousWait = state.wait;
+    for (const lane of state.level.lanes) {
+      for (const e of lane.ents || []) previousX.set(e, e.x);
+    }
+  }
 
   // Runs `draw` with tile units: (0, 0) at (x, y) tiles, one tile = 1.
   function inTiles(ctx, T, x, y, flip, draw) {
@@ -109,7 +128,7 @@ export function createRenderer(canvas) {
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
   }
 
-  function draw(state) {
+  function draw(state, alpha = 1, elapsed = 1 / 60) {
     if (!size.width) return;
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
@@ -117,9 +136,22 @@ export function createRenderer(canvas) {
     const { lanes, night } = state.level;
     const dark = night === 'powercut';
     const fog = night === 'fog';
+    if (state.level !== previousLevel) alpha = 1;
+    const entityX = (e) => {
+      if (alpha === 1) return e.x;
+      const from = previousX.get(e) ?? e.x;
+      // Both ends of a wrap are off board. A blend would cross the whole lane.
+      return Math.abs(e.x - from) > COLS ? e.x : blend(from, e.x, alpha);
+    };
 
     const p = state.player;
     const pos = playerPosition(p, still);
+    let arc = hopArc(p);
+    if (alpha < 1 && p === previousPlayer && !state.hurtAt && !(still && (p.slide || previousSlide))) {
+      pos.col = blend(previousPosition.col, pos.col, alpha);
+      pos.row = blend(previousPosition.row, pos.row, alpha);
+      arc = blend(previousArc, arc, alpha);
+    }
     const px = pos.col + 0.5;
     const py = pos.row + 0.5;
 
@@ -130,8 +162,9 @@ export function createRenderer(canvas) {
       cam.x = tx;
       cam.y = ty;
     } else {
-      cam.x += (tx - cam.x) * 0.15;
-      cam.y += (ty - cam.y) * 0.15;
+      const follow = 1 - 0.85 ** (elapsed * 60);
+      cam.x = blend(cam.x, tx, follow);
+      cam.y = blend(cam.y, ty, follow);
     }
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
@@ -168,14 +201,16 @@ export function createRenderer(canvas) {
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, false, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
       if (!lane.ents) continue;
       for (const e of lane.ents) {
-        if (e.x > COLS + 0.2 || e.x + e.len < -0.2) continue;
-        if (e.x > ox + viewCols + 0.3 || e.x + e.len < ox - 0.3) continue;
-        inTiles(ctx, T, e.x + e.len / 2, r + 0.5, (e.dir || lane.dir) < 0, () => drawEntity(e.kind || lane.kind, e, lane, T));
+        const x = entityX(e);
+        if (x > COLS + 0.2 || x + e.len < -0.2) continue;
+        if (x > ox + viewCols + 0.3 || x + e.len < ox - 0.3) continue;
+        inTiles(ctx, T, x + e.len / 2, r + 0.5, (e.dir || lane.dir) < 0, () => drawEntity(e.kind || lane.kind, e, lane, T));
       }
     }
 
     const dinner = state.mode === 'won' && state.meal;
-    const eaten = WIN_PAUSE - state.wait;
+    const wait = dinner === previousMeal && alpha < 1 ? blend(previousWait, state.wait, alpha) : state.wait;
+    const eaten = WIN_PAUSE - wait;
     if (dinner) {
       drawDinner(ctx, T, COLS, eaten, WIN_PAUSE, { x: px, y: py }, still, state.meal);
     } else {
@@ -188,7 +223,6 @@ export function createRenderer(canvas) {
         inTiles(ctx, T, h.col + 0.5, h.row + 0.5, false, () => drawKnocked(ctx, h.face, now - knock.start));
       } else {
         const blink = !still && state.safe > 0 && Math.floor(state.safe * 10) % 2 === 1;
-        const arc = p.slide ? 0 : Math.sin(p.hop * Math.PI); // feet stay down in a slide
         if (!blink) {
           inTiles(ctx, T, px, py, false, () => {
             if (still && state.safe > 0) ctx.globalAlpha = 0.5;
@@ -201,7 +235,7 @@ export function createRenderer(canvas) {
 
     const spot = dinner && dinnerSpot(COLS, state.meal.place);
     if (dark) {
-      const spots = litSpots(lanes, visible);
+      const spots = litSpots(lanes, visible, entityX);
       spots.push([px, py, 1.8, 1.8]);
       if (dinner) spots.push([spot.x, spot.tableY, 2.2, 1.6]);
       if (!drawDark) drawDark = createDark();
@@ -244,8 +278,7 @@ export function createRenderer(canvas) {
       }
       if (hasHeadlight(lane)) {
         for (const e of lane.ents) {
-          const front = lane.dir > 0 ? e.x + e.len : e.x;
-          const x = front + lane.dir * 0.35;
+          const x = entityX(e) + (lane.dir > 0 ? e.len : 0) + lane.dir * 0.35;
           const [reach, color] = fog ? [1.4, FOG_HEADLIGHT] : [0.8, HEADLIGHT];
           if (x + reach < ox || x - reach > ox + viewCols) continue;
           glow(ctx, x * T, y, reach * T, color);
@@ -256,7 +289,7 @@ export function createRenderer(canvas) {
           });
         }
       } else if (dark) {
-        for (const e of lane.ents || []) glow(ctx, (e.x + e.len / 2) * T, y, (e.len / 2 + 0.4) * T, FAINT);
+        for (const e of lane.ents || []) glow(ctx, (entityX(e) + e.len / 2) * T, y, (e.len / 2 + 0.4) * T, FAINT);
       }
     }
     for (const r of visible) {
@@ -297,7 +330,7 @@ export function createRenderer(canvas) {
 
 
   return {
-    resize(next) { size = next; cam.level = null; },
+    capture,
     resize(next) {
       campusLevel = background = null;
       vehicles.clear();
