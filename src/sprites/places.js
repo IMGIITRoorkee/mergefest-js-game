@@ -1,4 +1,4 @@
-import { circle, box, ellipse } from './shapes.js';
+import { circle, box, ellipse, FONT } from './shapes.js';
 import { COLS } from '../game/config.js';
 import { t } from '../i18n/t.js';
 
@@ -9,7 +9,7 @@ import { t } from '../i18n/t.js';
 export function fitText(ctx, text, maxWidth, size, weight) {
   let px = size;
   do {
-    ctx.font = `${weight} ${px}px Lato, "Helvetica Neue", Arial, sans-serif`;
+    ctx.font = `${weight} ${px}px ${FONT}`;
     px -= 1;
   } while (ctx.measureText(text).width > maxWidth && px > 8);
 }
@@ -200,9 +200,10 @@ export function drawField(ctx, T, row) {
   ctx.fillRect(px + T * 1.6, y + T * 0.32, Math.max(1, T * 0.025), T * 0.36);
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
   ctx.textBaseline = 'middle';
-  fitText(ctx, 'LBS GROUND', T * 3.4, Math.round(T * 0.36), 900);
+  const label = t({ id: 'place.lbs' }).toUpperCase();
+  fitText(ctx, label, T * 3.4, Math.round(T * 0.36), 900);
   ctx.textAlign = 'left';
-  ctx.fillText('LBS GROUND', T * 0.4, y + T * 0.52);
+  ctx.fillText(label, T * 0.4, y + T * 0.52);
   ctx.textAlign = 'right';
-  ctx.fillText('LBS GROUND', W - T * 0.4, y + T * 0.52);
+  ctx.fillText(label, W - T * 0.4, y + T * 0.52);
 }

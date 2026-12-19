@@ -82,7 +82,8 @@ async function mountBoard(t) {
     root.activeElement = canvas;
   };
   canvas.children = [];
-  canvas.classList = { add() {}, remove() {}, toggle() {} };
+  canvas.dataset = {};
+  canvas.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
   globalThis.HTMLElement = class {
@@ -107,7 +108,7 @@ async function mountBoard(t) {
 
   await import('../src/index.js');
   const board = new Board();
-  board.shadowRoot = { querySelector: () => canvas };
+  board.shadowRoot = { querySelector: () => canvas, querySelectorAll: () => [] };
   board.connectedCallback();
   return { board, canvas, frame, intersect };
 }

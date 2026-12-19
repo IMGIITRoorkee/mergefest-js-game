@@ -48,3 +48,7 @@ export function glow(ctx, x, y, r, color) {
   ctx.fillStyle = g;
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
+
+// Lato has no Devanagari letters. The browser takes those from the system's own
+// font: Nirmala UI, Noto Sans Devanagari, Kohinoor Devanagari.
+export const FONT = 'Lato, "Helvetica Neue", Arial, sans-serif';

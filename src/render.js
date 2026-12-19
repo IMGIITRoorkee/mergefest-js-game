@@ -1,4 +1,5 @@
 import { COLS, ROWS, WIN_PAUSE } from './game/config.js';
+import { lang } from './i18n/t.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
@@ -33,7 +34,7 @@ export function createRenderer(canvas) {
   const knock = { at: null, start: 0 };
   const rushUp = { mult: 1, at: -9 };
   let background, vignette;
-  let campusLevel, closed;
+  let campusLevel, closed, signs;
   const vehicles = new Map();
   let accent = null;
   let keepOut = [];
@@ -152,10 +153,11 @@ export function createRenderer(canvas) {
     // Measuring a sign may start a web font load. Draw directly until it settles.
     if (document.fonts?.status === 'loading') {
       campusLevel = background = null;
-    } else if (campusLevel !== state.level || closed !== state.level.closed) {
+    } else if (campusLevel !== state.level || closed !== state.level.closed || signs !== lang) {
       background = cacheCampus(T, state.level);
       campusLevel = state.level;
       closed = state.level.closed;
+      signs = lang;
     }
     if (background) ctx.drawImage(background, 0, 0, COLS * T, ROWS * T);
     else drawCampus(ctx, T, state.level, visible);
@@ -275,7 +277,7 @@ export function createRenderer(canvas) {
       drawRush(ctx, px * T, py * T, ox * T, (ox + viewCols) * T, T, meter, pop);
     }
     rushUp.mult = meter ? meter.mult : 1;
-    if (dinner) drawDinnerText(ctx, T, COLS, eaten, state.meal, still);
+    if (dinner) drawDinnerText(ctx, T, COLS, eaten, state.meal, still, Math.min(COLS, ox + viewCols));
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     const W = size.width;
