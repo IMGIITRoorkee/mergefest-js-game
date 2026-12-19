@@ -507,27 +507,68 @@ function snackGame(kind) {
   return game;
 }
 
-test('a samosa is worth points, and is eaten once', () => {
+test('a hit on the path leaves the chai and the points on the grass ahead', () => {
+  function result(last) {
+    const { game, of } = listen(41);
+    for (let t = 0; t < 71; t++) {
+      if ([0, 7, 14, last].includes(t)) game.move(0, -1);
+      game.step(1 / 60);
+    }
+    const { hurtAt, level, lives, score, furthest } = game.state;
+    return {
+      hit: hurtAt?.row, lives, score, furthest,
+      chai: level.lanes[20].snacks.length, closesAt: level.closesAt, pickups: of('snack').length,
+    };
+  }
+  assert.deepEqual(result(62), { hit: undefined, lives: 3, score: 40, furthest: 20, chai: 0, closesAt: 19, pickups: 1 });
+  const missed = { hit: 21, lives: 2, score: 30, furthest: 21, chai: 1, closesAt: 15, pickups: 0 };
+  assert.deepEqual(result(63), missed);
+  assert.deepEqual(result(64), missed);
+});
+
+test('a samosa is picked up on landing before a queued move starts', () => {
   const game = snackGame('samosa');
   game.move(0, -1);
+  stepFrames(game, 6);
+  assert.equal(game.state.score, 0);
+  assert.equal(game.state.level.lanes[ROWS - 2].snacks.length, 1);
+  game.move(0, -1);
+  stepFrames(game, 1);
   assert.equal(game.state.score, 10 + 50);
   assert.equal(game.state.level.lanes[ROWS - 2].snacks.length, 0);
+  assert.equal(game.state.player.row, ROWS - 3);
 });
 
 test('chai keeps the mess open a little longer', () => {
   const game = snackGame('chai');
   const before = game.state.level.closesAt;
   game.move(0, -1);
-  assert.ok(game.state.level.closesAt > before + 3);
+  stepFrames(game, 7);
+  assert.equal(game.state.level.closesAt, before + SNACKS.chai.seconds);
+});
+
+test('a hit on the landing frame takes priority over a spare life', () => {
+  const game = snackGame('life');
+  const lane = game.state.level.lanes[ROWS - 2];
+  game.state.lives = 1;
+  game.move(0, -1);
+  stepFrames(game, 6);
+  Object.assign(lane, { type: 'field', kind: 'crowd', dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0 }] });
+  game.step(1 / 60);
+  assert.equal(game.state.mode, 'over');
+  assert.equal(game.state.score, 0);
+  assert.equal(lane.snacks.length, 1);
 });
 
 test('a spare life comes back after a hit, but never past three', () => {
   const game = snackGame('life');
   game.state.lives = 2;
   game.move(0, -1);
+  stepFrames(game, 7);
   assert.equal(game.state.lives, 3);
   const full = snackGame('life');
   full.move(0, -1);
+  stepFrames(full, 7);
   assert.equal(full.state.lives, LIVES);
   assert.equal(full.state.score, 10 + 100);
 });
@@ -540,13 +581,14 @@ test('quick steps forward build a rush that doubles the points', () => {
   for (let i = 0; i < 5; i++) {
     const before = game.state.score;
     game.move(0, -1);
-    scores.push(game.state.score - before);
     run(game, 0.15);
+    scores.push(game.state.score - before);
   }
   assert.deepEqual(scores, [10, 10, 10, 20, 20]);
   run(game, 1);
   const before = game.state.score;
   game.move(0, -1);
+  stepFrames(game, 7);
   assert.equal(game.state.score - before, 10, 'a pause ends the rush');
 });
 
@@ -559,6 +601,7 @@ function rushGame(steps) {
     game.move(0, -1);
     if (i < steps - 1) run(game, 0.15);
   }
+  stepFrames(game, 7);
   return game;
 }
 
@@ -689,6 +732,7 @@ test('a snack event says what the snack gave', () => {
     game.state.level.lanes[ROWS - 2].snacks = [{ col: START.col, kind }];
     change(game.state);
     game.move(0, -1);
+    stepFrames(game, 7);
     return of('snack');
   };
   assert.deepEqual(eat('samosa'), [{ kind: 'samosa', points: SNACKS.samosa.points }]);

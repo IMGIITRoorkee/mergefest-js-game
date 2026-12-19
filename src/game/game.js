@@ -225,8 +225,6 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const { area } = state.level.lanes[row];
     Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0, slide });
     if (!slide) emit('hop'); // one per step taken; feet stay down in a slide
-    if (row < state.furthest) gain(state.furthest - row, col, row);
-    eatSnack(state.level.lanes[row], col, row);
     if (row === 0) arrive();
     else if (area && area !== from) emit('area', area);
     return 'moved';
@@ -259,7 +257,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   // Points for new ground. Quick steps forward, one after another, build a
   // rush: x2 after four, x3 after eight.
-  function gain(rows, col, row) {
+  function gain(col, row) {
+    if (row >= state.furthest) return;
     const rush = state.rush;
     rush.streak = state.clock - rush.at < RUSH_GAP ? rush.streak + 1 : 1;
     rush.at = state.clock;
@@ -269,7 +268,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       emit('rush', mult);
     }
     rush.mult = mult;
-    const points = 10 * rows * mult;
+    const points = 10 * (state.furthest - row) * mult;
     state.score += points;
     state.furthest = row;
     if (mult > 1) addFx('text', col + 0.5, row + 0.1, { text: `+${points}` });
@@ -324,6 +323,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   }
 
   function arrive() {
+    gain(state.player.col, 0);
     const { level } = state;
     const late = level.closed;
     const bonus = late ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
@@ -426,19 +426,10 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
 
     const p = state.player;
-    if (p.hop < 1) {
-      p.hop = Math.min(1, p.hop + dt / HOP_TIME);
-      if (p.hop === 1) {
-        addFx('dust', p.col + 0.5, p.row + 0.75);
-        slip();
-      }
-      if (p.hop === 1 && state.queued) {
-        const [dc, dr] = state.queued;
-        state.queued = null;
-        move(dc, dr);
-      }
-    }
-    repeatHold(dt);
+    const hopping = p.hop < 1;
+    if (hopping) p.hop = Math.min(1, p.hop + dt / HOP_TIME);
+    const landed = hopping && p.hop === 1;
+    if (landed) addFx('dust', p.col + 0.5, p.row + 0.75);
 
     if (state.mode === 'won') {
       state.wait -= dt;
@@ -480,6 +471,17 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       hit(lane, thing);
       return;
     }
+    if (landed) {
+      gain(p.col, p.row);
+      eatSnack(lane, p.col, p.row);
+      slip();
+      if (p.hop === 1 && state.queued) {
+        const [dc, dr] = state.queued;
+        state.queued = null;
+        move(dc, dr);
+      }
+    }
+    repeatHold(dt);
     const traffic = approachingTraffic(state.level.lanes, row, pos.col);
     if (traffic) {
       const { vehicle, pass, kind, dir, seconds } = traffic;
