@@ -1,6 +1,6 @@
 import { timeText } from '../game/game.js';
 import { SOON } from '../game/config.js';
-import { t } from '../i18n/t.js';
+import { t, lang } from '../i18n/t.js';
 
 const CSS = `
 :host{--accent:#6435c9;--accent-text:#fff;display:block;color:#000d;font:15px/1.43 Lato,Arial,sans-serif}
@@ -8,8 +8,8 @@ const CSS = `
 .board{position:relative;height:var(--board-height,clamp(360px,calc(100svh - 260px),900px));border-radius:.285rem;overflow:hidden;background:#233d3c;box-shadow:0 2px 10px #2224}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
 .chips{position:absolute;inset:10px 10px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
-.left{display:flex;align-items:center;gap:6px}
-.side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.left{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .soon{animation:beat 1s ease-in-out infinite}
 .chip.soon,.chip.shut{background:#d64545e6}
 @keyframes beat{50%{transform:scale(1.06)}}
@@ -46,16 +46,17 @@ h2{margin:0;line-height:1.2}
 
 const HTML = `
 <div class="board">
-  <canvas data-el="canvas" tabindex="0" role="img" aria-label="Night campus. Cross from the bottom to the mess at the top. Dodge traffic, joggers, dogs and monkeys. Go around buildings."></canvas>
+  <canvas data-el="canvas" tabindex="0" role="img" data-label="board"></canvas>
   <div class="chips">
     <div class="left">
-      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
-      <button class="chip mute" type="button" data-el="pause" aria-label="Pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
-      <button class="chip mute" type="button" data-el="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
+      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" data-label="time">0:00</span></span>
+      <button class="chip mute" type="button" data-el="pause" data-label="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
+      <button class="chip mute" type="button" data-el="mute" data-label="mute" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
+      <button class="chip mute" type="button" data-el="lang"></button>
     </div>
     <div class="side">
-      <span class="chip"><span class="lives" data-el="lives" role="img"><i></i><i></i><i></i></span><b class="score" data-el="score" aria-label="Score">0</b></span>
-      <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
+      <span class="chip"><span class="lives" data-el="lives" role="img"><i></i><i></i><i></i></span><b class="score" data-el="score" data-label="score">0</b></span>
+      <span class="chip closing" data-el="closing" role="timer"></span>
     </div>
   </div>
   <p class="toast" data-el="toast" aria-hidden="true"></p>
@@ -65,7 +66,7 @@ const HTML = `
     <div class="card">
       <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
       <p class="result" data-el="result" hidden></p>
-      <button class="btn" type="button" data-el="copy" hidden>Copy result</button>
+      <button class="btn" type="button" data-el="copy" hidden></button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
     </div>
   </div>
@@ -105,17 +106,29 @@ export function createView(root) {
     canvas: $('canvas'),
     muteButton: $('mute'),
     pauseButton: $('pause'),
+    langButton: $('lang'),
     overlayButton: $('overlay-btn'),
   };
   let lastHud = '';
   let toastTimer = 0;
-  let showing = ''; // the name of the toast's first message
+  const said = {}; // the message each part shows, to say it again in another language
+
+  function write(name, message) {
+    said[name] = message;
+    $(name).textContent = t(message);
+  }
+
+  function label(part, name) {
+    part.dataset.label = name;
+    part.setAttribute('aria-label', t({ id: `label.${name}` }));
+  }
 
   return {
     ...el,
     result(text, announcer) {
       result.hidden = copy.hidden = false;
       result.textContent = text;
+      write('copy', { id: 'copy' });
       copy.onclick = async function send() {
         let copied = false;
         try {
@@ -127,7 +140,7 @@ export function createView(root) {
         if (copy.onclick !== send) return;
         if (!copied) window.getSelection()?.selectAllChildren(result);
         const message = [{ id: copied ? 'copied' : 'copyFailed' }];
-        $('overlay-text').textContent = t(message);
+        write('overlay-text', message);
         announcer.handle('toast', message);
       };
     },
@@ -146,12 +159,12 @@ export function createView(root) {
       $('clock').textContent = clock;
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
-      closing.textContent = level.closed ? 'Mess closed: canteen' : `Mess closes in ${left}s`;
+      write('closing', { id: level.closed ? 'shut' : 'closes', left });
       closing.classList.toggle('soon', !level.closed && left <= SOON);
       closing.classList.toggle('shut', level.closed);
       const lives = $('lives');
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
-      lives.setAttribute('aria-label', `${state.lives} lives left`);
+      lives.setAttribute('aria-label', t({ id: 'label.lives', lives: state.lives }));
       $('score').textContent = state.score;
     },
 
@@ -172,14 +185,13 @@ export function createView(root) {
     // A message that stays up until the next toast, like "press a key to start".
     prompt(message) {
       clearTimeout(toastTimer);
-      showing = message[0].id;
-      toast.textContent = t(message);
+      write('toast', message);
       toast.classList.add('on');
     },
 
     // Hides the prompt on the first step. Any other toast stays for its time.
     hidePrompt() {
-      if (showing.startsWith('start.')) this.hideToast();
+      if (said.toast?.[0].id.startsWith('start.')) this.hideToast();
     },
 
     toast(message) {
@@ -188,9 +200,9 @@ export function createView(root) {
     },
 
     showOverlay(title, text, button) {
-      $('overlay-title').textContent = title;
-      $('overlay-text').textContent = text;
-      el.overlayButton.textContent = button;
+      write('overlay-title', title);
+      write('overlay-text', text);
+      write('overlay-btn', button);
       $('overlay').hidden = false;
       // No scrolling: a board paused off screen stays where the reader left it.
       el.overlayButton.focus({ preventScroll: true });
@@ -235,7 +247,20 @@ export function createView(root) {
 
     setMuted(muted) {
       el.muteButton.setAttribute('aria-pressed', String(muted));
-      el.muteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+      label(el.muteButton, muted ? 'unmute' : 'mute');
+    },
+
+    // Says everything on the board again in the language the game is in now.
+    // `next` is the language the button changes to: its code, short name and name.
+    relabel([code, short, name]) {
+      root.querySelector('.board').lang = lang; // picks the screen reader's voice
+      for (const part of root.querySelectorAll('[data-label]')) label(part, part.dataset.label);
+      for (const part in said) write(part, said[part]);
+      $('live').textContent = '';
+      lastHud = '';
+      el.langButton.lang = code;
+      el.langButton.textContent = short;
+      el.langButton.setAttribute('aria-label', name);
     },
 
     destroy() {

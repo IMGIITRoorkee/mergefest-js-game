@@ -1,6 +1,7 @@
-// Builds dist/cross-to-the-mess.js, the one file that goes on a page: esbuild
-// puts the modules together, then terser makes the result as small as it can.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Builds dist/cross-to-the-mess.js, the one file that goes on a page, and a file
+// in dist/lang/ for each language in src/lang/: esbuild puts the modules
+// together, then terser makes the result as small as it can.
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { minify } from 'terser';
 import { PRIVATE } from './private-names.js';
@@ -19,23 +20,30 @@ const squeezeMarkup = {
   },
 };
 
-const { outputFiles } = await build({
-  entryPoints: ['src/index.js'],
-  bundle: true,
-  format: 'iife',
-  target: 'es2020',
-  minifySyntax: true,
-  write: false,
-  plugins: [squeezeMarkup],
-});
+async function bundle(from, to, mangle) {
+  const { outputFiles } = await build({
+    entryPoints: [from],
+    bundle: true,
+    format: 'iife',
+    target: 'es2020',
+    minifySyntax: true,
+    write: false,
+    plugins: [squeezeMarkup],
+  });
+  const { code } = await minify(outputFiles[0].text, {
+    ecma: 2020,
+    // Two passes: the second one finds what the first one opened up.
+    // pure_getters: reading a property never does anything else in this code.
+    compress: { passes: 2, pure_getters: true },
+    mangle,
+    format: { ascii_only: true }, // Hindi reads right on a page that isn't in UTF-8 too
+  });
+  writeFileSync(to, code);
+}
 
-const { code } = await minify(outputFiles[0].text, {
-  ecma: 2020,
-  // Two passes: the second one finds what the first one opened up.
-  // pure_getters: reading a property never does anything else in this code.
-  compress: { passes: 2, pure_getters: true },
-  mangle: { properties: { regex: new RegExp(`^(${PRIVATE.join('|')})$`), keep_quoted: 'strict' } },
+mkdirSync('dist/lang', { recursive: true });
+await bundle('src/index.js', 'dist/cross-to-the-mess.js', {
+  properties: { regex: new RegExp(`^(${PRIVATE.join('|')})$`), keep_quoted: 'strict' },
 });
-
-mkdirSync('dist', { recursive: true });
-writeFileSync('dist/cross-to-the-mess.js', code);
+// The names in a language file are message names, so they all stay as they are.
+for (const file of readdirSync('src/lang')) await bundle(`src/lang/${file}`, `dist/lang/${file}`, true);
