@@ -1,5 +1,5 @@
-// Keyboard, swipe, tap and on-screen buttons, all turned into one-step moves,
-// and a held key into "keep walking this way". How often to step is the
+// Keyboard, gamepad, swipe, tap and on-screen buttons, all turned into one-step moves,
+// and a held input into "keep walking this way". How often to step is the
 // game's call, not this file's: key repeat is never counted.
 const KEYS = {
   ArrowUp: [0, -1],
@@ -14,9 +14,16 @@ const KEYS = {
 
 const SWIPE_MIN = 18; // px; anything shorter is a tap
 const HOLD_MS = 300; // a finger or mouse button kept down this long, without moving, walks forward
+const STICK_DEAD_ZONE = 0.35;
+
+function axisMove(x, y, min) {
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
+  return Math.max(ax, ay) < min ? null : ax > ay ? [Math.sign(x), 0] : [0, Math.sign(y)];
+}
 
 function isTyping(el) {
-  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
 // Group listeners by lifetime so hiding the board or removing the element
@@ -34,7 +41,7 @@ export function listeners() {
   };
 }
 
-export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
+export function bindBoard({ surface, onMove, onHold = () => {}, onPause, onController }) {
   // The direction keys that are down, oldest first. Keys are kept by their
   // code, so ArrowUp and W together are two keys that mean the same way.
   const down = [];
@@ -44,7 +51,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   // wins, and when it is let go the one before it takes over again.
   function report() {
     const move = KEYS[down[down.length - 1]];
-    const now = move ? String(move) : '';
+    const now = String(move || '');
     if (now === walking) return;
     walking = now;
     if (move) onHold(move[0], move[1]);
@@ -56,6 +63,49 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
     report();
   }
 
+  // Poll only after a pad is connected, and only while this visible board is
+  // bound. Directions enter the same move/hold callbacks as keyboard input.
+  let gamepadFrame = null;
+  let padDirection = 0;
+  let buttonState = 0;
+  const getGamepad = () => {
+    for (const p of navigator.getGamepads?.() || []) if (p?.connected) return p;
+  };
+  function pollGamepad() {
+    gamepadFrame = null;
+    const pad = getGamepad();
+    if (!pad) {
+      padDirection = buttonState = 0;
+      onHold(null);
+      onController?.(0);
+      return;
+    }
+    const b = pad.buttons;
+    let dc = 0;
+    let dr = 0;
+    if (b[12]?.pressed) dr = -1;
+    else if (b[13]?.pressed) dr = 1;
+    else if (b[14]?.pressed) dc = -1;
+    else if (b[15]?.pressed) dc = 1;
+    else [dc, dr] = axisMove(pad.axes[0] || 0, pad.axes[1] || 0, STICK_DEAD_ZONE) || [0, 0];
+    const now = dc * 2 + dr;
+    if (now !== padDirection) {
+      padDirection = now;
+      if (now) {
+        onMove(dc, dr);
+        onHold(dc, dr);
+      } else onHold(null);
+    }
+
+    const pressed = (b[0]?.pressed ? 1 : 0) | (b[9]?.pressed ? 2 : 0);
+    if (pressed & ~buttonState & 1) onController?.(1);
+    if (pressed & ~buttonState & 2) onPause();
+    buttonState = pressed;
+    ensureGamepadPolling();
+  }
+  const ensureGamepadPolling = () => {
+    gamepadFrame ??= requestAnimationFrame(pollGamepad);
+  };
   function onKey(e) {
     const active = surface.getRootNode().activeElement;
     if (!active) return;
@@ -97,7 +147,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
     surface.focus({ preventScroll: true });
     if (start && e.isPrimary === false) return; // a second finger
     endTouch(); // the lift of an earlier press never came
-    start = { x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType, swiping: false, holding: false };
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType };
     start.timer = setTimeout(() => {
       if (!start || start.swiping) return;
       start.holding = true;
@@ -113,7 +163,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   }
   function onPointerMove(e) {
     if (!start || start.id !== e.pointerId || start.holding || start.swiping) return;
-    if (Math.max(Math.abs(e.clientX - start.x), Math.abs(e.clientY - start.y)) >= SWIPE_MIN) {
+    if (axisMove(e.clientX - start.x, e.clientY - start.y, SWIPE_MIN)) {
       start.swiping = true;
       clearTimeout(start.timer);
     }
@@ -123,11 +173,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
     const { x, y, holding } = start;
     endTouch();
     if (holding) return; // the walk is over; lifting is not another step
-    const dx = e.clientX - x;
-    const dy = e.clientY - y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) onMove(0, -1);
-    else if (Math.abs(dx) > Math.abs(dy)) onMove(Math.sign(dx), 0);
-    else onMove(0, Math.sign(dy));
+    onMove(...(axisMove(e.clientX - x, e.clientY - y, SWIPE_MIN) || [0, -1]));
   }
   // Safe to call at any time, and as often as you like: the lift, a cancel,
   // a lost capture, a blur and an unbind can all arrive for the same press.
@@ -144,6 +190,9 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   }
 
   const { on, off } = listeners();
+  on(window, 'gamepadconnected', ensureGamepadPolling);
+  // A controller can be connected before this board becomes visible.
+  if (getGamepad()) ensureGamepadPolling();
   on(window, 'keydown', onKey);
   on(window, 'keyup', onKeyUp);
   const blur = () => {
@@ -160,6 +209,8 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
 
   return () => {
     off();
+    if (gamepadFrame !== null) cancelAnimationFrame(gamepadFrame);
+    if (padDirection) onHold(null);
     blur();
   };
 }
