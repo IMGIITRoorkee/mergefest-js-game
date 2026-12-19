@@ -4,7 +4,7 @@ import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
 import { startLoop } from './engine/loop.js';
-import { bindInput } from './engine/input.js';
+import { bindBoard, listeners } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
 import { themeColor, themeTextColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
@@ -40,7 +40,7 @@ class CrossToTheMess extends HTMLElement {
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
-    if (name === 'theme' && oldValue !== newValue) this.updateTheme?.();
+    if (oldValue !== newValue) this.updateTheme?.();
   }
 
   connectedCallback() {
@@ -57,14 +57,15 @@ class CrossToTheMess extends HTMLElement {
     const synth = createSynth();
     view.setMuted(cues.isMuted());
 
+    const { on, off } = listeners();
     const unlockAudio = () => {
       if (!cues.isMuted()) synth.unlock();
     };
-    window.addEventListener('keydown', unlockAudio);
-    view.canvas.addEventListener('pointerdown', unlockAudio);
-    view.canvas.addEventListener('touchstart', unlockAudio, { passive: true });
+    on(window, 'keydown', unlockAudio);
+    on(view.canvas, 'pointerdown', unlockAudio);
+    on(view.canvas, 'touchstart', unlockAudio, { passive: true });
 
-    view.muteButton.addEventListener('click', () => {
+    on(view.muteButton, 'click', () => {
       const next = !cues.isMuted();
       cues.setMuted(next);
       saveMuted(next);
@@ -88,13 +89,10 @@ class CrossToTheMess extends HTMLElement {
         if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
-          view.hidePrompt();
-          view.hideOverlay();
+          view.hideToast(prompt);
         } else if (type === 'restart') {
           view.hideOverlay();
-          view.hideToast();
-          const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-          view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
+          view.prompt(prompt);
         } else if (type === 'arrive') {
           if (run.date) crossings.push(data);
           view.hideToast();
@@ -104,7 +102,7 @@ class CrossToTheMess extends HTMLElement {
           synth.suspend();
           view.count(0);
           view.setPaused();
-          view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
+          view.showOverlay('Paused', 'The mess clock is paused too.', 'Resume');
         } else if (type === 'countdown') {
           if (data === COUNTDOWN) {
             // Resume was just pressed: still inside the click or key press,
@@ -124,7 +122,7 @@ class CrossToTheMess extends HTMLElement {
       },
     });
 
-    view.pauseButton.addEventListener('click', () => game.pause());
+    on(view.pauseButton, 'click', game.pause);
 
     const renderer = createRenderer(view.canvas);
     this.updateTheme = () => {
@@ -136,13 +134,12 @@ class CrossToTheMess extends HTMLElement {
       renderer.draw(game.state);
     };
     this.updateTheme();
-    const onStorage = (event) => {
+    on(window, 'storage', (event) => {
       if ((event.key === 'selectedColor' || event.key === null) &&
           !this.hasAttribute('theme') && event.storageArea === localStorage) {
         this.updateTheme();
       }
-    };
-    window.addEventListener('storage', onStorage);
+    });
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
       renderer.draw(game.state);
@@ -150,19 +147,19 @@ class CrossToTheMess extends HTMLElement {
 
     const input = {
       surface: view.canvas,
-      onMove: (dc, dr) => game.move(dc, dr),
-      onHold: (dc, dr) => game.hold(dc, dr),
+      onMove: game.move,
+      onHold: game.hold,
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
     };
 
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
-    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Click the board, or Tab to it and press an arrow key, to start running';
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    const prompt = touch ? 'Swipe or tap to start running' : 'Click or Tab to focus, then use arrow keys';
     view.prompt(prompt);
     announcer.handle('toast', prompt);
 
-    view.overlayButton.addEventListener('click', () => {
+    on(view.overlayButton, 'click', () => {
       if (game.state.mode === 'over') {
         if (run.date) run = runOptions(0, true, Date.now());
         crossings.length = 0;
@@ -191,7 +188,7 @@ class CrossToTheMess extends HTMLElement {
     let unbind;
     function syncLoop() {
       const inView = visible && !document.hidden;
-      if (inView && !unbind) unbind = bindInput(input);
+      if (inView && !unbind) unbind = bindBoard(input);
       if (!inView && unbind) {
         unbind();
         unbind = null;
@@ -214,26 +211,24 @@ class CrossToTheMess extends HTMLElement {
     }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
     observer.observe(view.canvas);
 
-    const onVisibilityChange = () => {
+    on(document, 'visibilitychange', () => {
       if (document.hidden) {
         game.pause();
         synth.suspend();
       }
       syncLoop();
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    });
 
     // Another window took the keys. Focus moving into a frame on this same
     // page blurs the window too, but the board is still in front of the player.
-    const onBlur = () => {
+    on(window, 'blur', () => {
       if (document.activeElement?.tagName === 'IFRAME') return;
       game.pause();
-    };
-    window.addEventListener('blur', onBlur);
+    });
 
     this.game = game;
     this.teardown = () => {
-      window.removeEventListener('storage', onStorage);
+      off();
       this.updateTheme = null;
       observer.disconnect();
       observer.takeRecords();
@@ -243,16 +238,11 @@ class CrossToTheMess extends HTMLElement {
       announcer.stop();
       view.destroy();
       synth.suspend();
-      window.removeEventListener('keydown', unlockAudio);
-      view.canvas.removeEventListener('pointerdown', unlockAudio);
-      view.canvas.removeEventListener('touchstart', unlockAudio);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('blur', onBlur);
     };
   }
 
   disconnectedCallback() {
-    if (this.teardown) this.teardown();
+    this.teardown?.();
     this.teardown = null;
   }
 }

@@ -131,10 +131,15 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
   const retry = () => get('overlay-btn').dispatchEvent(new Event('click'));
   function lose() {
+    assert.equal(state.mode, 'ready');
+    // The path ahead can be blocked, but the starting row is clear.
+    board.game.move(1, 0);
+    assert.equal(state.mode, 'play');
     state.lives = 1;
-    state.level.lanes[state.player.row] = {
+    // The first tick still checks the row the player is hopping from.
+    state.level.lanes[state.player.fromRow] = {
       type: 'road', kind: 'cycle', dir: 1, speed: 0,
-      ents: [{ x: state.player.col, len: 1, phase: 0 }],
+      ents: [{ x: state.player.fromCol, len: 1, phase: 0 }],
     };
     board.game.step(1 / 60);
     assert.equal(state.mode, 'over');
