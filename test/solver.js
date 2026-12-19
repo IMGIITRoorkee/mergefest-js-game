@@ -1,12 +1,12 @@
 import { createGame } from '../src/game/game.js';
 import { hitAt, isBlocked, isPuddle } from '../src/game/level.js';
-import { COLS, ROWS, START, LIVES, SNACKS, HOP_TIME } from '../src/game/config.js';
+import { COLS, ROWS, START, LIVES, SNACKS, HOP_TIME, MESS_COUNTER } from '../src/game/config.js';
 
 export const DT = 1 / 60;
 export const ACTION_TICKS = 10; // ~0.167 s per step (human tap cadence > HOP_TIME 0.11 s)
 export const MARGIN_TICKS = 2; // ~33 ms safety buffer around each step
 const HOP_TICKS = Math.ceil(HOP_TIME / DT);
-export const MAX_WAIT = 12; // at most ~2 s waiting in one spot
+export const MAX_WAIT = 30; // wait up to 5 s in one spot for a safe traffic gap
 
 // Min-heap keyed by A* f-score so the search stays O(log N) per pop.
 function pushHeap(heap, node) {
@@ -46,7 +46,7 @@ function popHeap(heap) {
  * `actionTicks` is how many ticks one step or one wait takes: the tap cadence
  * by default, or HOLD_STEP's when planning a walk that is held.
  */
-export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
+export function solveDay(day, seed, { actionTicks = ACTION_TICKS, target = 'mess' } = {}) {
   const sim = createGame({ seed, day });
   sim.start();
 
@@ -63,6 +63,10 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
         chaiIndex[r * COLS + s.col] = chaiCount++;
       }
     }
+  }
+  const entrance = target === 'mess' ? MESS_COUNTER - 3 : MESS_COUNTER;
+  for (let c = 0; c < COLS; c++) {
+    if (c < entrance || c >= entrance + 3) blocked[c] = 1;
   }
 
   // Lazily step `sim` and snapshot only moving lanes' entity intervals as ticks are reached.
@@ -117,14 +121,15 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
 
   while (heap.length) {
     const cur = popHeap(heap);
-    if (cur.r === 0) {
+    if (cur.r === 0 && cur.c >= entrance && cur.c < entrance + 3) {
       const moves = [];
       for (let p = cur; p.prev; p = p.prev) moves.push({ tick: p.prev.t, dc: p.move[0], dr: p.move[1] });
       moves.reverse();
-      return replayAndVerify(day, seed, moves);
+      return replayAndVerify(day, seed, moves, target);
     }
 
-    const limitTicks = closesTicks + popcount(cur.mask) * chaiBonusTicks;
+    const counterGrace = target === 'canteen' ? Math.ceil(3 / DT) : 0;
+    const limitTicks = closesTicks + counterGrace + popcount(cur.mask) * chaiBonusTicks;
     if (cur.t + actionTicks >= limitTicks) continue;
 
     for (const [dc, dr] of dirs) {
@@ -169,11 +174,12 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
     }
   }
 
+  if (target === 'mess') return solveDay(day, seed, { actionTicks, target: 'canteen' });
   return { won: false, time: null, moves: [] };
 }
 
 // Replays the found moves on a clean `createGame` instance using only `move` and `step`.
-export function replayAndVerify(day, seed, moves) {
+export function replayAndVerify(day, seed, moves, target = 'mess') {
   const game = createGame({ seed, day });
   let idx = 0;
   let tick = 0;
@@ -187,6 +193,6 @@ export function replayAndVerify(day, seed, moves) {
     tick++;
     if (tick > 3000) break;
   }
-  const won = game.state.mode === 'won' && game.state.meal?.place === 'mess' && game.state.lives === LIVES;
+  const won = game.state.mode === 'won' && game.state.meal?.place === target && game.state.lives === LIVES;
   return { won, time: won ? game.state.clock : null, moves };
 }
