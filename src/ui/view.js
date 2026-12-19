@@ -1,5 +1,6 @@
 import { timeText } from '../game/game.js';
 import { SOON } from '../game/config.js';
+import { t } from '../i18n/t.js';
 
 const CSS = `
 :host{--accent:#6435c9;--accent-text:#fff;display:block;color:#000d;font:15px/1.43 Lato,Arial,sans-serif}
@@ -108,6 +109,7 @@ export function createView(root) {
   };
   let lastHud = '';
   let toastTimer = 0;
+  let showing = ''; // the name of the toast's first message
 
   return {
     ...el,
@@ -124,8 +126,8 @@ export function createView(root) {
         }
         if (copy.onclick !== send) return;
         if (!copied) window.getSelection()?.selectAllChildren(result);
-        const message = copied ? 'Copied' : 'Copy failed. Copy manually.';
-        $('overlay-text').textContent = message;
+        const message = [{ id: copied ? 'copied' : 'copyFailed' }];
+        $('overlay-text').textContent = t(message);
         announcer.handle('toast', message);
       };
     },
@@ -168,14 +170,20 @@ export function createView(root) {
     },
 
     // A message that stays up until the next toast, like "press a key to start".
-    prompt(text) {
+    prompt(message) {
       clearTimeout(toastTimer);
-      toast.textContent = text;
+      showing = message[0].id;
+      toast.textContent = t(message);
       toast.classList.add('on');
     },
 
-    toast(text) {
-      this.prompt(text);
+    // Hides the prompt on the first step. Any other toast stays for its time.
+    hidePrompt() {
+      if (showing.startsWith('start.')) this.hideToast();
+    },
+
+    toast(message) {
+      this.prompt(message);
       toastTimer = setTimeout(this.hideToast, 2600);
     },
 
@@ -188,8 +196,7 @@ export function createView(root) {
       el.overlayButton.focus({ preventScroll: true });
     },
 
-    hideToast(prompt) {
-      if (prompt && toast.textContent !== prompt) return;
+    hideToast() {
       clearTimeout(toastTimer);
       toast.classList.remove('on');
     },

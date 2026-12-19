@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dailySeed, istDate, resultText, runOptions } from '../src/game/daily.js';
+import { resultText } from '../src/ui/result.js';
+import { dailySeed, istDate, runOptions } from '../src/game/daily.js';
 
 const midnight = Date.parse('2026-12-15T18:30:00Z');
 

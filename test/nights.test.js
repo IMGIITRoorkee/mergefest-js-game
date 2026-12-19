@@ -7,9 +7,10 @@ import { COLS, ROWS, START, LIVES, HOP_TIME, SNACKS, CLOSES_IN } from '../src/ga
 import { createCuePicker } from '../src/audio/cue.js';
 import { createAnnouncer } from '../src/ui/announcer.js';
 import { litSpots } from '../src/sprites/nights.js';
-import { HIT } from '../src/data/messages.js';
+import en from '../src/i18n/en.js';
+import { t as words } from '../src/i18n/t.js';
 import { createRng } from '../src/engine/rng.js';
-import { NIGHTS, EVENT_CHANCE, nightSays } from '../src/data/nights.js';
+import { NIGHTS, EVENT_CHANCE } from '../src/data/nights.js';
 
 const SEEDS = Array.from({ length: 150 }, (_, i) => i * 7717 + 3);
 const DAYS = [1, 2, 3, 5, 8, 12];
@@ -29,7 +30,7 @@ function run(game, seconds) {
 // A game that has just started this day, as if the day before had been won.
 function gameOn(day, seed) {
   const toasts = [];
-  const game = createGame({ seed, onEvent: (type, data) => type === 'toast' && toasts.push(data) });
+  const game = createGame({ seed, onEvent: (type, data) => type === 'toast' && toasts.push(words(data)) });
   game.start();
   Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
   game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
@@ -88,26 +89,26 @@ test('take the event away and every day is what it was before there were events'
       hash.update(JSON.stringify(level));
     }
   }
-  assert.equal(hash.digest('hex'), 'd25317e18fc77d78255498f04f1bf2f0afe6a7cd2d57d396f865542cd495e9ad');
+  assert.equal(hash.digest('hex'), '8a53ea9e49d4d3f8f9325d07647fd617b4366db410f6989fbe4fa09590b69f20');
 });
 
 test('the banner and a toast name the event', () => {
   const { game, toasts } = gameOn(5, DEMO);
-  assert.match(game.state.banner.text, /^Day 5: \w+ mess\. The power has gone\.$/);
+  assert.match(words(game.state.banner.says), /^Day 5: \w+ mess\. The power has gone\.$/);
   assert.deepEqual(toasts, ['The power has gone.']);
 
   const foggy = gameOn(6, DEMO);
-  assert.match(foggy.game.state.banner.text, /^Day 6: \w+ mess\. Fog has rolled in\.$/);
+  assert.match(words(foggy.game.state.banner.says), /^Day 6: \w+ mess\. Fog has rolled in\.$/);
   assert.deepEqual(foggy.toasts, ['Fog has rolled in.']);
 
   const quiet = gameOn(4, DEMO);
-  assert.match(quiet.game.state.banner.text, /^Day 4: \w+ mess$/);
+  assert.match(words(quiet.game.state.banner.says), /^Day 4: \w+ mess$/);
   assert.deepEqual(quiet.toasts, []);
 });
 
 test('an event on the day the mess starts shutting sooner shares its toast', () => {
   const { toasts } = gameOn(3, DEMO);
-  assert.deepEqual(toasts, [`${nightSays('thomso')} From today the mess shuts after ${CLOSES_IN.later} seconds.`]);
+  assert.deepEqual(toasts, [`It's Thomso night. From today the mess shuts after ${CLOSES_IN.later} seconds.`]);
 });
 
 // The day's message takes the place of the toast sent just before it, so it has
@@ -356,7 +357,7 @@ test('walking into a group is a hit', () => {
   game.move(0, -1);
   run(game, 0.2);
   assert.equal(game.state.lives, LIVES - 1);
-  assert.ok(HIT.crowd.some((text) => toasts[0].startsWith(text)));
+  assert.ok(en['hit.crowd'].some((text) => toasts[0].startsWith(text)));
 });
 
 // DEMO has each event once; `day` starts the game right on it.
@@ -406,5 +407,5 @@ test('the crowd and snacks send the same events as on any other day', () => {
   assert.ok(game.state.score > 10);
   assert.equal(over.best, game.state.score);
   assert.equal(over.newBest, true);
-  assert.ok(HIT.crowd.some((text) => over.text.startsWith(text)));
+  assert.ok(en['hit.crowd'].some((text) => words(over.text).startsWith(text)));
 });

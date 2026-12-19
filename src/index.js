@@ -1,8 +1,10 @@
 import { createGame } from './game/game.js';
-import { runOptions, resultText } from './game/daily.js';
+import { runOptions } from './game/daily.js';
+import { resultText } from './ui/result.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
+import { t } from './i18n/t.js';
 import { startLoop } from './engine/loop.js';
 import { bindBoard, listeners } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
@@ -89,10 +91,10 @@ class CrossToTheMess extends HTMLElement {
         if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
-          view.hideToast(prompt);
+          view.hidePrompt();
         } else if (type === 'restart') {
           view.hideOverlay();
-          view.prompt(prompt);
+          view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
         } else if (type === 'arrive') {
           if (run.date) crossings.push(data);
           view.hideToast();
@@ -116,7 +118,7 @@ class CrossToTheMess extends HTMLElement {
           view.count(0);
         } else if (type === 'over') {
           if (run.date) view.result(resultText(run.date, game.state, crossings), announcer);
-          view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
+          view.showOverlay(t(data.title), t([...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }]), 'Run again');
         }
         syncLoop();
       },
@@ -164,7 +166,7 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Click or Tab to focus, then use arrow keys';
+    const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
     view.prompt(prompt);
     announcer.handle('toast', prompt);
 
