@@ -460,7 +460,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       hit(lane, thing);
       return;
     }
-    const traffic = approachingTraffic(state.level.lanes, row, pos.col);
+    const traffic = approachingTraffic(state.level.lanes, row, pos.col, dt);
     if (traffic) {
       const { vehicle, pass, kind, dir, seconds } = traffic;
       vehicle.warned = pass;

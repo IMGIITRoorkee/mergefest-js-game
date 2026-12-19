@@ -145,13 +145,13 @@ for (const [kind, { len, speed }] of Object.entries(KINDS)) {
   }
 }
 
-test('gaps stay the same as things move and wrap', () => {
+test('constant-speed lanes keep their gaps as things move and wrap', () => {
   const { lanes } = generateDay(4, 99);
   const before = lanes.map((l) => (l.ents ? gaps(l).sort() : null));
   const rng = createRng(7);
   for (let i = 0; i < 60 * 20; i++) advanceLanes(lanes, 1 / 60, rng);
   lanes.forEach((lane, r) => {
-    if (!lane.ents) return;
+    if (!lane.ents || lane.traffic || lane.kind === 'crowd') return;
     gaps(lane)
       .sort()
       .forEach((g, i) => assert.ok(Math.abs(g - before[r][i]) < 1e-6));

@@ -1,3 +1,7 @@
+import { createCuePicker } from './audio/cue.js';
+import { createSynth } from './audio/synth.js';
+import { loadBest, settleBest } from './best.js';
+import { COUNTDOWN } from './game/config.js';
 import { createGame } from './game/game.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
@@ -6,10 +10,6 @@ import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
 import { themeColor, themeTextColor } from './ui/theme.js';
-import { createCuePicker } from './audio/cue.js';
-import { createSynth } from './audio/synth.js';
-import { loadBest, settleBest } from './best.js';
-import { COUNTDOWN } from './game/config.js';
 
 const MUTE_KEY = 'cross-to-the-mess:muted';
 const storage = () => localStorage;
