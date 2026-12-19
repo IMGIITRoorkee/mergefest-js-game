@@ -125,13 +125,22 @@ class CrossToTheMess extends HTMLElement {
     on(view.pauseButton, 'click', game.pause);
 
     const renderer = createRenderer(view.canvas);
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let still = motion?.matches ?? false;
+    const onMotionChange = (event) => {
+      still = event.matches;
+      // Paused games have no animation frame scheduled.
+      renderer.draw(game.state, still);
+    };
+    motion?.addEventListener?.('change', onMotionChange);
+
     this.updateTheme = () => {
       const color = themeColor(this.getAttribute('theme'));
       this.style.setProperty('--accent', color);
       this.style.setProperty('--accent-text', themeTextColor(color));
       renderer.setAccent(color);
       // Also repaint when the animation loop is paused or finished.
-      renderer.draw(game.state);
+      renderer.draw(game.state, still);
     };
     this.updateTheme();
     on(window, 'storage', (event) => {
@@ -142,7 +151,7 @@ class CrossToTheMess extends HTMLElement {
     });
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
-      renderer.draw(game.state);
+      renderer.draw(game.state, still);
     });
 
     const input = {
@@ -179,7 +188,7 @@ class CrossToTheMess extends HTMLElement {
       },
       draw: () => {
         if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
-        renderer.draw(game.state);
+        renderer.draw(game.state, still);
         view.hud(game.state);
       },
     });
@@ -235,6 +244,7 @@ class CrossToTheMess extends HTMLElement {
       loop.stop();
       unbind?.();
       unfit();
+      motion?.removeEventListener?.('change', onMotionChange);
       announcer.stop();
       view.destroy();
       synth.suspend();
