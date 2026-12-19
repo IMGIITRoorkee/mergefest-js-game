@@ -57,7 +57,7 @@ test('the spoon is only used for food you eat with one', () => {
 });
 
 test('the same seed still serves the same dinners', () => {
-  // Expected dinners synced with #74 / PR #87 baseline refresh.
+  // Expected dinners from generateDay(day, seed).menu after studyGroup pack: 2 shifted the RNG stream.
   const before = {
     1: ['veg biryani', 'kheer', 'dal makhani', 'aloo paratha', 'kadhi chawal', 'egg curry'],
     42: ['gulab jamun', 'dal makhani', 'pav bhaji', 'chole bhature', 'rajma chawal', 'egg curry'],
