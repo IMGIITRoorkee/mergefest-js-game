@@ -161,6 +161,7 @@ class CrossToTheMess extends HTMLElement {
       onMove: game.move,
       onHold: game.hold,
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
+      onController: (a) => (a ? (game.state.paused || game.state.mode === 'over') && view.overlayButton.click() : game.pause()),
     };
 
     // No start button: the board is live straight away and the first move
