@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS } from '../data/menus.js';
@@ -64,7 +64,7 @@ export function generateDay(day, seed) {
   const s = seed >>> 0;
   const nights = nightRng(day, s);
   const night = pickNight(day, s, nights);
-  if (night === 'rain') placePuddles(nights, lanes);
+  if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   return {
     day,
@@ -77,6 +77,17 @@ export function generateDay(day, seed) {
     start: 'lhc',
     night, // an id from src/data/nights.js, or null
     lanes,
+    ...(night === 'storm' && { storm: brewStorm(nights) }),
+  };
+}
+
+// Lightning strikes after each of the `gaps`, in seconds, over and over. `age`
+// is the time since the last strike; a day starts with that one faded out.
+function brewStorm(rng) {
+  return {
+    age: STORM.fade,
+    gaps: Array.from({ length: 8 }, () => rng.range(...STORM.gap)),
+    joke: rng.next(), // picks the line that follows the news of the storm
   };
 }
 
@@ -85,10 +96,14 @@ export function generateDay(day, seed) {
 // generator's first number moves only a little from one day to the next, and
 // events would come in runs.
 function nightRng(day, seed) {
-  let h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
+  const h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
+  return createRng(mixSeed(h));
+}
+
+export function mixSeed(h) {
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  return createRng((h ^ (h >>> 16)) >>> 0);
+  return (h ^ (h >>> 16)) >>> 0;
 }
 
 function pickNight(day, seed, rng) {

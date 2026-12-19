@@ -1,5 +1,5 @@
-import { BUMP } from '../data/messages.js';
 import { COUNTDOWN } from '../game/config.js';
+import { t } from '../i18n/t.js';
 
 // What screen readers hear. They queue polite messages and read them one by
 // one, and a message can't be taken back once it's on the page. So messages
@@ -10,15 +10,10 @@ const AREA_WAIT = 1000; // ms; walk through an area faster than this and it isn'
 const WRITE_WAIT = 100; // ms the region stays empty, so the same text twice is read twice
 const READ_TIME = 65; // ms a screen reader needs per letter, roughly; a hit is left alone this long
 
-// Toasts about walking into a tree or a building. They're the least important:
-// they're only read if nothing else is about to be.
-const BUMPS = new Set(Object.values(BUMP).flat());
-
 export function createAnnouncer(write) {
   let area = null; // waiting to be read out
   let lastArea = null; // the last one read out
   let unwritten = null; // the message about to be written: { type, text }
-  let hitNext = false; // the next toast is about a hit
   let hitTimer = 0; // runs while a hit is being read out
   let held = []; // what happened meanwhile, said after the hit
   let areaTimer = 0;
@@ -90,7 +85,6 @@ export function createAnnouncer(write) {
   function stop() {
     forgetArea();
     endHit();
-    hitNext = false;
     unwritten = null;
     clearTimeout(writeTimer);
   }
@@ -99,18 +93,20 @@ export function createAnnouncer(write) {
     // Takes every event from the game; the ones with nothing to say are ignored.
     handle(type, data) {
       if (type === 'area') return enterArea(data);
-      if (type === 'start' || type === 'over') return stop();
+      // A restart or the end of a run drops what was waiting. `start` doesn't:
+      // it fires on the first step of every day, which can come right after
+      // the day's announcement.
+      if (type === 'restart' || type === 'over') return stop();
       // The student is somewhere else now, so a waiting area is out of date.
       if (type === 'hit' || type === 'arrive' || type === 'day') forgetArea();
-      // Its words come in the toast the game sends right after. The hit that
-      // ends the run has none: `over` comes instead, and stop() clears this.
-      if (type === 'hit') hitNext = true;
       const text = phrase(type, data);
       if (!text) return;
-      if (type === 'toast' && hitNext) {
-        hitNext = false;
-        sayHit(text);
-      } else if (BUMPS.has(text)) {
+      // What a toast is about is in the name of its first message.
+      const about = type === 'toast' && data[0].id;
+      if (/^hit/.test(about)) sayHit(text);
+      // Walking into a tree or a building is the least important: it's only
+      // read if nothing else is about to be.
+      else if (/^bump/.test(about)) {
         if (!hitTimer && (!unwritten || unwritten.type === 'bump')) say('bump', text);
       } else if (hitTimer) hold(type, text);
       else say(type, text);
@@ -121,25 +117,21 @@ export function createAnnouncer(write) {
 
 // The words for an event, or '' if it isn't read out.
 export function phrase(type, data) {
-  if (type === 'toast') return data;
-  if (type === 'area') return capital(data.replace(/^the /, ''));
-  if (type === 'countdown') return data === COUNTDOWN ? `Carrying on in ${data} seconds.` : '';
-  if (type === 'resume') return 'Go! The game has carried on.';
-  if (type === 'soon') return `${data} seconds left.`;
+  if (type === 'toast') return t(data);
+  if (type === 'area') return t({ id: `place.${data}` });
+  if (type === 'countdown') return data === COUNTDOWN ? t({ id: 'say.countdown', seconds: data }) : '';
+  if (type === 'resume') return t({ id: 'say.resume' });
+  if (type === 'soon') return t({ id: 'say.soon', seconds: data });
   if (type === 'snack') return snackPhrase(data);
-  if (type === 'arrive') return `${capital(data.place)} reached. Dinner: ${data.menu}.`;
-  if (type === 'day') return `Day ${data.day}. ${data.bhawan} mess. ${data.says ? `${data.says} ` : ''}${data.sooner ? 'Now only ' : ''}${data.closesAt} seconds.`;
+  if (type === 'arrive') return t({ id: `say.${data.place}`, menu: data.menu });
+  if (type === 'day') {
+    const says = ['say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
+    return t(says.filter(Boolean).map((id) => ({ ...data, id })));
+  }
   return '';
 }
 
-function snackPhrase({ kind, points, seconds, lives }) {
-  const name = kind === 'life' ? 'Extra life.' : `${capital(kind)}.`;
-  if (points) return `${name} ${points} points.`;
-  if (seconds) return `${name} ${seconds} more seconds.`;
-  if (lives) return `${name} ${lives} lives.`;
-  return name;
-}
-
-function capital(text) {
-  return text[0].toUpperCase() + text.slice(1);
+function snackPhrase(got) {
+  const gave = ['points', 'seconds', 'lives'].filter((what) => got[what]);
+  return t([got.kind, ...gave].map((what) => ({ ...got, id: `say.${what}` })));
 }

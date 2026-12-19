@@ -28,6 +28,10 @@ export const SNACKS = {
 export const CLOSES_IN = { early: 15, earlyDays: 2, later: 10 };
 export const SOON = 5; // seconds left when the countdown turns red and is read out
 
+// A thunderstorm, in seconds: the least and most time between two flashes, how
+// long after a flash the thunder comes, and when every trace of it is gone.
+export const STORM = { gap: [3, 5], thunder: 0.7, fade: 2.4 };
+
 // Points for dinner. In the mess: `mess`, plus `perSecond` for every second
 // to spare. Too late for the mess: the canteen, for `canteen` points.
 export const DINNER = { mess: 100, perSecond: 5, canteen: 30 };

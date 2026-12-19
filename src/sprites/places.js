@@ -1,6 +1,6 @@
 import { circle, box, ellipse } from './shapes.js';
 import { COLS } from '../game/config.js';
-import { placeName } from '../data/places.js';
+import { t } from '../i18n/t.js';
 
 // Campus landmarks, the start forecourts and LBS ground. Everything here draws
 // in pixels: (x, y) is the top-left corner, T is one tile, w is the width in
@@ -165,7 +165,7 @@ export function drawStart(ctx, T, id, row) {
     for (let x = 0; x < W; x += T * 0.5) ctx.fillRect(x, y, 1, T);
     ctx.fillRect(0, y + T * 0.5, W, 1);
   }
-  const label = placeName(id).toUpperCase();
+  const label = t({ id: `place.${id}` }).toUpperCase();
   ctx.fillStyle = 'rgba(255,255,255,0.22)';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';

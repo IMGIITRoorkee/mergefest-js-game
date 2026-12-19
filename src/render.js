@@ -1,9 +1,9 @@
-import { COLS, ROWS, WIN_PAUSE } from './game/config.js';
+import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
-import { drawPuddle, drawRain, drawNotes, createDark, createFog, litSpots, hasHeadlight } from './sprites/nights.js';
+import { drawPuddle, drawRain, drawNotes, createDark, createFog, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow } from './sprites/index.js';
 
 const LAMP = 'rgba(255,196,110,0.22)';
@@ -41,7 +41,6 @@ export function createRenderer(canvas) {
   let keepOut = [];
   let drawDark = null;
   let drawFog = null;
-  const still = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const previousX = new WeakMap();
   let previousLevel, previousPlayer, previousPosition, previousArc, previousSlide;
   let previousMeal, previousWait;
@@ -50,7 +49,7 @@ export function createRenderer(canvas) {
   function capture(state) {
     previousLevel = state.level;
     previousPlayer = state.player;
-    previousPosition = playerPosition(state.player, still);
+    previousPosition = playerPosition(state.player);
     previousArc = hopArc(state.player);
     previousSlide = state.player.slide;
     previousMeal = state.meal;
@@ -128,13 +127,14 @@ export function createRenderer(canvas) {
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
   }
 
-  function draw(state, alpha = 1, elapsed = 1 / 60) {
+  function draw(state, still = false, alpha = 1, elapsed = 1 / 60) {
     if (!size.width) return;
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
     const viewRows = size.height / T;
-    const { lanes, night } = state.level;
-    const dark = night === 'powercut';
+    const { lanes, night, storm } = state.level;
+    const dark = night === 'powercut' || Boolean(storm);
+    const wet = night === 'rain' || Boolean(storm);
     const fog = night === 'fog';
     if (state.level !== previousLevel) alpha = 1;
     const entityX = (e) => {
@@ -220,12 +220,19 @@ export function createRenderer(canvas) {
       }
       const h = state.hurtAt;
       if (h) {
-        inTiles(ctx, T, h.col + 0.5, h.row + 0.5, false, () => drawKnocked(ctx, h.face, now - knock.start));
+        inTiles(ctx, T, h.col + 0.5, h.row + 0.5, false, () => drawKnocked(ctx, h.face, now - knock.start, still));
       } else {
         const blink = !still && state.safe > 0 && Math.floor(state.safe * 10) % 2 === 1;
         if (!blink) {
           inTiles(ctx, T, px, py, false, () => {
-            if (still && state.safe > 0) ctx.globalAlpha = 0.5;
+            if (still && state.safe > 0) {
+              // Show the remaining protection without blinking.
+              ctx.fillStyle = '#172338';
+              ctx.fillRect(-0.39, -0.82, 0.78, 0.14);
+              ctx.fillStyle = '#80ffde';
+              ctx.fillRect(-0.36, -0.79, 0.72 * state.safe / SAFE_TIME, 0.08);
+              ctx.globalAlpha = 0.5;
+            }
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
             drawStudent(ctx, p.face, arc * 0.16);
           });
@@ -235,13 +242,20 @@ export function createRenderer(canvas) {
 
     const spot = dinner && dinnerSpot(COLS, state.meal.place);
     if (dark) {
-      const spots = litSpots(lanes, visible, entityX);
+      const spots = litSpots(lanes, visible, storm, entityX);
       spots.push([px, py, 1.8, 1.8]);
       if (dinner) spots.push([spot.x, spot.tableY, 2.2, 1.6]);
       if (!drawDark) drawDark = createDark();
       ctx.save();
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+      const light = storm ? stormLight(storm.age, still) : 0;
+      ctx.globalAlpha = 1 - light;
       drawDark(ctx, size.width, size.height, T, ox, oy, spots);
+      if (light && !still) {
+        ctx.globalAlpha = 0.35 * light;
+        ctx.fillStyle = '#e6ebff';
+        ctx.fillRect(0, 0, size.width, size.height);
+      }
       ctx.restore();
     }
     if (fog) {
@@ -253,7 +267,7 @@ export function createRenderer(canvas) {
     }
 
     // Night lighting: lamps, floodlights, headlights and buildings. A power cut
-    // leaves only the floodlights and headlights.
+    // leaves only the floodlights and headlights, a storm the lamps as well.
     ctx.globalCompositeOperation = 'lighter';
     for (const r of visible) {
       const lane = lanes[r];
@@ -263,7 +277,7 @@ export function createRenderer(canvas) {
         if (!state.level.closed) glow(ctx, (mid + 0.5) * T, 0.8 * T, 1.8 * T, 'rgba(255,180,90,0.24)');
         glow(ctx, (mid + 3.5) * T, 0.7 * T, 1.9 * T, 'rgba(255,200,110,0.22)');
       }
-      if (lane.lamps && !dark) {
+      if (lane.lamps && (!dark || storm)) {
         const [reach, color] = fog ? [1.9, FOG_LAMP] : [1.3, LAMP];
         glow(ctx, 0.2 * T, y, reach * T, color);
         glow(ctx, (COLS - 0.2) * T, y, reach * T, color);
@@ -283,7 +297,7 @@ export function createRenderer(canvas) {
           if (x + reach < ox || x - reach > ox + viewCols) continue;
           glow(ctx, x * T, y, reach * T, color);
           // On a wet road the light also shines back up, in a long streak.
-          if (night === 'rain') inTiles(ctx, T, x, r + 0.75, false, () => {
+          if (wet) inTiles(ctx, T, x, r + 0.75, false, () => {
             ctx.scale(0.35, 1);
             glow(ctx, 0, 0, 0.9, WET);
           });
@@ -313,7 +327,7 @@ export function createRenderer(canvas) {
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     const W = size.width;
     const H = size.height;
-    if (night === 'rain') drawRain(ctx, W, H, now, still);
+    if (wet) drawRain(ctx, W, H, now, still);
     if (!vignette) {
       vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
       vignette.addColorStop(0, 'rgba(18,14,44,0)');
@@ -331,6 +345,9 @@ export function createRenderer(canvas) {
 
   return {
     capture,
+    setAccent(color) {
+      accent = color;
+    },
     resize(next) {
       campusLevel = background = null;
       vehicles.clear();

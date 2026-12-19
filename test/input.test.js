@@ -5,12 +5,33 @@ import { createGame } from '../src/game/game.js';
 import { ROWS } from '../src/game/config.js';
 
 // A bound input with a fake window and board, and a log of what it told the game.
+class FakeSurface extends EventTarget {
+  constructor() {
+    super();
+    this.activeElement = null;
+  }
+
+  getRootNode() {
+    return this;
+  }
+
+  focus() {
+    this.activeElement = this;
+  }
+
+  blur() {
+    this.activeElement = null;
+    this.dispatchEvent(new Event('blur'));
+  }
+}
+
 let binds = 0; // a test may bind more than once; the fake window goes with the last
 function setup(t, extra = {}) {
   globalThis.window ??= new EventTarget();
   binds++;
   const log = [];
-  const surface = new EventTarget();
+  const surface = new FakeSurface();
+  surface.focus();
   const unbind = bindInput({
     surface,
     onMove: (dc, dr) => log.push(['move', dc, dr]),
@@ -35,6 +56,51 @@ function key(type, code, props = {}) {
 }
 const down = (code, props) => key('keydown', code, props);
 const up = (code, props) => key('keyup', code, props);
+
+test('optional direction buttons move once per press and stop after unbinding', (t) => {
+  const button = Object.assign(new EventTarget(), { dataset: { move: '0,-1' } });
+  const { log, unbind } = setup(t, { buttons: [button] });
+  const click = detail => button.dispatchEvent(Object.assign(new Event('click'), { detail }));
+  button.dispatchEvent(new Event('pointerdown'));
+  click(1);
+  assert.deepEqual(log, [['move', 0, -1]]);
+  click(0);
+  assert.equal(log.length, 2);
+  unbind();
+  button.dispatchEvent(new Event('pointerdown'));
+  click(0);
+  assert.equal(log.length, 2);
+});
+
+test('arrow keys do not move the player when the game is not focused', (t) => {
+  const { log, surface } = setup(t);
+  surface.blur();
+
+  down('ArrowRight');
+  assert.deepEqual(log, []);
+});
+
+test('clicking the game surface focuses it', (t) => {
+  const { surface } = setup(t);
+  surface.blur();
+
+  pointer(surface, 'pointerdown');
+
+  assert.equal(surface.getRootNode().activeElement, surface);
+});
+
+test('only the focused game responds when two games are present', (t) => {
+  const { log: log1, surface: surface1 } = setup(t);
+  const { log: log2, surface: surface2 } = setup(t);
+
+  surface1.focus();
+  surface2.blur();
+
+  down('ArrowRight');
+
+  assert.ok(log1.some((entry) => entry[0] === 'move'));
+  assert.deepEqual(log2, []);
+});
 
 test('a press moves at once and holds; letting go stops', (t) => {
   const { log } = setup(t);
