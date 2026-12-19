@@ -168,14 +168,27 @@ class CrossToTheMess extends HTMLElement {
       else loop.stop();
     }
 
-    // A run pauses when the board scrolls off screen, so it can't carry on
-    // unseen when it scrolls back.
-    const observer = new IntersectionObserver((entries) => {
-      visible = entries[entries.length - 1].isIntersecting;
-      if (!visible) game.pause();
-      syncLoop();
-    });
-    observer.observe(view.canvas);
+   // Pause when most of the board is off screen (or the student can't be seen).
+// On short screens the board can never be 50% visible, so the required
+// ratio is capped by how much of the board can physically fit.
+const thresholds = Array.from({ length: 21 }, (_, i) => i / 20); // 0, 0.05 ... 1
+
+const observer = new IntersectionObserver((entries) => {
+  const entry = entries[entries.length - 1];
+  const boardH = entry.boundingClientRect.height;
+  const viewH = entry.rootBounds ? entry.rootBounds.height : window.innerHeight;
+
+  const maxPossible = Math.min(1, viewH / boardH);
+  const needed = Math.min(0.5, maxPossible * 0.9);
+
+  visible = entry.isIntersecting && entry.intersectionRatio >= needed;
+  if (!visible) game.pause();
+  syncLoop();
+}, { threshold: thresholds });
+
+observer.observe(view.canvas);
+    
+    
 
     const onVisibilityChange = () => {
       if (document.hidden) {
