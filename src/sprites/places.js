@@ -11,7 +11,7 @@ export function fitText(ctx, text, maxWidth, size, weight) {
   do {
     ctx.font = `${weight} ${px}px ${FONT}`;
     px -= 1;
-  } while (ctx.measureText(text).width > maxWidth && px > 8);
+  } while (ctx.measureText(text).width > maxWidth && px > 6);
 }
 
 function sign(ctx, T, text, cx, cy, maxW, plate, ink) {
@@ -153,8 +153,9 @@ export function drawField(ctx, T, row) {
   box(ctx, px, y + T * 0.32, T * 1.8, T * 0.36, T * 0.04, '#a8966a');
   rect(ctx, px + T * 0.2, y + T * 0.32, Math.max(1, T * 0.025), T * 0.36, 'rgba(255,255,255,0.7)');
   rect(ctx, px + T * 1.6, y + T * 0.32, Math.max(1, T * 0.025), T * 0.36, 'rgba(255,255,255,0.7)');
-  fitText(ctx, 'LBS GROUND', T * 3.4, Math.round(T * 0.36), 900);
+  const label = t({ id: 'place.lbs' }).toUpperCase();
+  fitText(ctx, label, T * 3.4, Math.round(T * 0.36), 900);
   for (const [x, align] of [[T * 0.4, 'left'], [W - T * 0.4, 'right']]) {
-    write(ctx, 'LBS GROUND', x, y + T * 0.52, 'rgba(255,255,255,0.2)', align);
+    write(ctx, label, x, y + T * 0.52, 'rgba(255,255,255,0.2)', align);
   }
 }

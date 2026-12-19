@@ -174,7 +174,7 @@ const RUSH_INK = ['#fff', '#fff', '#ffd36b', '#ff9b5e'];
 export function drawRush(ctx, x, y, x0, x1, T, meter, pop) {
   const { mult, steps, max, left } = meter;
   const size = Math.max(12, Math.min(16, T * 0.34));
-  const label = max ? `x${mult} max` : `x${mult}`;
+  const label = max ? t({ id: 'rushMax', mult }) : `x${mult}`;
   ctx.save();
   ctx.font = `900 ${size}px ${FONT}`;
   const pip = size * 0.36;

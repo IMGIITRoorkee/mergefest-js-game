@@ -9,7 +9,7 @@
     "dist"
   ],
   "scripts": {
-    "dev": "esbuild src/index.js --bundle --format=iife --outfile=dist/cross-to-the-mess.js --servedir=. --serve=8080",
+    "dev": "esbuild cross-to-the-mess=src/index.js lang/hi=src/lang/hi.js --bundle --format=iife --outdir=dist --servedir=. --serve=8080",
     "build": "node scripts/build.js",
     "size": "node scripts/size.js",
     "test": "node --test \"test/*.test.js\"",

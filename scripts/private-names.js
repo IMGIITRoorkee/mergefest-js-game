@@ -12,5 +12,5 @@ export const PRIVATE = `
   earlyDays gap gaps joins naps odds pack perSecond speed seatY tableY
   hideOverlay hidePrompt hideToast isMuted keepOutRects muteButton overlayButton
   pauseButton setKeepOut setMuted setPaused showOverlay teardown updateTheme
-  holding swiping
+  holding swiping langButton relabel
 `.trim().split(/\s+/);

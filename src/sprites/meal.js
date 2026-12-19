@@ -2,6 +2,7 @@ import { FONT, circle, ellipse, box, heart, inTiles, line, shape, write, writeOu
 import { drawStudent } from './student.js';
 import { drawDog } from './dog.js';
 import { MENUS, CANTEEN } from '../data/menus.js';
+import { t } from '../i18n/t.js';
 
 // Dinner, played out on the board itself when the student reaches the mess:
 // they walk to a table outside the mess door, a thali lands on it, and they
@@ -427,7 +428,7 @@ export function drawDinnerText(ctx, T, spot, el, meal, still, edge) {
 
   const appear = still ? 1 : Math.min(1, k / 0.25);
   ctx.globalAlpha = appear;
-  bubble(ctx, (spot.x + 0.22) * T, (spot.seatY - 0.22) * T - (1 - appear) * 6, meal.place === 'canteen' ? `${cap(meal.menu)} it is.` : `${cap(meal.menu)}!`, size, edge);
+  bubble(ctx, (spot.x + 0.22) * T, (spot.seatY - 0.22) * T - (1 - appear) * 6, cap(t({ ...meal, id: `eat.${meal.place}` })), size, edge);
 
   const rise = still ? 0.3 : Math.min(1, k / 2.4);
   ctx.globalAlpha = 1 - rise * 0.6;
@@ -437,7 +438,7 @@ export function drawDinnerText(ctx, T, spot, el, meal, still, edge) {
   const phase = (k / BITE) % 1;
   if (!still && phase > 0.45 && phase < 0.9 && Math.floor(k / BITE) % 2 === 1) {
     ctx.globalAlpha = 1 - (phase - 0.45) / 0.45;
-    writeOutlined(ctx, 'yum!', (spot.x + 0.92) * T, (spot.tableY + 0.1 - (phase - 0.45) * 0.4) * T, '#fff', 'left', size, ...outline);
+    writeOutlined(ctx, t({ id: 'yum' }), (spot.x + 0.92) * T, (spot.tableY + 0.1 - (phase - 0.45) * 0.4) * T, '#fff', 'left', size, ...outline);
   }
   ctx.restore();
 }
