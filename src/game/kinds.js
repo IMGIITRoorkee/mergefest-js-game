@@ -21,4 +21,5 @@ export const KINDS = {
   monkey: { lanes: ['path'], len: 0.8, speed: 2.6, from: 1 },
   jogger: { lanes: ['ground'], len: 0.7, speed: 1.9, from: 1, pack: 2 },
   crowd: { lanes: [], len: 1.6, speed: 0.95, from: 3, most: 4 },
+  studyGroup: { lanes: ['path'], len: 0.59, speed: 1.4, from: 2, pack: 2 },
 };

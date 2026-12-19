@@ -53,10 +53,16 @@ export const HIT = {
     'You walked into a group dancing to the soundcheck.',
     'The Thomso crowd was going the other way. So are you now.',
   ],
-};
+  studyGroup: [
+    'Study group bump.',
+    'Study group gossip.',
+    'Debating formulas. Nobody saw you.',
+  ],
 
 // What shows up when the student walks into a landmark (keyed by its id in
 // src/data/places.js) or a tree. The code picks one line at random.
+};
+
 export const BUMP = {
   tree: [
     'A tree. It was here before you and it is not moving.',

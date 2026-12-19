@@ -207,3 +207,24 @@ test('isBlocked covers the first and last tile of a landmark, not its neighbours
   assert.equal(isBlocked(lane, 1), true);
   assert.equal(isBlocked(lane, 0), false);
 });
+
+test('study groups do not appear on day 1 and show up on path lanes from day 2', () => {
+  for (const seed of SEEDS) {
+    for (const lane of generateDay(1, seed).lanes) {
+      assert.notEqual(lane.kind, 'studyGroup');
+      for (const e of lane.ents || []) assert.notEqual(e.kind, 'studyGroup');
+    }
+  }
+  let day2PlusGroups = 0;
+  for (const seed of SEEDS.slice(0, 40)) {
+    for (const day of [2, 3, 5]) {
+      for (const lane of generateDay(day, seed).lanes) {
+        if (lane.kind === 'studyGroup') {
+          assert.equal(lane.type, 'path');
+          day2PlusGroups += 1;
+        }
+      }
+    }
+  }
+  assert.ok(day2PlusGroups > 0, 'expected studyGroup lanes from day 2 onward');
+});
