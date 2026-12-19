@@ -93,15 +93,16 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 
 | You want to... | Look at |
 | --- | --- |
-| Add a bhawan, a menu item or a funny message | `src/data/` (a dish lists the parts on its plate, see `src/data/menus.js`) |
+| Add a bhawan or a menu item | `src/data/` (a dish lists the parts on its plate, see `src/data/menus.js`) |
+| Add a funny message, or change what the game says | `src/i18n/en.js` |
 | Add a new part for plates, like a dosa | `PARTS` in `src/sprites/meal.js` |
 | Change the route or move a landmark | `src/data/route.js` |
-| Add a campus landmark | `src/data/places.js`, a drawing in `src/sprites/places.js`, and a spot in `src/data/route.js` |
-| Add something new that moves | `src/game/kinds.js`, a sprite in `src/sprites/`, and `src/sprites/index.js` |
+| Add a campus landmark | `src/data/places.js`, its name and bump lines in `src/i18n/en.js`, a drawing in `src/sprites/places.js`, and a spot in `src/data/route.js` |
+| Add something new that moves | `src/game/kinds.js`, its hit lines in `src/i18n/en.js`, a sprite in `src/sprites/`, and `src/sprites/index.js` |
 | Change how hard a day is | `dayDifficulty` in `src/game/config.js` |
 | Change how lanes are built | `src/game/level.js` |
 | Change scoring, lives, or when the mess shuts | `CLOSES_IN` and `DINNER` in `src/game/config.js`, and `src/game/game.js` |
-| Change the stopwatch, lives and score, or the messages | `src/ui/view.js` |
+| Change the stopwatch, lives and score, or how messages are shown | `src/ui/view.js` |
 | Change the dinner scene at the mess | `src/sprites/meal.js` |
 | Add or change a snack | `SNACKS` in `src/game/config.js`, `eatSnack` in `src/game/game.js`, and its drawing in `src/sprites/effects.js` |
 | Change hit, hop, sparkle or text effects | `src/sprites/effects.js` |

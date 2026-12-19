@@ -14,9 +14,7 @@ function board(t, reduced) {
   });
   const canvas = { getContext: () => ctx };
   globalThis.document = { createElement: () => canvas };
-  globalThis.window = { matchMedia: () => ({ matches: reduced }) };
   t.after(() => {
-    delete globalThis.window;
     delete globalThis.document;
   });
 
@@ -29,7 +27,7 @@ function board(t, reduced) {
       renderer.resize({ width, height: 480, dpr: 1 });
     }
     transforms.length = 0;
-    renderer.draw(state);
+    renderer.draw(state, reduced);
     return transforms[1];
   };
 }
