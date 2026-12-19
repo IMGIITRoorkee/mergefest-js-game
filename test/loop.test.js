@@ -93,7 +93,9 @@ async function mountBoard(t) {
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
   globalThis.IntersectionObserver = class {
     constructor(callback) {
-      intersect = (isIntersecting) => callback([{ isIntersecting }]);
+      // A 470px board on an 800px screen, unless a test says otherwise.
+      intersect = (isIntersecting, intersectionRatio = isIntersecting ? 1 : 0, screen = 800) =>
+        callback([{ isIntersecting, intersectionRatio, boundingClientRect: { height: 470 }, rootBounds: { height: screen } }]);
     }
     observe() {}
     disconnect() {}
@@ -306,5 +308,35 @@ test('the last hit finishes shaking before the game loop stops', async (t) => {
   assert.equal(frame(520), 0);
   board.game.restart();
   assert.equal(frame(540), 1);
+  board.disconnectedCallback();
+});
+
+test('a run pauses once less than half of the board is on screen', async (t) => {
+  const { board, canvas, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  canvas.focus();
+  up();
+  frame(0);
+  frame(500);
+  intersect(true, 0.6);
+  assert.equal(state.paused, false, 'most of the board still shows');
+  intersect(true, 30 / 470);
+  assert.equal(state.paused, true, 'only the top 30px show');
+  board.disconnectedCallback();
+});
+
+test('a screen too short for half the board still plays with part of it off screen', async (t) => {
+  const { board, canvas, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true, 0.4, 200);
+  canvas.focus();
+  up();
+  frame(0);
+  frame(500);
+  assert.equal(state.paused, false, 'all that fits of the board shows');
+  assert.equal(state.player.row, START.row - 1);
+  intersect(true, 0.2, 200);
+  assert.equal(state.paused, true, 'half of what fits is not enough');
   board.disconnectedCallback();
 });
