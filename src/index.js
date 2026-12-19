@@ -2,6 +2,7 @@ import { createGame } from './game/game.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
+import { t } from './i18n/t.js';
 import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
@@ -92,7 +93,7 @@ class CrossToTheMess extends HTMLElement {
           view.hideOverlay();
           view.hideToast();
           const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-          view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
+          view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
         } else if (type === 'arrive') {
           view.hideToast();
         } else if (type === 'toast') {
@@ -114,7 +115,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
-          view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
+          view.showOverlay(t(data.title), t([...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }]), 'Run again');
         }
         syncLoop();
       },
@@ -123,13 +124,22 @@ class CrossToTheMess extends HTMLElement {
     view.pauseButton.addEventListener('click', () => game.pause());
 
     const renderer = createRenderer(view.canvas);
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let still = motion?.matches ?? false;
+    const onMotionChange = (event) => {
+      still = event.matches;
+      // Paused games have no animation frame scheduled.
+      renderer.draw(game.state, still);
+    };
+    motion?.addEventListener?.('change', onMotionChange);
+
     this.updateTheme = () => {
       const color = themeColor(this.getAttribute('theme'));
       this.style.setProperty('--accent', color);
       this.style.setProperty('--accent-text', themeTextColor(color));
       renderer.setAccent(color);
       // Also repaint when the animation loop is paused or finished.
-      renderer.draw(game.state);
+      renderer.draw(game.state, still);
     };
     this.updateTheme();
     const onStorage = (event) => {
@@ -141,7 +151,7 @@ class CrossToTheMess extends HTMLElement {
     window.addEventListener('storage', onStorage);
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
-      renderer.draw(game.state);
+      renderer.draw(game.state, still);
     });
 
     const input = {
@@ -154,7 +164,7 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Click the board, or Tab to it and press an arrow key, to start running';
+    const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
     view.prompt(prompt);
     announcer.handle('toast', prompt);
 
@@ -175,7 +185,7 @@ class CrossToTheMess extends HTMLElement {
       },
       draw: () => {
         if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
-        renderer.draw(game.state);
+        renderer.draw(game.state, still);
         view.hud(game.state);
       },
     });
@@ -194,13 +204,17 @@ class CrossToTheMess extends HTMLElement {
       else loop.stop();
     }
 
-    // A run pauses when the board scrolls off screen, so it can't carry on
-    // unseen when it scrolls back.
-    const observer = new IntersectionObserver((entries) => {
-      visible = entries[entries.length - 1].isIntersecting;
+    // A run pauses once less than half of the board is on screen, so it can't
+    // carry on unseen. On a screen too short to ever show half the board, ask
+    // for a little less than fits, so the game stays playable there.
+    const observer = new IntersectionObserver(([entry]) => {
+      const board = entry.boundingClientRect.height;
+      const screen = entry.rootBounds?.height ?? window.innerHeight;
+      const needed = Math.min(0.5, (0.9 * screen) / board);
+      visible = entry.isIntersecting && entry.intersectionRatio >= needed;
       if (!visible) game.pause();
       syncLoop();
-    });
+    }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
     observer.observe(view.canvas);
 
     const onVisibilityChange = () => {
@@ -229,6 +243,7 @@ class CrossToTheMess extends HTMLElement {
       loop.stop();
       unbind?.();
       unfit();
+      motion?.removeEventListener?.('change', onMotionChange);
       announcer.stop();
       view.destroy();
       synth.suspend();

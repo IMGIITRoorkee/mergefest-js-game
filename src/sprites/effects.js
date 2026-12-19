@@ -1,6 +1,7 @@
 import { circle, ellipse, box } from './shapes.js';
 import { drawStudent } from './student.js';
 import { themeTextColor } from '../ui/theme.js';
+import { t } from '../i18n/t.js';
 
 const FONT = 'Lato, "Helvetica Neue", Arial, sans-serif';
 const BANNER_GAP = 8; // px of clear space kept around the chips and the toast
@@ -85,15 +86,15 @@ export function drawSnack(ctx, kind, t) {
 
 // The student knocked flat after a hit, with stars going round their head.
 // `age` is seconds since the hit.
-export function drawKnocked(ctx, face, age) {
-  const squash = Math.min(1, age / 0.08);
+export function drawKnocked(ctx, face, age, still) {
+  const squash = still ? 1 : Math.min(1, age / 0.08);
   ctx.save();
-  ctx.rotate(Math.sin(age * 30) * 0.15 * Math.max(0, 1 - age * 4));
+  if (!still) ctx.rotate(Math.sin(age * 30) * 0.15 * Math.max(0, 1 - age * 4));
   ctx.scale(1 + 0.35 * squash, 1 - 0.55 * squash);
   drawStudent(ctx, face, 0);
   ctx.restore();
   for (let i = 0; i < 3; i++) {
-    const a = age * 7 + (i * Math.PI * 2) / 3;
+    const a = (still ? 0 : age * 7) + (i * Math.PI * 2) / 3;
     star(ctx, Math.cos(a) * 0.3, -0.3 + Math.sin(a) * 0.09, 0.08, i % 2 ? '#ffd36b' : '#fff3c4');
   }
 }
@@ -173,9 +174,10 @@ export function drawFx(ctx, T, f) {
     ctx.lineWidth = size * 0.3;
     ctx.strokeStyle = 'rgba(14,12,34,0.85)';
     const ty = y - k * 0.6 * T;
-    ctx.strokeText(f.text, x, ty);
+    const text = t(f.says);
+    ctx.strokeText(text, x, ty);
     ctx.fillStyle = f.big ? '#ffd36b' : '#fff';
-    ctx.fillText(f.text, x, ty);
+    ctx.fillText(text, x, ty);
   }
   ctx.restore();
 }
@@ -185,7 +187,8 @@ export function drawFx(ctx, T, f) {
 // chips, and the toast while it shows); the banner moves down until it clears
 // all of them.
 export function drawBanner(ctx, W, banner, accent, keepOut = []) {
-  const { age, text } = banner;
+  const { age } = banner;
+  const text = t(banner.says);
   const inK = Math.min(1, age / 0.3);
   const outK = Math.max(0, (age - 1.9) / 0.5);
   let size = Math.max(16, Math.min(26, W * 0.03));

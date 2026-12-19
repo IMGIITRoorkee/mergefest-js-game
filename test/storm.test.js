@@ -3,15 +3,18 @@ import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
 import { generateDay, hasRoute } from '../src/game/level.js';
 import { COLS, ROWS, STORM } from '../src/game/config.js';
-import { NIGHTS } from '../src/data/nights.js';
+import en from '../src/i18n/en.js';
+import { t as words } from '../src/i18n/t.js';
 import { createCuePicker } from '../src/audio/cue.js';
 import { createSynth } from '../src/audio/synth.js';
 import { litSpots, stormLight } from '../src/sprites/nights.js';
 import { createRenderer } from '../src/render.js';
+import { phrase } from '../src/ui/announcer.js';
 
 const DEMO = 12; // has a storm on day 4
 const FRAME = 1 / 60;
-const { says, jokes } = NIGHTS.find((n) => n.id === 'storm');
+const says = en['night.storm'];
+const jokes = en['joke.storm'];
 
 function stormGame(onEvent) {
   const game = createGame({ seed: DEMO, day: 4, onEvent });
@@ -62,9 +65,9 @@ test('the banner, the day message and the toast name the storm, and the toast ad
   game.state.level.closesAt = 10;
   events.length = 0;
   game.step(FRAME);
-  assert.ok(game.state.banner.text.endsWith(says));
-  assert.equal(events.find(([type]) => type === 'day')[1].says, says);
-  const toast = events.find(([type]) => type === 'toast')[1];
+  assert.ok(words(game.state.banner.says).endsWith(says));
+  assert.ok(phrase(...events.find(([type]) => type === 'day')).includes(says));
+  const toast = words(events.find(([type]) => type === 'toast')[1]);
   assert.ok(jokes.some((joke) => toast === `${says} ${joke}`), toast);
 });
 
@@ -151,13 +154,12 @@ function overlays(t, age, reduced) {
     return { getContext: () => ctx, width: 0, height: 0 };
   };
   globalThis.document = { createElement: fakeCanvas };
-  globalThis.window = { matchMedia: () => ({ matches: reduced }) };
-  t.after(() => ['document', 'window'].forEach((key) => delete globalThis[key]));
+  t.after(() => delete globalThis.document);
   const { state } = createGame({ seed: DEMO, day: 4 });
   state.level.storm.age = age;
   const renderer = createRenderer(fakeCanvas());
   renderer.resize({ width: 900, height: 500, dpr: 1 });
-  renderer.draw(state);
+  renderer.draw(state, reduced);
   return drawn;
 }
 

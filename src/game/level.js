@@ -87,7 +87,7 @@ function brewStorm(rng) {
   return {
     age: STORM.fade,
     gaps: Array.from({ length: 8 }, () => rng.range(...STORM.gap)),
-    joke: rng.pick(NIGHTS.find((n) => n.id === 'storm').jokes),
+    joke: rng.next(), // picks the line that follows the news of the storm
   };
 }
 
