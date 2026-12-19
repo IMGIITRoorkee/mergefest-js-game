@@ -73,9 +73,14 @@ async function mountBoard(t) {
   const frame = fakeFrames(t);
   let intersect;
   const canvas = new EventTarget();
+  const root = { activeElement: null };
+
+  canvas.getRootNode = () => root;
   canvas.getContext = () => null;
   canvas.setAttribute = () => {};
-  canvas.focus = () => {};
+  canvas.focus = () => {
+    root.activeElement = canvas;
+  };
   canvas.children = [];
   canvas.classList = { add() {}, remove() {}, toggle() {} };
   globalThis.window = new EventTarget();
@@ -123,13 +128,14 @@ function countDown(frame, from) {
 }
 
 test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
-  const { board, canvas, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
 
   intersect(false);
   assert.equal(up(), false);
   assert.equal(state.mode, 'ready');
   intersect(true);
+  canvas.focus();
   assert.equal(up(), true);
   assert.equal(state.mode, 'play');
   assert.equal(state.player.hop, 0);
@@ -143,9 +149,10 @@ test('scrolling off screen prevents moves and queued input until the board retur
 });
 
 test('scrolling the board away pauses the run, which counts down before carrying on', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   intersect(true);
+  canvas.focus();
   up();
   frame(0);
   frame(500);
@@ -175,12 +182,12 @@ test('scrolling the board away pauses the run, which counts down before carrying
 });
 
 test('losing the window pauses a run, but not before the first step or after it is over', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   intersect(true);
   window.dispatchEvent(new Event('blur'));
   assert.equal(state.paused, false, 'nothing to pause before the first step');
-
+  canvas.focus();
   up();
   document.activeElement = { tagName: 'IFRAME' };
   window.dispatchEvent(new Event('blur'));
@@ -204,9 +211,10 @@ test('losing the window pauses a run, but not before the first step or after it 
 });
 
 test('P, Esc, a hidden tab or a lost window during the countdown pauses again, and it restarts from 3', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   intersect(true);
+  canvas.focus();
   up();
   const ways = {
     P: () => press('KeyP'),
@@ -244,8 +252,9 @@ test('P, Esc, a hidden tab or a lost window during the countdown pauses again, a
 });
 
 test('scrolling off screen lets go of a held key, and coming back needs a fresh press', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
+
   function key(type) {
     const e = new Event(type, { cancelable: true });
     e.code = 'ArrowUp';
@@ -253,8 +262,10 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
   }
 
   intersect(true);
+  canvas.focus();
   key('keydown');
   assert.deepEqual(state.held, [0, -1]);
+
   intersect(false);
   assert.equal(state.held, null);
   intersect(true);
@@ -264,7 +275,8 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
   press('KeyP');
   countDown(frame, 0);
   key('keydown');
-  assert.deepEqual(state.held, [0, -1], 'a fresh press holds again');
+  assert.deepEqual(state.held, [0, -1], 'a fresh press should hold again');
+
   board.disconnectedCallback();
   assert.equal(state.held, null);
 });

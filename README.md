@@ -11,7 +11,7 @@ A tiny campus game for Channel i's 404 page. You're lost on campus and the mess 
 | Step forward | `↑` or `W` | Tap the board, or swipe up |
 | Step back or sideways | `↓` `←` `→` or `S` `A` `D` | Swipe that way |
 | Keep walking | Hold any of those keys | Keep your finger or mouse button down on the board to walk forward |
-| Pause | `P` or `Esc` | Switch to another tab |
+| Pause | `P` or `Esc` | Tap the pause button at the top of the board, or switch to another tab |
 
 Holding walks one step every 0.2 seconds, the same on every computer and whatever your key repeat settings are, so a long walk doesn't need a press for every step. A short press is still exactly one step, and tapping quickly is faster than holding. With two keys held the newest one wins, and when you let go of it you walk the other way again. Walking stops when you let go, when you are hit, when the day ends, when the game is paused and when the window loses focus. After any of those, let go of the key before holding it again. Holding against a tree or a building doesn't repeat the bump. Held steps count towards a rush the same as tapped ones.
 

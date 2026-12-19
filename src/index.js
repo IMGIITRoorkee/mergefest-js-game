@@ -86,8 +86,13 @@ class CrossToTheMess extends HTMLElement {
         if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
-          view.hideToast();
+          view.hidePrompt();
           view.hideOverlay();
+        } else if (type === 'restart') {
+          view.hideOverlay();
+          view.hideToast();
+          const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+          view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
         } else if (type === 'arrive') {
           view.hideToast();
         } else if (type === 'toast') {
@@ -95,6 +100,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'pause') {
           synth.suspend();
           view.count(0);
+          view.setPaused();
           view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
         } else if (type === 'countdown') {
           if (data === COUNTDOWN) {
@@ -113,6 +119,8 @@ class CrossToTheMess extends HTMLElement {
         syncLoop();
       },
     });
+
+    view.pauseButton.addEventListener('click', () => game.pause());
 
     const renderer = createRenderer(view.canvas);
     this.updateTheme = () => {
@@ -146,7 +154,7 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running';
+    const prompt = touch ? 'Swipe or tap to start running' : 'Click the board, or Tab to it and press an arrow key, to start running';
     view.prompt(prompt);
     announcer.handle('toast', prompt);
 

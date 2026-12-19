@@ -100,7 +100,7 @@ test('reaching the mess scores and starts the next day', () => {
   assert.equal(game.state.meal.bhawan, game.state.level.bhawan);
   run(game, WIN_PAUSE + 0.2);
   assert.equal(game.state.day, 2);
-  assert.equal(game.state.mode, 'play');
+  assert.equal(game.state.mode, 'ready');
   assert.equal(game.state.player.row, ROWS - 1);
   assert.ok(events.includes('day'));
 });
@@ -216,6 +216,81 @@ test('running out of lives ends the run', () => {
   }
   assert.equal(game.state.mode, 'over');
   assert.equal(over.title, 'Out of lives');
+});
+
+test('a new day waits for the first step', () => {
+  const game = createGame({ seed: 5 });
+  emptyBoard(game);
+  walkToTheTop(game);
+  run(game, WIN_PAUSE + 0.2);
+  assert.equal(game.state.day, 2);
+  assert.equal(game.state.mode, 'ready');
+  const lane = game.state.level.lanes.find((item) => item.speed > 0 && item.ents?.length);
+  assert.ok(lane, 'new day has moving traffic');
+  const before = lane.ents[0].x;
+  run(game, 2);
+  assert.equal(game.state.clock, 0);
+  assert.equal(game.state.mode, 'ready');
+  assert.notEqual(lane.ents[0].x, before);
+  game.move(0, -1);
+  run(game, 0.2);
+  assert.equal(game.state.mode, 'play');
+  assert.ok(game.state.clock > 0);
+});
+
+test('a restart waits for the first step', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type) => events.push(type) });
+  emptyBoard(game);
+  game.state.level.lanes[ROWS - 2] = {
+    type: 'path', kind: 'monkey', dir: 1, speed: 0,
+    ents: [{ x: START.col, len: 1, phase: 0, look: 0 }], tufts: [],
+  };
+  for (let i = 0; i < LIVES; i++) {
+    game.move(0, -1);
+    run(game, 2.5);
+  }
+  assert.equal(game.state.mode, 'over');
+  events.length = 0;
+  game.restart();
+  assert.equal(game.state.day, 1);
+  assert.equal(game.state.mode, 'ready');
+  assert.ok(events.includes('restart'));
+  assert.ok(!events.includes('start'));
+  run(game, 2);
+  assert.equal(game.state.clock, 0);
+  game.move(0, -1);
+  run(game, 0.2);
+  assert.ok(game.state.clock > 0);
+});
+
+test('pause does nothing while waiting to start', () => {
+  const game = createGame({ seed: 5 });
+  game.pause();
+  assert.equal(game.state.paused, false);
+});
+
+test('a press against the edge or a tree does not start the day', () => {
+  for (const day of [1, 2]) {
+    const events = [];
+    const game = createGame({ seed: 5, day, onEvent: (type) => events.push(type) });
+    emptyBoard(game);
+    game.move(0, 1); // off the bottom of the board
+    run(game, 2);
+    assert.equal(game.state.mode, 'ready');
+    assert.equal(game.state.clock, 0);
+    game.state.level.lanes[ROWS - 2] = { type: 'grass', trees: [START.col], blocks: [], tufts: [] };
+    game.move(0, -1); // into a tree
+    run(game, 2);
+    assert.equal(game.state.mode, 'ready');
+    assert.equal(game.state.clock, 0);
+    assert.ok(!events.includes('start'));
+    game.state.level.lanes[ROWS - 2].trees = [];
+    game.move(0, -1); // a real step starts it
+    run(game, 0.2);
+    assert.equal(game.state.mode, 'play');
+    assert.ok(game.state.clock > 0);
+  }
 });
 
 test('the mess shuts after its countdown, but the run goes on', () => {
@@ -340,6 +415,30 @@ test('nothing pauses before the first step or after the run is over', () => {
   game.state.mode = 'over';
   game.pause();
   assert.equal(game.state.paused, false);
+});
+
+test('pausing twice is one pause, and resuming when not paused does nothing', () => {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push(data === undefined ? type : `${type} ${data}`) });
+  game.resume();
+  game.start();
+  events.length = 0;
+  game.pause();
+  game.pause();
+  game.resume();
+  game.resume();
+  run(game, COUNTDOWN + 0.1);
+  assert.deepEqual(events, ['pause', 'countdown 3', 'countdown 2', 'countdown 1', 'resume']);
+  assert.equal(game.state.paused, false);
+});
+
+test('a restart after pausing comes back unpaused', () => {
+  const game = createGame({ seed: 5 });
+  game.start();
+  game.pause();
+  game.restart();
+  assert.equal(game.state.paused, false);
+  assert.equal(game.state.mode, 'ready'); // a restart waits for the first step
 });
 
 test('a high score carries over', () => {
