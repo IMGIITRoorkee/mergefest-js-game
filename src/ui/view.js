@@ -1,5 +1,5 @@
 import { timeText } from '../game/game.js';
-import { SOON } from '../game/config.js';
+import { SOON, LIVES} from '../game/config.js';
 import { t } from '../i18n/t.js';
 
 const CSS = `
@@ -110,6 +110,10 @@ export function createView(root) {
   let lastHud = '';
   let toastTimer = 0;
   let showing = ''; // the name of the toast's first message
+  const livesEl = $('lives');
+  if (livesEl) livesEl.innerHTML = '<i></i>'.repeat(LIVES);
+  const lifeDots = [...(livesEl?.children || [])];
+
 
   return {
     ...el,
@@ -149,9 +153,10 @@ export function createView(root) {
       closing.textContent = level.closed ? 'Mess closed: canteen' : `Mess closes in ${left}s`;
       closing.classList.toggle('soon', !level.closed && left <= SOON);
       closing.classList.toggle('shut', level.closed);
-      const lives = $('lives');
-      [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
-      lives.setAttribute('aria-label', `${state.lives} lives left`);
+
+      const shownLives = Math.max(0, Math.min(state.lives, LIVES));
+      lifeDots.forEach((dot, i) => dot.classList.toggle('on', i < shownLives));
+      livesEl?.setAttribute?.('aria-label', `${shownLives} ${shownLives === 1 ? 'life' : 'lives'} left`);
       $('score').textContent = state.score;
     },
 
