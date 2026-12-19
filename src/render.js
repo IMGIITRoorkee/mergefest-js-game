@@ -297,6 +297,9 @@ export function createRenderer(canvas) {
 
 
   return {
+    setAccent(color) {
+      accent = color;
+    },
     resize(next) {
       campusLevel = background = null;
       vehicles.clear();

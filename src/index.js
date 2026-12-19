@@ -35,14 +35,19 @@ function saveMuted(muted) {
 // Leave out both `seed` and `daily` for a new campus every visit,
 // and `theme` to follow the visitor's Channel i theme colour.
 class CrossToTheMess extends HTMLElement {
+  static get observedAttributes() {
+    return ['theme'];
+  }
+
+  attributeChangedCallback(name, oldValue, newValue) {
+    if (name === 'theme' && oldValue !== newValue) this.updateTheme?.();
+  }
+
   connectedCallback() {
     if (this.teardown) return;
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
     const announcer = createAnnouncer(view.announce);
-    const accent = themeColor(this.getAttribute('theme'));
-    this.style.setProperty('--accent', accent);
-    this.style.setProperty('--accent-text', themeTextColor(accent));
 
     let run = runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now());
     const crossings = [];
@@ -83,8 +88,13 @@ class CrossToTheMess extends HTMLElement {
         if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
-          view.hideToast();
+          view.hidePrompt();
           view.hideOverlay();
+        } else if (type === 'restart') {
+          view.hideOverlay();
+          view.hideToast();
+          const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+          view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
         } else if (type === 'arrive') {
           if (run.date) crossings.push(data);
           view.hideToast();
@@ -117,6 +127,22 @@ class CrossToTheMess extends HTMLElement {
     view.pauseButton.addEventListener('click', () => game.pause());
 
     const renderer = createRenderer(view.canvas);
+    this.updateTheme = () => {
+      const color = themeColor(this.getAttribute('theme'));
+      this.style.setProperty('--accent', color);
+      this.style.setProperty('--accent-text', themeTextColor(color));
+      renderer.setAccent(color);
+      // Also repaint when the animation loop is paused or finished.
+      renderer.draw(game.state);
+    };
+    this.updateTheme();
+    const onStorage = (event) => {
+      if ((event.key === 'selectedColor' || event.key === null) &&
+          !this.hasAttribute('theme') && event.storageArea === localStorage) {
+        this.updateTheme();
+      }
+    };
+    window.addEventListener('storage', onStorage);
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
       renderer.draw(game.state);
@@ -132,7 +158,7 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running';
+    const prompt = touch ? 'Swipe or tap to start running' : 'Click the board, or Tab to it and press an arrow key, to start running';
     view.prompt(prompt);
     announcer.handle('toast', prompt);
 
@@ -203,6 +229,8 @@ class CrossToTheMess extends HTMLElement {
 
     this.game = game;
     this.teardown = () => {
+      window.removeEventListener('storage', onStorage);
+      this.updateTheme = null;
       observer.disconnect();
       observer.takeRecords();
       loop.stop();

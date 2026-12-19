@@ -176,6 +176,14 @@ export function createView(root) {
       t.classList.add('on');
     },
 
+    hidePrompt() {
+      const t = $('toast');
+      if (t.textContent.startsWith('Press an arrow key') || t.textContent.startsWith('Swipe or tap to start')) {
+        clearTimeout(toastTimer);
+        t.classList.remove('on');
+      }
+    },
+
     toast(text) {
       this.prompt(text);
       toastTimer = setTimeout(this.hideToast, 2600);

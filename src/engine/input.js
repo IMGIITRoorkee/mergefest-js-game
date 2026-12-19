@@ -42,13 +42,20 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
   }
 
   function onKey(e) {
+    const active = surface.getRootNode().activeElement;
+    if (!active) return;
+
     if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
+
     const move = KEYS[e.code];
-    if (move) {
+
+    if (move && active === surface) {
       e.preventDefault();
       if (e.repeat) return;
+
       const was = down.indexOf(e.code);
       if (was >= 0) down.splice(was, 1); // its keyup was missed: a fresh press
+
       down.push(e.code);
       onMove(move[0], move[1]);
       report();
@@ -72,6 +79,7 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
   // Once it has started, moving the finger does not turn it into a swipe.
   let start = null;
   function onDown(e) {
+    surface.focus({ preventScroll: true });
     if (start && e.isPrimary === false) return; // a second finger
     endTouch(); // the lift of an earlier press never came
     start = { x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType, swiping: false, holding: false };
