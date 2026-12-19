@@ -8,6 +8,7 @@ import { fitCanvas } from './engine/canvas.js';
 import { themeColor, themeTextColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
+import { createNightSound } from './audio/night.js';
 import { loadBest, settleBest } from './best.js';
 import { COUNTDOWN } from './game/config.js';
 
@@ -48,10 +49,14 @@ class CrossToTheMess extends HTMLElement {
 
     const cues = createCuePicker({ muted: loadMuted() });
     const synth = createSynth();
+    const night = createNightSound(synth.audio);
     view.setMuted(cues.isMuted());
 
     const unlockAudio = () => {
-      if (!cues.isMuted()) synth.unlock();
+      if (!cues.isMuted()) {
+        synth.unlock();
+        syncNight();
+      }
     };
     window.addEventListener('keydown', unlockAudio);
     view.canvas.addEventListener('pointerdown', unlockAudio);
@@ -64,6 +69,7 @@ class CrossToTheMess extends HTMLElement {
       view.setMuted(next);
       if (next) synth.suspend();
       else synth.unlock();
+      syncNight();
       view.canvas.focus();
     });
 
@@ -79,6 +85,8 @@ class CrossToTheMess extends HTMLElement {
         announcer.handle(type, data);
         const cue = cues.pick(type, data, game.state, document.hidden || !visible);
         if (cue) synth.play(cue, data?.dir);
+        if (type === 'day') night.setEvent(game.state.level.night);
+        else if (type === 'over') night.setEvent(null);
 
         if (type === 'start') {
           view.hideToast();
@@ -166,6 +174,12 @@ class CrossToTheMess extends HTMLElement {
       }
       if (inView && !game.state.paused && !finalFrameReached()) loop.start();
       else loop.stop();
+      syncNight();
+    }
+
+    // The night sound plays only while the game is running, visible and not muted.
+    function syncNight() {
+      night.setActive(visible && !document.hidden && !game.state.paused && !cues.isMuted());
     }
 
     // A run pauses when the board scrolls off screen, so it can't carry on
@@ -204,6 +218,7 @@ class CrossToTheMess extends HTMLElement {
       announcer.stop();
       view.destroy();
       synth.suspend();
+      night.setActive(false);
       window.removeEventListener('keydown', unlockAudio);
       view.canvas.removeEventListener('pointerdown', unlockAudio);
       view.canvas.removeEventListener('touchstart', unlockAudio);

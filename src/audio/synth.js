@@ -171,5 +171,10 @@ export function createSynth() {
     SOUNDS[cue]?.(output);
   }
 
-  return { unlock, suspend, silence, play };
+  // Lets other audio files (night.js) share this context and volume.
+  function audio() {
+    return ctx ? { ctx, out: master } : null;
+  }
+
+  return { unlock, suspend, silence, play, audio };
 }
