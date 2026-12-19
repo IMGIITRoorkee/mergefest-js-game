@@ -95,6 +95,7 @@ class CrossToTheMess extends HTMLElement {
           view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
         } else if (type === 'arrive') {
           view.hideToast();
+          renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
           view.toast(data);
         } else if (type === 'pause') {
@@ -141,6 +142,7 @@ class CrossToTheMess extends HTMLElement {
     window.addEventListener('storage', onStorage);
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
+      if (game.state.meal) renderer.setKeepOut(view.keepOutRects());
       renderer.draw(game.state);
     });
 

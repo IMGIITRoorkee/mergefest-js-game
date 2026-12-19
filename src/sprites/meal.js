@@ -325,18 +325,23 @@ export function drawPlate(ctx, dish, eaten) {
   cups.forEach(([name, ...options], i) => PARTS[name][2](ctx, 0.3 + i * 0.16, 0, left, ...options));
 }
 
-// The student, the table and the food. `el` is seconds since arriving,
-// `total` how long dinner lasts, `from` where the student stood ({x, y} in
-// tiles), `still` true when the visitor prefers reduced motion, `meal` the
-// game's meal ({ place, menu }).
-export function drawDinner(ctx, T, cols, el, total, from, still, meal) {
-  const { place } = meal;
-  const dish = dishFor(meal);
-  const spot = dinnerSpot(cols, place);
+export function dinnerPosition(spot, from, el, still) {
   const walk = still ? 1 : ease(Math.min(1, el / WALK));
-  const sx = from.x + (spot.x - from.x) * walk;
-  const sy = from.y + (spot.seatY - from.y) * walk;
-  const seated = walk >= 1;
+  const dx = spot.x - from.x;
+  const dy = spot.seatY - from.y;
+  return {
+    x: from.x + dx * walk,
+    y: from.y + dy * walk,
+    face: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : 2,
+    seated: walk >= 1,
+  };
+}
+
+// The student, the table and the food. `el` is seconds since arriving,
+// `total` how long dinner lasts, `still` true for reduced motion.
+export function drawDinner(ctx, T, spot, el, total, student, still, meal) {
+  const dish = dishFor(meal);
+  const { x: sx, y: sy, face, seated } = student;
   const eating = seated ? Math.max(0, el - WALK) / (total - WALK) : 0;
 
   if (seated) {
@@ -346,8 +351,6 @@ export function drawDinner(ctx, T, cols, el, total, from, still, meal) {
       drawStudent(ctx, 2, bob);
     });
   } else {
-    const sideways = Math.abs(spot.x - from.x) > Math.abs(spot.seatY - from.y);
-    const face = sideways ? (spot.x > from.x ? 1 : 3) : 2;
     inTiles(ctx, T, sx, sy, () => drawStudent(ctx, face, Math.abs(Math.sin(el * 14)) * 0.08));
   }
 
@@ -481,16 +484,15 @@ function bubble(ctx, x0, y, text, size, edge) {
 // The words over the scene: the menu in a speech bubble, the points
 // floating up, and a "yum!" now and then. Drawn after the night lighting so
 // they stay crisp.
-export function drawDinnerText(ctx, T, cols, el, meal, still) {
+export function drawDinnerText(ctx, T, spot, el, meal, still, edge) {
   if (el < WALK) return;
-  const spot = dinnerSpot(cols, meal.place);
   const size = Math.max(12, Math.min(22, T * 0.24));
   const k = el - WALK;
   ctx.save();
 
   const appear = still ? 1 : Math.min(1, k / 0.25);
   ctx.globalAlpha = appear;
-  bubble(ctx, (spot.x + 0.22) * T, (spot.seatY - 0.22) * T - (1 - appear) * 6, meal.place === 'canteen' ? `${cap(meal.menu)} it is.` : `${cap(meal.menu)}!`, size, cols * T);
+  bubble(ctx, (spot.x + 0.22) * T, (spot.seatY - 0.22) * T - (1 - appear) * 6, meal.place === 'canteen' ? `${cap(meal.menu)} it is.` : `${cap(meal.menu)}!`, size, edge);
 
   ctx.lineWidth = size * 0.28;
   ctx.lineJoin = 'round';
