@@ -387,11 +387,14 @@ test('the crowd and snacks send the same events as on any other day', () => {
   const { level, player } = game.state;
   const row = level.lanes.findIndex((lane) => lane.kind === 'crowd');
   level.lanes[row + 1].ents = [];
-  level.lanes[row].ents = [{ ...level.lanes[row].ents[0], x: player.col }];
+  const crowd = { ...level.lanes[row].ents[0], x: player.col };
+  level.lanes[row].ents = [];
   level.lanes[row].snacks = [{ col: player.col, kind: 'samosa' }];
   Object.assign(player, { row: row + 1, fromRow: row + 1 });
   game.state.lives = 1;
   game.move(0, -1);
+  run(game, HOP_TIME);
+  level.lanes[row].ents.push(crowd);
   run(game, 0.2);
   const cues = createCuePicker();
   assert.deepEqual(of('snack').map((data) => cues.pick('snack', data, { mode: 'play' })), ['crunch']);
