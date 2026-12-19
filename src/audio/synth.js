@@ -160,5 +160,10 @@ export function createSynth() {
     if (fn) fn();
   }
 
-  return { unlock, suspend, play };
+   // Lets other audio files (night.js) share this context and volume.
+  function audio() {
+    return ctx ? { ctx, out: master } : null;
+  }
+
+  return { unlock, suspend, play, audio };
 }
