@@ -12,6 +12,7 @@ function emptyBoard(game) {
     if (lane.ents) lane.ents = [];
     if (lane.snacks) lane.snacks = [];
     if (lane.trees) lane.trees = [];
+    if (lane.blocks) lane.blocks = [];
   }
 }
 
@@ -254,6 +255,7 @@ test('a new day waits for the first step', () => {
   assert.equal(game.state.clock, 0);
   assert.equal(game.state.mode, 'ready');
   assert.notEqual(lane.ents[0].x, before);
+  for (const l of game.state.level.lanes) if (l.blocks) l.blocks = [];
   game.move(0, -1);
   run(game, 0.2);
   assert.equal(game.state.mode, 'play');
