@@ -66,14 +66,20 @@ to a `<style>` element, which only works if the policy allows inline styles.
 
 Keep a normal "Back to home" link on the page too; not everyone who lands there wants to play. `index.html` in this repo is a complete example 404 page.
 
-The element takes two optional attributes:
+The element takes three optional attributes:
 
 - `seed`: the same seed always builds the same campus, which helps when you report or fix a bug.
+- `daily`: everyone gets the same campus until midnight in India (Asia/Kolkata). A positive finite `seed` takes priority. Leave both out for a random campus.
 - `theme`: one of Channel i's theme names (`violet`, `blue`, `teal`, `red`, ...). Leave it out and the game uses the theme the visitor picked in Channel i settings, or violet.
 
 ```html
 <cross-to-the-mess seed="42" theme="blue"></cross-to-the-mess>
+<cross-to-the-mess daily></cross-to-the-mess>
 ```
+
+On the example page or a PR preview, follow **Daily Challenge** or append `?daily` to the URL. When embedding the game, set `daily` before loading the script.
+
+Try as many times as you like. A run keeps its original date even past midnight. **Run again** checks the date in India for the next attempt. On game over, **Copy result** shares the score and completed crossings as plain text. If the browser blocks clipboard access, select the result and copy it manually. Custom seeds disable daily sharing.
 
 The game fills the width you give it. Set its board height with the `--board-height` CSS variable; the example page uses 70% of the screen width and most of its height:
 

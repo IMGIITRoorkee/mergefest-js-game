@@ -23,7 +23,7 @@ import { CANTEEN } from '../data/menus.js';
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
 export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
-  const rng = createRng(seed ^ 0x5bd1e995);
+  let rng = createRng(seed ^ 0x5bd1e995);
   const state = {
     mode: 'ready',
     paused: false,
@@ -65,7 +65,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (!announced) emitDay();
   }
 
-  function restart() {
+  function restart(dailySeed) {
+    // Replay the moving hazards from the same random stream too.
+    if (dailySeed !== undefined) rng = createRng(dailySeed ^ 0x5bd1e995);
     Object.assign(state, {
       mode: 'ready',
       paused: false,
@@ -73,7 +75,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       day: 1,
       lives: LIVES,
       score: 0,
-      level: generateDay(1, rng.int(1, 2147483646)),
+      level: generateDay(1, dailySeed ?? rng.int(1, 2147483646)),
       player: newPlayer(),
       clock: 0,
       safe: 0,

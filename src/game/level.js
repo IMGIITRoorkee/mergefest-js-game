@@ -96,10 +96,14 @@ function brewStorm(rng) {
 // generator's first number moves only a little from one day to the next, and
 // events would come in runs.
 function nightRng(day, seed) {
-  let h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
+  const h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
+  return createRng(mixSeed(h));
+}
+
+export function mixSeed(h) {
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  return createRng((h ^ (h >>> 16)) >>> 0);
+  return (h ^ (h >>> 16)) >>> 0;
 }
 
 function pickNight(day, seed, rng) {

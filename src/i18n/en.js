@@ -125,6 +125,14 @@ export default {
   chaiLate: 'Chai!',
   life: '+1 life',
 
+  // Daily challenge results and clipboard feedback.
+  dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
+  'meal.mess': '🍛 Mess',
+  'meal.canteen': '🍜 Canteen',
+  noCrossings: 'No completed crossings.',
+  copied: 'Copied',
+  copyFailed: 'Copy failed. Copy manually.',
+
   // Shown until the first move of a run. The board has the keys after a restart.
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
   'start.keys': 'Press an arrow key to start running',

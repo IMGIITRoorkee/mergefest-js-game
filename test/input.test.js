@@ -57,6 +57,21 @@ function key(type, code, props = {}) {
 const down = (code, props) => key('keydown', code, props);
 const up = (code, props) => key('keyup', code, props);
 
+test('optional direction buttons move once per press and stop after unbinding', (t) => {
+  const button = Object.assign(new EventTarget(), { dataset: { move: '0,-1' } });
+  const { log, unbind } = setup(t, { buttons: [button] });
+  const click = detail => button.dispatchEvent(Object.assign(new Event('click'), { detail }));
+  button.dispatchEvent(new Event('pointerdown'));
+  click(1);
+  assert.deepEqual(log, [['move', 0, -1]]);
+  click(0);
+  assert.equal(log.length, 2);
+  unbind();
+  button.dispatchEvent(new Event('pointerdown'));
+  click(0);
+  assert.equal(log.length, 2);
+});
+
 test('arrow keys do not move the player when the game is not focused', (t) => {
   const { log, surface } = setup(t);
   surface.blur();

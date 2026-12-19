@@ -69,7 +69,7 @@ test('stopping during a step draws the final state without queuing another frame
 
 // Importing index.js registers the element once. Each test mounts a fresh board.
 let Board;
-async function mountBoard(t) {
+async function mountBoard(t, daily = false) {
   const frame = fakeFrames(t);
   let intersect;
   const canvas = new EventTarget();
@@ -88,6 +88,7 @@ async function mountBoard(t) {
   globalThis.HTMLElement = class {
     style = { setProperty() {} };
     getAttribute(name) { return name === 'seed' ? '40' : null; }
+    hasAttribute(name) { return this.getAttribute(name) !== null; }
   };
   globalThis.customElements = { get() {}, define(name, element) { Board = element; } };
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
@@ -109,10 +110,58 @@ async function mountBoard(t) {
 
   await import('../src/index.js');
   const board = new Board();
-  board.shadowRoot = { querySelector: () => canvas };
+  const elements = new Map();
+  if (daily) {
+    board.getAttribute = name => name === 'daily' ? '' : null;
+    for (const key of ['result', 'overlay-btn', 'copy']) {
+      elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {} }));
+    }
+  }
+  board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas };
   board.connectedCallback();
   return { board, canvas, frame, intersect };
 }
+
+test('daily retries reset crossings and only a new attempt changes the date', async (t) => {
+  const midnight = Date.parse('2026-12-16T18:30:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: midnight - 1 });
+  const { board } = await mountBoard(t, true);
+  const { state } = board.game;
+  const seed = state.level.seed;
+  const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
+  const retry = () => get('overlay-btn').dispatchEvent(new Event('click'));
+  function lose() {
+    assert.equal(state.mode, 'ready');
+    // The path ahead can be blocked, but the starting row is clear.
+    board.game.move(1, 0);
+    assert.equal(state.mode, 'play');
+    state.lives = 1;
+    // The first tick still checks the row the player is hopping from.
+    state.level.lanes[state.player.fromRow] = {
+      type: 'road', kind: 'cycle', dir: 1, speed: 0,
+      ents: [{ x: state.player.fromCol, len: 1, phase: 0 }],
+    };
+    board.game.step(1 / 60);
+    assert.equal(state.mode, 'over');
+  }
+  board.game.start();
+  state.player.row = 1;
+  state.clock = 9;
+  board.game.move(0, -1);
+  for (let i = 0; i < 600 && state.mode === 'won'; i++) board.game.step(1 / 60);
+  lose();
+  assert.match(get('result').textContent, /🍛 Mess 0:09$/);
+  retry();
+  assert.equal(state.level.seed, seed);
+  t.mock.timers.tick(1);
+  lose();
+  assert.equal(state.level.seed, seed);
+  assert.match(get('result').textContent, /2026-12-16\nDay 1 .*\nNo completed crossings\./);
+  retry();
+  assert.notEqual(state.level.seed, seed);
+  assert.equal(get('copy').hidden, true);
+  board.disconnectedCallback();
+});
 
 function press(code) {
   const key = new Event('keydown', { cancelable: true });

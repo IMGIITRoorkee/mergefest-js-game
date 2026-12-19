@@ -19,7 +19,22 @@ function isTyping(el) {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
-export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, onPause }) {
+// Group listeners by lifetime so hiding the board or removing the element
+// releases the entire group, including any still-held input handlers.
+export function listeners() {
+  const cleanups = [];
+  return {
+    on(target, type, handler, options) {
+      target.addEventListener(type, handler, options);
+      cleanups.push(() => target.removeEventListener(type, handler, options));
+    },
+    off() {
+      for (const remove of cleanups) remove();
+    },
+  };
+}
+
+export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   // The direction keys that are down, oldest first. Keys are kept by their
   // code, so ArrowUp and W together are two keys that mean the same way.
   const down = [];
@@ -128,51 +143,46 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
     if (start && start.type !== 'mouse') e.preventDefault();
   }
 
-  // Buttons move on pointerdown, so a tap feels instant. The click that follows
-  // a tap is ignored; only a keyboard click (detail 0) moves again.
-  const buttonHandlers = buttons.map((button) => {
-    const [dc, dr] = button.dataset.move.split(',').map(Number);
-    const down = (e) => {
-      e.preventDefault();
-      onMove(dc, dr);
-    };
-    const click = (e) => {
-      if (e.detail === 0) onMove(dc, dr);
-    };
-    button.addEventListener('pointerdown', down);
-    button.addEventListener('click', click);
-    return { button, down, click };
-  });
-
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKeyUp);
+  const { on, off } = listeners();
+  on(window, 'keydown', onKey);
+  on(window, 'keyup', onKeyUp);
   const blur = () => {
     releaseAll(); // a key let go in another window never sends its keyup
     endTouch();
   };
-  window.addEventListener('blur', blur);
-  surface.addEventListener('pointerdown', onDown);
-  surface.addEventListener('pointermove', onPointerMove);
-  surface.addEventListener('pointerup', onUp);
-  surface.addEventListener('pointercancel', endTouch);
-  surface.addEventListener('lostpointercapture', endTouch);
-  surface.addEventListener('contextmenu', onContextMenu);
+  on(window, 'blur', blur);
+  on(surface, 'pointerdown', onDown);
+  on(surface, 'pointermove', onPointerMove);
+  on(surface, 'pointerup', onUp);
+  on(surface, 'pointercancel', endTouch);
+  on(surface, 'lostpointercapture', endTouch);
+  on(surface, 'contextmenu', onContextMenu);
 
   return () => {
-    window.removeEventListener('keydown', onKey);
-    window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('blur', blur);
-    releaseAll();
-    endTouch();
-    surface.removeEventListener('pointerdown', onDown);
-    surface.removeEventListener('pointermove', onPointerMove);
-    surface.removeEventListener('pointerup', onUp);
-    surface.removeEventListener('pointercancel', endTouch);
-    surface.removeEventListener('lostpointercapture', endTouch);
-    surface.removeEventListener('contextmenu', onContextMenu);
-    for (const { button, down, click } of buttonHandlers) {
-      button.removeEventListener('pointerdown', down);
-      button.removeEventListener('click', click);
-    }
+    off();
+    blur();
+  };
+}
+
+// Optional direction buttons are separate so canvas-only games omit their handlers.
+export function bindInput(options) {
+  const unbind = bindBoard(options);
+  const { buttons = [], onMove } = options;
+  // Buttons move on pointerdown, so a tap feels instant. The click that follows
+  // a tap is ignored; only a keyboard click (detail 0) moves again.
+  const { on, off } = listeners();
+  for (const button of buttons) {
+    const [dc, dr] = button.dataset.move.split(',').map(Number);
+    on(button, 'pointerdown', (e) => {
+      e.preventDefault();
+      onMove(dc, dr);
+    });
+    on(button, 'click', (e) => {
+      if (e.detail === 0) onMove(dc, dr);
+    });
+  }
+  return () => {
+    unbind();
+    off();
   };
 }
