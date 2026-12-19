@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, timeText, rushMeter } from '../src/game/game.js';
-import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
+import { COLS, ROWS, LIVES, START, MESS_COUNTER, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import en from '../src/i18n/en.js';
 import { t } from '../src/i18n/t.js';
@@ -17,6 +17,15 @@ function emptyBoard(game) {
 
 function run(game, seconds) {
   for (let t = 0; t < seconds; t += 1 / 60) game.step(1 / 60);
+}
+
+function entryGame(col, closed = false) {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push({ type, data }) });
+  emptyBoard(game);
+  game.state.level.closed = closed;
+  Object.assign(game.state.player, { col, row: 1, fromCol: col, fromRow: 1, hop: 1 });
+  return { game, events };
 }
 
 test('the first move starts the game', () => {
@@ -104,6 +113,45 @@ test('reaching the mess scores and starts the next day', () => {
   assert.equal(game.state.mode, 'ready');
   assert.equal(game.state.player.row, ROWS - 1);
   assert.ok(events.includes('day'));
+});
+
+test('only the three mess doorway tiles give mess dinner before closing', () => {
+  for (let col = MESS_COUNTER - 3; col < MESS_COUNTER; col++) {
+    const { game } = entryGame(col);
+    game.move(0, -1);
+    assert.equal(game.state.mode, 'won', `door tile ${col} admits the student`);
+    assert.equal(game.state.meal.place, 'mess', `door tile ${col} gives mess dinner`);
+  }
+});
+
+test('the canteen counter is open before and after the mess shuts', () => {
+  for (const closed of [false, true]) {
+    for (let col = MESS_COUNTER; col < MESS_COUNTER + 3; col++) {
+      const { game } = entryGame(col, closed);
+      game.move(0, -1);
+      assert.equal(game.state.mode, 'won', `counter tile ${col} is open when closed=${closed}`);
+      assert.equal(game.state.meal.place, 'canteen');
+      assert.equal(game.state.meal.bonus, DINNER.canteen);
+    }
+  }
+});
+
+test('the closed mess doorway bumps with its own message', () => {
+  const { game, events } = entryGame(MESS_COUNTER - 2, true);
+  game.move(0, -1);
+  assert.equal(game.state.mode, 'ready');
+  assert.equal(game.state.player.row, 1);
+  assert.equal(events.find((e) => e.type === 'bump')?.data, 'messDoorClosed');
+  assert.equal(t(events.find((e) => e.type === 'toast')?.data), en['bump.messDoorClosed']);
+});
+
+test('the rest of the mess wall blocks entry with its own message', () => {
+  const { game, events } = entryGame(COLS - 2);
+  game.move(0, -1);
+  assert.equal(game.state.mode, 'ready');
+  assert.equal(game.state.player.row, 1);
+  assert.equal(events.find((e) => e.type === 'bump')?.data, 'messWall');
+  assert.equal(t(events.find((e) => e.type === 'toast')?.data), en['bump.messWall']);
 });
 
 function stepFrames(game, frames) {
@@ -315,8 +363,16 @@ test('the stopwatch reads minutes and seconds', () => {
   assert.equal(timeText(62), '1:02');
 });
 
-function walkToTheTop(game) {
+function walkToTheTop(game, targetCol = START.col) {
   for (const lane of game.state.level.lanes) if (lane.blocks) lane.blocks = [];
+  while (game.state.player.col < targetCol) {
+    game.move(1, 0);
+    run(game, 0.15);
+  }
+  while (game.state.player.col > targetCol) {
+    game.move(-1, 0);
+    run(game, 0.15);
+  }
   for (let i = 0; i < ROWS - 1; i++) {
     game.move(0, -1);
     run(game, 0.15);
@@ -334,7 +390,7 @@ test('in time, dinner is in the mess; too late, it is the canteen', () => {
   emptyBoard(late);
   late.start();
   run(late, CLOSES_IN.early + 1);
-  walkToTheTop(late);
+  walkToTheTop(late, MESS_COUNTER);
   assert.equal(late.state.mode, 'won');
   assert.equal(late.state.meal.place, 'canteen');
   assert.equal(late.state.meal.bonus, DINNER.canteen);

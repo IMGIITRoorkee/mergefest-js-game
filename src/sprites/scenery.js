@@ -1,5 +1,5 @@
 import { circle, ellipse, box } from './shapes.js';
-import { COLS } from '../game/config.js';
+import { COLS, MESS_COUNTER } from '../game/config.js';
 import { fitText, drawStart, drawLbs, drawField } from './places.js';
 
 // Lanes, trees, lamps and the mess. Ground functions draw in pixels
@@ -106,8 +106,9 @@ function drawMess(ctx, T, level) {
   fitText(ctx, sign, T * 2.7, Math.round(T * 0.26), 800);
   ctx.fillText(sign, T * (mid + 0.5), T * 0.31);
 
-  box(ctx, T * (mid - 0.15), T * 0.54, T * 1.3, T * 0.46, T * 0.1, '#4a1f16');
-  box(ctx, T * (mid - 0.07), T * 0.6, T * 1.14, T * 0.4, T * 0.08, closed || dark ? '#2a2026' : '#ffcf7a');
+  const doorX = MESS_COUNTER - 3;
+  box(ctx, T * doorX, T * 0.54, T * 3, T * 0.46, T * 0.1, '#4a1f16');
+  box(ctx, T * (doorX + 0.08), T * 0.6, T * 2.84, T * 0.4, T * 0.08, closed || dark ? '#2a2026' : '#ffcf7a');
   if (closed) {
     ctx.save();
     ctx.translate(T * (mid + 0.5), T * 0.78);

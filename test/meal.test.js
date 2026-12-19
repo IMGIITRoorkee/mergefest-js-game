@@ -4,7 +4,7 @@ import { MENUS, CANTEEN } from '../src/data/menus.js';
 import { PARTS, PLATES, dishFor, drawPlate, drawDinner } from '../src/sprites/meal.js';
 import { generateDay } from '../src/game/level.js';
 import { createGame } from '../src/game/game.js';
-import { ROWS, CLOSES_IN } from '../src/game/config.js';
+import { ROWS, CLOSES_IN, MESS_COUNTER } from '../src/game/config.js';
 
 // A canvas that draws nothing, but remembers the colours it was given.
 function fakeContext() {
@@ -49,7 +49,8 @@ test('the spoon is only used for food you eat with one', () => {
   const SPOON = '#8f97a3';
   for (const [place, dish] of dishes) {
     const { ctx, colours } = fakeContext();
-    drawDinner(ctx, 40, 15, 1.5, 5, { x: 7.5, y: 1.08 }, false, { place, menu: dish.name });
+    const fromX = place === 'canteen' ? MESS_COUNTER + 1.5 : MESS_COUNTER - 1.5;
+    drawDinner(ctx, 40, 15, 1.5, 5, { x: fromX, y: 1.08 }, false, { place, menu: dish.name });
     assert.equal(colours.has(SPOON), !dish.hands, dish.name);
   }
   assert.ok(dishes.some(([, d]) => d.hands) && dishes.some(([, d]) => !d.hands));
@@ -72,6 +73,8 @@ test('the same seed still serves the same dinners', () => {
     const game = createGame({ seed: Number(seed) });
     for (const lane of game.state.level.lanes) for (const key of ['ents', 'snacks', 'trees', 'blocks']) if (lane[key]) lane[key] = [];
     game.start();
+    game.state.player.col = MESS_COUNTER;
+    game.state.player.fromCol = MESS_COUNTER;
     for (let t = 0; t < CLOSES_IN.early + 1; t += 1 / 60) game.step(1 / 60);
     for (let i = 0; i < ROWS - 1; i++) {
       game.move(0, -1);

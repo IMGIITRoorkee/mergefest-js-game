@@ -4,6 +4,11 @@ export const COLS = 15;
 export const ROWS = ROUTE.length; // row 0 is the mess, the last row is the start
 export const START = { col: Math.floor(COLS / 2), row: ROWS - 1 };
 
+// Three tiles form the mess doorway, followed by the three-tile canteen
+// counter. The canteen is open all day as an alternative to the mess.
+const MESS_MID = Math.floor(COLS / 2);
+export const MESS_COUNTER = MESS_MID + 2;
+
 export const LIVES = 3;
 export const HOP_TIME = 0.11; // seconds for one step
 export const HOLD_STEP = 0.2; // seconds between steps while a key is held, the same on every computer
