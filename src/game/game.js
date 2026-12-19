@@ -25,19 +25,21 @@ import { CANTEEN } from '../data/menus.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
-export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
+// Race supplies its tick rules while the run owns the campus and shared clock.
+export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}, createRaceRules) {
   let dinnerRng = createRng(seed ^ 0x5bd1e995);
   let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
-    ...newRun(day, seed),
+    ...newWorld(day, seed),
     best,
-    held: null,
-    holdT: 0,
-    holdLock: false,
-    blocked: null,
+    ...(!createRaceRules && newStudent()),
     banner: null,
   };
-  const emit = (type, data) => onEvent(type, data);
+  const students = createRaceRules ? [newStudent(), newStudent()] : [state];
+  const emit = (type, data, student) => {
+    if (race && student) onEvent(type, data, students.indexOf(student) + 1);
+    else onEvent(type, data);
+  };
   let lastTick = Math.ceil(state.level.closesAt);
   let announced = false; // has a `day` event gone out yet?
 
@@ -58,8 +60,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     // Replay the moving hazards from the same random stream too.
     if (dailySeed !== undefined) dinnerRng = createRng(dailySeed ^ 0x5bd1e995);
     rng = dinnerRng;
-    Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646)));
-    stopHold(state);
+    Object.assign(state, newWorld(race ? state.day : 1, dailySeed ?? rng.int(1, 2147483646)));
+    for (const student of students) {
+      const holdLock = Boolean(student.held) || student.holdLock;
+      Object.assign(student, newStudent(), { holdLock });
+    }
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
     emit('restart');
@@ -71,8 +76,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
     state.countdown = 0;
-    state.queued = null;
-    stopHold(state);
+    race?.clearInputs();
+    for (const student of students) {
+      student.queued = null;
+      stopHold(student);
+    }
     emit('pause');
   }
 
@@ -195,8 +203,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const { area } = state.level.lanes[row];
     Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0, slide });
     if (!slide) emit('hop'); // one per step taken; feet stay down in a slide
-    if (row === 0) arrive(student);
-    else if (area && area !== from) emit('area', area);
+    if (row === 0) {
+      if (!race) arrive(student);
+    } else if (area && area !== from) emit('area', area);
     return 'moved';
   }
 
@@ -273,7 +282,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
     addFx('sparkle', col + 0.5, row + 0.5, { kind });
     addFx('text', col + 0.5, row - 0.1, { says: { id, points: got.points }, big: true });
-    emit('snack', got);
+    emit('snack', got, student);
   }
 
   // What sets this run apart: a morning, a night event, or nothing.
@@ -300,7 +309,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     gain(student, student.player.col, 0);
     const { level } = state;
     const late = level.closed;
-    const bonus = late ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
+    const bonus = dinnerBonus(state);
     student.score += bonus;
     state.mode = 'won';
     stopHold(student);
@@ -331,7 +340,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
     const news = [];
-    if (special()) news.push({ id: `night.${special()}` });
+    const night = special();
+    if (night) news.push({ id: `night.${night}` });
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
     if (news.length) emit('toast', news);
@@ -355,9 +365,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     student.shake = 0.35;
     student.rush = noRush();
     addFx('bonk', p.col + 0.5, p.row + 0.5);
-    emit('hit', kind);
-    if (student.lives <= 0) return end(student, says);
-    emit('toast', [says, { id: 'back', place: state.level.start }]);
+    emit('hit', kind, student);
+    if (student.lives > 0) emit('toast', [says, { id: 'back', place: state.level.start }], student);
+    else if (!race) end(student, says);
   }
 
   // After a hit the student lies flat for a moment, then goes back to the start.
@@ -391,7 +401,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
   }
 
-  function stepWorld(dt, students) {
+  function stepWorld(dt) {
     advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
       if (students.some(s => Math.abs(row - s.player.row) <= 4)) emit('wake');
     });
@@ -455,7 +465,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
     if (landed) {
       gain(student, p.col, p.row);
-      eatSnack(student, lane, p.col, p.row);
+      if (race) {
+        if (race.land(student, lane, p)) return;
+      } else eatSnack(student, lane, p.col, p.row);
       slip(student);
       if (p.hop === 1 && student.queued) {
         const [dc, dr] = student.queued;
@@ -473,19 +485,50 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
   }
 
-  // In solo mode the existing state doubles as the student record. Preserve
-  // its public fields and route the same controls through the student rules.
+  function step(dt) {
+    if (state.paused) return;
+    if (state.countdown > 0) return countDown(dt);
+    stepWorld(dt);
+    if (race && state.mode === 'play') return race.step(dt);
+    for (const student of students) stepStudent(student, dt);
+    if (state.mode === 'won' && state.wait <= 0) nextDay();
+  }
+
+  const race = createRaceRules?.({
+    state, students, start, restart, move, hold, emit, stopHold, stepStudent, eatSnack,
+  });
+
+  // In solo mode the existing state doubles as the student record.
   return {
-    state, start, restart, pause, resume,
-    move: (dc, dr) => move(state, dc, dr),
-    hold: (dc, dr) => hold(state, dc, dr),
-    step: (dt) => {
-      if (state.paused) return;
-      if (state.countdown > 0) return countDown(dt);
-      stepWorld(dt, [state]);
-      stepStudent(state, dt);
-      if (state.mode === 'won' && state.wait <= 0) nextDay();
-    },
+    state, pause, resume, step,
+    start: race?.start ?? start,
+    restart: race?.restart ?? restart,
+    move: race?.move ?? move.bind(null, state),
+    hold: race?.hold ?? hold.bind(null, state),
+  };
+}
+
+export function dinnerBonus({ level, clock }) {
+  return level.closed ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - clock) * DINNER.perSecond);
+}
+
+function newStudent() {
+  return {
+    player: newPlayer(),
+    lives: LIVES,
+    score: 0,
+    safe: 0,
+    furthest: START.row,
+    queued: null,
+    held: null,
+    holdT: 0,
+    holdLock: false,
+    blocked: null,
+    hurt: 0,
+    hurtAt: null,
+    shake: 0,
+    bumpWait: 0,
+    rush: noRush(),
   };
 }
 
@@ -493,20 +536,17 @@ function noRush(at = -9) {
   return { streak: 0, mult: 1, at };
 }
 
-// What a run starts with, the first one and every "Run again".
-function newRun(day, seed) {
+function newWorld(day, seed) {
   return {
-    ...newDay(),
+    mode: 'ready',
     paused: false,
     countdown: 0,
     day,
-    lives: LIVES,
-    score: 0,
     level: generateDay(day, seed),
-    hurt: 0,
-    hurtAt: null,
-    shake: 0,
-    bumpWait: 0,
+    clock: 0,
+    wait: 0,
+    meal: null,
+    fx: [],
   };
 }
 
