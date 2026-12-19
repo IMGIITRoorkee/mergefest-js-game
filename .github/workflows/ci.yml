@@ -28,6 +28,33 @@ jobs:
       - run: npm run build
       - run: npm run size
 
+  visual:
+    name: Canvas screenshot tests
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v5
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: playwright-headless-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install chromium --only-shell
+      - run: npm run test:visual
+      - name: Upload screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: canvas-screenshot-differences
+          path: test/visual/results/
+          if-no-files-found: warn
+
   secrets:
     name: No secrets committed
     runs-on: ubuntu-latest
@@ -66,7 +93,7 @@ jobs:
     # The one check branch protection requires, so matrix or job renames never break it.
     name: CI passed
     if: always()
-    needs: [check, secrets, workflows]
+    needs: [check, visual, secrets, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

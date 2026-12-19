@@ -277,6 +277,19 @@ test('messages are short and start with what matters', () => {
   assert.equal(phrase('arrive', { place: 'canteen', menu: 'Maggi' }), 'Canteen reached. Dinner: Maggi.');
   assert.equal(phrase('day', { day: 2, bhawan: 'Cautley', closesAt: 15, sooner: false }), 'Day 2. Cautley mess. 15 seconds.');
   assert.equal(phrase('pause'), '');
+  assert.equal(phrase('countdown', 3), 'Carrying on in 3 seconds.');
+  assert.equal(phrase('countdown', 2), '', 'only the start of the countdown is read out');
+  assert.equal(phrase('resume'), 'Go! The game has carried on.');
+});
+
+test('the countdown is big, hidden from screen readers, and still under reduced motion', () => {
+  const root = { innerHTML: '', querySelector: () => null };
+  createView(root);
+  assert.match(root.innerHTML, /<p class="count" data-el="count" aria-hidden="true" hidden>/);
+  const css = root.innerHTML.match(/<style>([^]*)<\/style>/)[1];
+  assert.match(css, /\.count\{[^}]*font:900 clamp\(72px/);
+  const reduced = css.match(/@media \(prefers-reduced-motion:reduce\)\{(.*)\}/)[1];
+  assert.match(reduced, /\.count\.a,\.count\.b\{animation:none\}/);
 });
 
 test('the board has one live region, and it is not the visible toast', () => {

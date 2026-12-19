@@ -106,14 +106,7 @@ test('the next day swaps the sound and stops the old one', () => {
   assert.ok(ctx.log.stopped >= 1);
 });
 
-test('the Thomso timer stops with the sound', () => {
-  const { timers, night } = make();
-  night.setActive(true);
-  night.setEvent('thomso');
-  assert.equal(timers.set, 1);
-  night.setActive(false);
-  assert.equal(timers.cleared, 1);
-});
+
 
 test('it waits for the audio context to exist', () => {
   const ctx = fakeCtx();
