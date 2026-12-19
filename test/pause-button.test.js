@@ -87,6 +87,9 @@ test('the pause button is off on the game-over card and on again after a restart
   assert.equal(view.pauseButton.disabled, true);
   game.restart();
   view.hud(game.state);
+  assert.equal(view.pauseButton.disabled, true, 'off while the new run waits for its first step');
+  game.move(0, -1);
+  view.hud(game.state);
   assert.equal(view.pauseButton.disabled, false);
 });
 

@@ -194,7 +194,7 @@ test('a second hit replaces the first, and a new run drops what was waiting', (t
   announcer.handle('toast', 'Never wake a sleeping dog. Back to LHC.');
   wait(300);
   announcer.handle('toast', SHUT);
-  announcer.handle('start');
+  announcer.handle('restart');
   wait(8000);
   assert.deepEqual(heard(), [HIT, 'Never wake a sleeping dog. Back to LHC.']);
 });
@@ -203,7 +203,7 @@ test('the hit that ends a run has no toast, so the next toast is an ordinary one
   const { announcer, heard, wait } = setup(t);
   announcer.handle('hit', 'cycle');
   announcer.handle('over', {});
-  announcer.handle('start');
+  announcer.handle('restart');
   announcer.handle('toast', SHUT);
   wait(500);
   announcer.handle('snack', { kind: 'chai' });
@@ -211,11 +211,24 @@ test('the hit that ends a run has no toast, so the next toast is an ordinary one
   assert.deepEqual(heard(), [SHUT, 'Chai.'], 'not held back as if it were a hit');
 });
 
+test('a quick first step on a new day does not drop its announcement', (t) => {
+  const { game, heard, clear, run, walk } = setupGame(t);
+  walk(() => game.state.mode === 'won');
+  run(WIN_PAUSE);
+  assert.equal(game.state.day, 2);
+  clear();
+  game.move(0, -1); // a real step, well inside the 100 ms the message waits
+  run(1);
+  assert.ok(heard().some((message) => message.startsWith('Day 2.')));
+});
+
 test('walking into a tree never takes the place of another message', (t) => {
   const { game, heard, run } = setupGame(t);
+  game.move(0, -1); // a real step starts day 1 and queues its announcement
+  game.state.player.hop = 1; // let the test make the next input immediately
   const { level, player } = game.state;
   level.lanes[player.row - 1].trees = [player.col];
-  game.move(0, -1); // the first move: day 1 starts and the student bumps at once
+  game.move(0, -1); // the student bumps, but the day announcement stays queued
   run(1);
   assert.deepEqual(heard(), [`Day 1. ${level.bhawan} mess. ${CLOSES_IN.early} seconds.`]);
 });
