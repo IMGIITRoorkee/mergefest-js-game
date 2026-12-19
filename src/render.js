@@ -2,7 +2,7 @@ import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
-import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
+import { drawDinner, drawDinnerText, dinnerSpot, dinnerPosition } from './sprites/meal.js';
 import { drawPuddle, drawRain, drawNotes, createDark, createFog, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow } from './sprites/index.js';
 
@@ -29,7 +29,7 @@ function target(pos, view, size) {
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let size = { width: 0, height: 0, dpr: 1 };
-  const cam = { x: 0, y: 0, level: null };
+  const cam = { x: 0, y: 0, player: null, clock: 0 };
   const knock = { at: null, start: 0 };
   const rushUp = { mult: 1, at: -9 };
   let background, vignette;
@@ -120,19 +120,28 @@ export function createRenderer(canvas) {
 
     const p = state.player;
     const pos = playerPosition(p, still);
-    const px = pos.col + 0.5;
-    const py = pos.row + 0.5;
+    const dinner = state.mode === 'won' && state.meal;
+    const eaten = WIN_PAUSE - state.wait;
+    const spot = dinner && dinnerSpot(COLS, dinner.place);
+    const from = { x: pos.col + 0.5, y: pos.row + 0.5 };
+    const student = dinner ? dinnerPosition(spot, from, eaten, still) : from;
+    const { x: px, y: py } = student;
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
-    const ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
-    if (cam.level !== state.level) {
-      cam.level = state.level; // Snap to the target on a new day or after a resize.
+    let ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
+    if (dinner) {
+      for (const r of keepOut) ty = Math.min(ty, -(r.y + r.h + 6) / T);
+    }
+    if (dinner || cam.player !== p) {
+      cam.player = p; // A new day, respawn or resize starts a fresh view.
       cam.x = tx;
       cam.y = ty;
     } else {
-      cam.x += (tx - cam.x) * 0.15;
-      cam.y += (ty - cam.y) * 0.15;
+      const follow = 1 - 0.85 ** ((state.clock - cam.clock) * 60);
+      cam.x += (tx - cam.x) * follow;
+      cam.y += (ty - cam.y) * follow;
     }
+    cam.clock = state.clock;
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     ctx.fillStyle = '#1b1838';
@@ -174,10 +183,8 @@ export function createRenderer(canvas) {
       }
     }
 
-    const dinner = state.mode === 'won' && state.meal;
-    const eaten = WIN_PAUSE - state.wait;
     if (dinner) {
-      drawDinner(ctx, T, COLS, eaten, WIN_PAUSE, { x: px, y: py }, still, state.meal);
+      drawDinner(ctx, T, spot, eaten, WIN_PAUSE, student, still, dinner);
     } else {
       if (state.hurtAt !== knock.at) {
         knock.at = state.hurtAt;
@@ -206,7 +213,6 @@ export function createRenderer(canvas) {
       }
     }
 
-    const spot = dinner && dinnerSpot(COLS, state.meal.place);
     if (dark) {
       const spots = litSpots(lanes, visible, storm);
       spots.push([px, py, 1.8, 1.8]);
@@ -289,7 +295,7 @@ export function createRenderer(canvas) {
       drawRush(ctx, px * T, py * T, ox * T, (ox + viewCols) * T, T, meter, pop);
     }
     rushUp.mult = meter ? meter.mult : 1;
-    if (dinner) drawDinnerText(ctx, T, COLS, eaten, state.meal, still);
+    if (dinner) drawDinnerText(ctx, T, spot, eaten, dinner, still, (ox + viewCols) * T);
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     const W = size.width;
@@ -319,7 +325,7 @@ export function createRenderer(canvas) {
       vehicles.clear();
       vignette = null;
       size = next;
-      cam.level = null;
+      cam.player = null;
     },
     draw,
     setKeepOut(rects) {
