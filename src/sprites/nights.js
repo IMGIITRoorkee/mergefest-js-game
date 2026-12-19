@@ -82,14 +82,15 @@ export function drawNotes(ctx, t, still) {
 // What you can still see in a power cut, as [x, y, half width, half height] in
 // tiles: everything that can hit you, snacks, headlights and the floodlights
 // at LBS. The renderer adds the student.
-export function litSpots(lanes, rows) {
+export function litSpots(lanes, rows, entityX = (e) => e.x) {
   const spots = [];
   for (const r of rows) {
     const lane = lanes[r];
     const y = r + 0.5;
     for (const e of lane.ents || []) {
-      spots.push([e.x + e.len / 2, y, e.len / 2 + 0.5, 0.7]);
-      if (hasHeadlight(lane)) spots.push([(lane.dir > 0 ? e.x + e.len : e.x) + lane.dir * 0.7, y, 1, 0.6]);
+      const x = entityX(e);
+      spots.push([x + e.len / 2, y, e.len / 2 + 0.5, 0.7]);
+      if (hasHeadlight(lane)) spots.push([x + (lane.dir > 0 ? e.len : 0) + lane.dir * 0.7, y, 1, 0.6]);
     }
     for (const s of lane.snacks || []) spots.push([s.col + 0.5, y, 0.7, 0.7]);
     if (lane.type === 'ground' || lane.type === 'field') for (const x of [0.3, COLS - 0.3]) spots.push([x, y, 2.6, 1]);
