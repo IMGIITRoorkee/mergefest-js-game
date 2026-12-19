@@ -95,6 +95,10 @@ export default {
     'Mess doors closed. Canteen Maggi it is, if you get there.',
     'Too late for the mess. The canteen next door is still frying.',
   ],
+  // Follows it. True whenever it's read out, even if a hit is read out first.
+  canteenCloses: 'The canteen shuts {seconds} seconds after the mess.',
+  // The canteen shut as well. Opens the news of the next day, or ends the run.
+  hungry: 'The canteen shut. You went to bed hungry.',
 
   // The end of a run.
   outOfLives: 'Out of lives',
@@ -129,6 +133,7 @@ export default {
   dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
   'meal.mess': '🍛 Mess',
   'meal.canteen': '🍜 Canteen',
+  'meal.hungry': '🌙 Hungry',
   noCrossings: 'No completed crossings.',
   copied: 'Copied',
   copyFailed: 'Copy failed. Copy manually.',
@@ -160,7 +165,7 @@ export default {
   'say.seconds': '{seconds} more seconds.',
   'say.lives': '{lives} lives.',
   'say.mess': 'Mess reached. Dinner: {menu}.',
-  'say.canteen': 'Canteen reached. Dinner: {menu}.',
+  'say.canteen': 'Canteen reached. Dinner: {menu}. Bill: {bill} points.',
   'say.day': 'Day {day}. {bhawan} mess.',
   'say.closes': '{closesAt} seconds.',
   'say.closesSooner': 'Now only {closesAt} seconds.',

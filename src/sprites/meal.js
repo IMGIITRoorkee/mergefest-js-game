@@ -503,9 +503,10 @@ export function drawDinnerText(ctx, T, cols, el, meal, still) {
   ctx.textAlign = 'right';
   const px = (spot.x - 0.95) * T;
   const py = (spot.tableY - rise * 0.45) * T;
-  ctx.strokeText(`+${meal.bonus}`, px, py);
+  const points = (meal.bonus < 0 ? '' : '+') + meal.bonus; // the canteen's bill
+  ctx.strokeText(points, px, py);
   ctx.fillStyle = '#ffd36b';
-  ctx.fillText(`+${meal.bonus}`, px, py);
+  ctx.fillText(points, px, py);
 
   const phase = (k / BITE) % 1;
   if (!still && phase > 0.45 && phase < 0.9 && Math.floor(k / BITE) % 2 === 1) {

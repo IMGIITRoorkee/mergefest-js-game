@@ -1,7 +1,7 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, CANTEEN, SOON, STORM } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
-import { CANTEEN } from '../data/menus.js';
+import { CANTEEN as CANTEEN_MENU } from '../data/menus.js';
 
 // The rules of the game, with no drawing and no DOM, so they can be tested.
 // No words either: whatever the player should read is sent as a message, a name
@@ -17,7 +17,8 @@ import { CANTEEN } from '../data/menus.js';
 // `state.clock` is a stopwatch from the first step of each day, including after
 // a restart. Traffic keeps moving while it waits in ready. The mess shuts when
 // it reaches level.closesAt; after that the student can still reach the
-// bhawan, but eats at the canteen for fewer points.
+// bhawan, but eats at the canteen, which costs points. When the canteen shuts
+// too, the student goes to bed hungry: a life is gone and the next day starts.
 //
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
@@ -312,11 +313,12 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.banner = { says: { id: night ? 'bannerNight' : 'banner', day, bhawan, night }, age: 0, long: Boolean(night) };
   }
 
-  function emitDay(sooner = false) {
+  function emitDay(sooner = false, hungry = false) {
     announced = true;
     const { bhawan, closesAt, night } = state.level;
     const news = { day: state.day, bhawan, closesAt, sooner };
     if (night) news.night = night;
+    if (hungry) news.lives = state.lives; // only sent when the night before cost one
     emit('day', news);
   }
 
@@ -324,16 +326,18 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     gain(state.player.col, 0);
     const { level } = state;
     const late = level.closed;
-    const bonus = late ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
-    state.score += bonus;
+    const spare = level.closesAt - state.clock; // below 0 once the mess has shut
+    const points = late ? spare * CANTEEN.perSecond - CANTEEN.bill : DINNER.mess + spare * DINNER.perSecond;
+    const before = state.score;
+    state.score = Math.max(0, before + Math.round(points)); // nobody pays more than they have
     state.mode = 'won';
     stopHold();
     state.wait = WIN_PAUSE;
     state.meal = {
       place: late ? 'canteen' : 'mess',
-      menu: late ? rng.pick(CANTEEN).name : level.menu,
+      menu: late ? rng.pick(CANTEEN_MENU).name : level.menu,
       bhawan: level.bhawan,
-      bonus,
+      bonus: state.score - before, // below 0 at the canteen
       time: state.clock,
     };
     emit('arrive', state.meal);
@@ -341,17 +345,29 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function closeMess() {
     state.level.closed = true;
-    emit('toast', [{ id: 'closed', roll: rng.next() }]);
+    state.level.soon = false; // the countdown starts again, for the canteen
+    lastTick = CANTEEN.opensFor;
+    emit('toast', [{ id: 'closed', roll: rng.next() }, { id: 'canteenCloses', seconds: CANTEEN.opensFor }]);
     emit('closed');
   }
 
-  function nextDay() {
+  // The canteen has shut as well. Like a hit, this ends the run on the last life.
+  function goHungry() {
+    state.lives -= 1;
+    if (state.lives <= 0) return end({ id: 'hungry' });
+    emit('hungry', { place: 'hungry', time: state.clock }); // a night like any meal, for the daily result
+    state.hurt = 0; // the night can end while the student lies flat
+    state.hurtAt = null;
+    nextDay(true);
+  }
+
+  function nextDay(hungry = false) {
     const before = state.level.closesAt - (state.level.chai || 0);
     state.day += 1;
     state.level = generateDay(state.day, state.level.seed);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
-    const news = [];
+    const news = hungry ? [{ id: 'hungry' }] : [];
     if (state.level.night) news.push({ id: `night.${state.level.night}` });
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
@@ -368,7 +384,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.mode = 'ready';
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
-    emitDay(sooner);
+    emitDay(sooner, hungry);
   }
 
   function hit(lane, thing) {
@@ -453,18 +469,17 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const rush = state.rush;
     if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = { streak: 0, mult: 1, at: rush.at };
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
-    if (!state.level.closed) {
-      const left = Math.ceil(state.level.closesAt - state.clock);
-      if (!state.level.soon && left <= SOON) {
-        state.level.soon = true;
-        emit('soon', SOON);
-      }
-      if (left <= SOON && left > 0 && left < lastTick) {
-        lastTick = left;
-        emit('tick', left);
-      } else if (left > lastTick) {
-        lastTick = left; // e.g. chai extended the countdown
-      }
+    const left = secondsLeft(state);
+    if (left <= 0) return goHungry();
+    if (!state.level.soon && left <= SOON) {
+      state.level.soon = true;
+      emit('soon', SOON);
+    }
+    if (left <= SOON && left < lastTick) {
+      lastTick = left;
+      emit('tick', left);
+    } else if (left > lastTick) {
+      lastTick = left; // e.g. chai extended the countdown
     }
     if (state.hurt > 0) {
       state.hurt -= dt;
@@ -528,6 +543,11 @@ export function rushMeter(rush, clock) {
   const left = Math.max(0, 1 - (clock - rush.at) / RUSH_GAP);
   const steps = rush.mult === 3 ? 4 : rush.streak - (rush.mult === 2 ? 4 : 0);
   return { mult: rush.mult, steps, max: rush.mult === 3, left };
+}
+
+// Whole seconds until the mess shuts or, after that, until the canteen does.
+export function secondsLeft({ level, clock }) {
+  return Math.ceil(level.closesAt + (level.closed ? CANTEEN.opensFor : 0) - clock);
 }
 
 // The stopwatch: "0:07", "1:02".

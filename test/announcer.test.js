@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createAnnouncer, phrase } from '../src/ui/announcer.js';
 import { createView } from '../src/ui/view.js';
 import { createGame } from '../src/game/game.js';
-import { CLOSES_IN, WIN_PAUSE } from '../src/game/config.js';
+import { CANTEEN, CLOSES_IN, SOON, WIN_PAUSE } from '../src/game/config.js';
 import { t as words } from '../src/i18n/t.js';
 
 // An announcer on a fake clock. `writes` is everything put in the live region,
@@ -173,9 +173,9 @@ test('after a hit, the rest is one message, without an old countdown or old news
   hit(announcer);
   wait(300);
   announcer.handle('toast', SHUT_TOAST);
-  announcer.handle('arrive', { place: 'canteen', menu: 'Maggi' });
+  announcer.handle('arrive', { place: 'canteen', menu: 'Maggi', bonus: -60 });
   wait(8000);
-  assert.deepEqual(heard().slice(3), [HIT, 'Canteen reached. Dinner: Maggi.']);
+  assert.deepEqual(heard().slice(3), [HIT, 'Canteen reached. Dinner: Maggi. Bill: 60 points.']);
 });
 
 test('a second hit keeps what was waiting behind the first', (t) => {
@@ -281,6 +281,18 @@ test('the day the mess starts shutting sooner is one message, and the toast stil
   assert.match(words(toasts.at(-1)), /From today the mess shuts after/);
 });
 
+test('the canteen closing is read out: how long it has, the last seconds, and a hungry night', (t) => {
+  const { game, heard, clear, run } = setupGame(t);
+  clear();
+  game.start();
+  run(CLOSES_IN.early + 1);
+  assert.match(heard().at(-1), /The canteen shuts 20 seconds after the mess\.$/);
+  run(CANTEEN.opensFor - SOON);
+  assert.equal(heard().at(-1), '5 seconds left.');
+  run(SOON);
+  assert.equal(heard().at(-1), `The canteen shut. You went to bed hungry. 2 lives. Day 2. ${game.state.level.bhawan} mess. The power has gone. 15 seconds.`);
+});
+
 test('messages are short and start with what matters', () => {
   assert.equal(phrase('area', 'road'), 'Main road');
   assert.equal(phrase('area', 'lbs'), 'LBS ground');
@@ -291,7 +303,7 @@ test('messages are short and start with what matters', () => {
   assert.equal(phrase('snack', { kind: 'life', lives: 3 }), 'Extra life. 3 lives.');
   assert.equal(phrase('snack', { kind: 'life', points: 100 }), 'Extra life. 100 points.');
   assert.equal(phrase('arrive', { place: 'mess', menu: 'rajma chawal' }), 'Mess reached. Dinner: rajma chawal.');
-  assert.equal(phrase('arrive', { place: 'canteen', menu: 'Maggi' }), 'Canteen reached. Dinner: Maggi.');
+  assert.equal(phrase('arrive', { place: 'canteen', menu: 'Maggi', bonus: -60 }), 'Canteen reached. Dinner: Maggi. Bill: 60 points.');
   assert.equal(phrase('day', { day: 2, bhawan: 'Cautley', closesAt: 15, sooner: false }), 'Day 2. Cautley mess. 15 seconds.');
   assert.equal(phrase('pause'), '');
   assert.equal(phrase('countdown', 3), 'Carrying on in 3 seconds.');

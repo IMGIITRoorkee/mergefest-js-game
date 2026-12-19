@@ -123,9 +123,9 @@ export function phrase(type, data) {
   if (type === 'resume') return t({ id: 'say.resume' });
   if (type === 'soon') return t({ id: 'say.soon', seconds: data });
   if (type === 'snack') return snackPhrase(data);
-  if (type === 'arrive') return t({ id: `say.${data.place}`, menu: data.menu });
+  if (type === 'arrive') return t({ id: `say.${data.place}`, menu: data.menu, bill: -data.bonus });
   if (type === 'day') {
-    const says = ['say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
+    const says = [...(data.lives ? ['hungry', 'say.lives'] : []), 'say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
     return t(says.filter(Boolean).map((id) => ({ ...data, id })));
   }
   return '';
