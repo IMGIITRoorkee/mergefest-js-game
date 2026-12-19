@@ -7,17 +7,18 @@ import { placeName } from '../data/places.js';
 import { nightSays } from '../data/nights.js';
 
 // The rules of the game, with no drawing and no DOM, so they can be tested.
-// Modes: ready (traffic runs, waiting for the first move), play, won (eating),
-// over (out of lives).
+// Modes: ready (every day and restart, traffic runs while waiting for the first
+// move), play, won (eating), over (out of lives).
 //
 // A paused run doesn't carry on at once: `state.countdown` counts down from
 // COUNTDOWN first, with the traffic and the clock standing still and moves
 // ignored. Pausing during the countdown stops it, and the next one starts
 // from the top again.
 //
-// `state.clock` is a stopwatch from the first step of the day. The mess
-// shuts when it reaches level.closesAt; after that the student can still
-// reach the bhawan, but eats at the canteen for fewer points.
+// `state.clock` is a stopwatch from the first step of each day, including after
+// a restart. Traffic keeps moving while it waits in ready. The mess shuts when
+// it reaches level.closesAt; after that the student can still reach the
+// bhawan, but eats at the canteen for fewer points.
 //
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
@@ -54,17 +55,20 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   };
   const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
+  let announced = false; // has a `day` event gone out yet?
 
   function start() {
     if (state.mode !== 'ready') return;
     state.mode = 'play';
     emit('start');
-    emitDay();
+    // Only the very first day of a page load still needs announcing here.
+    // Later days and restarts announce themselves when they begin.
+    if (!announced) emitDay();
   }
 
   function restart() {
     Object.assign(state, {
-      mode: 'play',
+      mode: 'ready',
       paused: false,
       countdown: 0,
       day: 1,
@@ -88,11 +92,12 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     stopHold();
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
-    emit('start');
+    emit('restart');
     emitDay();
   }
 
   function pause() {
+    // Waiting to start a day cannot be paused.
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
     state.countdown = 0;
@@ -107,6 +112,14 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.paused = false;
     state.countdown = COUNTDOWN;
     emit('countdown', COUNTDOWN);
+  }
+
+  // Would a step this way actually move the student? Off the board or into a
+  // tree or landmark it wouldn't, and that must not start the day's clock.
+  function canStep(dc, dr) {
+    const col = state.player.col + dc;
+    const row = state.player.row + dr;
+    return col >= 0 && col < COLS && row >= 0 && row < ROWS && !blockerAt(state.level.lanes[row], col);
   }
 
   function countDown(dt) {
@@ -124,7 +137,12 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   // (paused, hurt, or the day is over).
   function move(dc, dr) {
     if (state.paused || state.countdown > 0) return 'rejected';
-    if (state.mode === 'ready') start();
+    if (state.mode === 'ready') {
+      // Waiting to start: only a real step starts the day. A press against the
+      // edge or a tree is still bumped (or ignored), but the clock stays put.
+      if (!canStep(dc, dr)) return walk(dc, dr);
+      start();
+    }
     if (state.mode !== 'play' || state.hurt > 0) return 'rejected';
 
     if (state.player.hop < 1) {
@@ -133,6 +151,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
     return walk(dc, dr);
   }
+
 
   function walk(dc, dr) {
     state.player.face = dr < 0 ? 0 : dc > 0 ? 1 : dr > 0 ? 2 : 3;
@@ -297,6 +316,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   }
 
   function emitDay(sooner = false) {
+    announced = true;
     const { bhawan, closesAt, night } = state.level;
     const news = { day: state.day, bhawan, closesAt, sooner };
     if (night) news.says = nightSays(night);
@@ -346,7 +366,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.meal = null;
     state.fx = [];
     state.rush = { streak: 0, mult: 1, at: -9 };
-    state.mode = 'play';
+    state.mode = 'ready';
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
     emitDay(sooner);
