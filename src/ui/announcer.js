@@ -99,7 +99,10 @@ export function createAnnouncer(write) {
     // Takes every event from the game; the ones with nothing to say are ignored.
     handle(type, data) {
       if (type === 'area') return enterArea(data);
-      if (type === 'start' || type === 'over') return stop();
+      // A restart or the end of a run drops what was waiting. `start` doesn't:
+      // it fires on the first step of every day, which can come right after
+      // the day's announcement.
+      if (type === 'restart' || type === 'over') return stop();
       // The student is somewhere else now, so a waiting area is out of date.
       if (type === 'hit' || type === 'arrive' || type === 'day') forgetArea();
       // Its words come in the toast the game sends right after. The hit that
