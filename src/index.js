@@ -2,6 +2,7 @@ import { createGame } from './game/game.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
+import { addWords, lang, setLang } from './i18n/t.js';
 import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
@@ -12,27 +13,55 @@ import { loadBest, settleBest } from './best.js';
 import { COUNTDOWN } from './game/config.js';
 
 const MUTE_KEY = 'cross-to-the-mess:muted';
+const LANG_KEY = 'cross-to-the-mess:lang';
 const storage = () => localStorage;
 
-function loadMuted() {
+function load(key) {
   try {
-    return localStorage.getItem(MUTE_KEY) === '1';
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
-function saveMuted(muted) {
+function save(key, value) {
   try {
-    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    localStorage.setItem(key, value);
   } catch {
     // Ignore storage errors in private mode.
   }
 }
 
+// The languages the game has: code, short name for the button, and name. All
+// but English are files in lang/, next to this script.
+const LANGS = [
+  ['en', 'EN', 'English'],
+  ['hi', 'हिं', 'हिंदी'],
+];
+const here = document.currentScript?.src || document.baseURI;
+const games = new Set(); // what to call when the language changes, one per game
+
+// Changes the language of every game on the page, and remembers it if the
+// visitor chose it. If its file can't be loaded, nothing changes.
+function speak(code, chosen) {
+  const change = () => {
+    if (!setLang(code)) return false;
+    for (const relabel of games) relabel();
+    if (chosen) save(LANG_KEY, code);
+    return true;
+  };
+  if (change()) return;
+  const script = document.createElement('script');
+  script.src = new URL(`lang/${code}.js`, here);
+  script.onload = change;
+  document.head.append(script);
+}
+
 // <cross-to-the-mess seed="123" theme="blue"></cross-to-the-mess>
-// Both attributes are optional. Leave out `seed` for a new campus every visit,
-// and `theme` to follow the visitor's Channel i theme colour.
+// All attributes are optional. Leave out `seed` for a new campus every visit,
+// and `theme` to follow the visitor's Channel i theme colour. `lang` fixes the
+// language; without it there's a button, and the game starts in the language
+// chosen last time, or the browser's.
 class CrossToTheMess extends HTMLElement {
   static get observedAttributes() {
     return ['theme'];
@@ -40,6 +69,11 @@ class CrossToTheMess extends HTMLElement {
 
   attributeChangedCallback(name, oldValue, newValue) {
     if (name === 'theme' && oldValue !== newValue) this.updateTheme?.();
+  }
+
+  // How a file in lang/ hands over its words.
+  static addWords(code, list) {
+    addWords(code, list);
   }
 
   connectedCallback() {
@@ -51,7 +85,7 @@ class CrossToTheMess extends HTMLElement {
     const seedAttr = Number(this.getAttribute('seed'));
     const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
 
-    const cues = createCuePicker({ muted: loadMuted() });
+    const cues = createCuePicker({ muted: load(MUTE_KEY) === '1' });
     const synth = createSynth();
     view.setMuted(cues.isMuted());
 
@@ -65,7 +99,7 @@ class CrossToTheMess extends HTMLElement {
     view.muteButton.addEventListener('click', () => {
       const next = !cues.isMuted();
       cues.setMuted(next);
-      saveMuted(next);
+      save(MUTE_KEY, next ? '1' : '0');
       view.setMuted(next);
       if (next) synth.suspend();
       else synth.unlock();
@@ -92,7 +126,7 @@ class CrossToTheMess extends HTMLElement {
           view.hideOverlay();
           view.hideToast();
           const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-          view.prompt(touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running');
+          view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
         } else if (type === 'arrive') {
           view.hideToast();
         } else if (type === 'toast') {
@@ -101,7 +135,7 @@ class CrossToTheMess extends HTMLElement {
           synth.suspend();
           view.count(0);
           view.setPaused();
-          view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
+          view.showOverlay({ id: 'paused' }, { id: 'pausedText' }, { id: 'resume' });
         } else if (type === 'countdown') {
           if (data === COUNTDOWN) {
             // Resume was just pressed: still inside the click or key press,
@@ -114,7 +148,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
-          view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
+          view.showOverlay(data.title, [...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }], { id: 'again' });
         }
         syncLoop();
       },
@@ -154,9 +188,8 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Click the board, or Tab to it and press an arrow key, to start running';
+    const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
     view.prompt(prompt);
-    announcer.handle('toast', prompt);
 
     view.overlayButton.addEventListener('click', () => {
       if (game.state.mode === 'over') game.restart();
@@ -220,12 +253,32 @@ class CrossToTheMess extends HTMLElement {
     };
     window.addEventListener('blur', onBlur);
 
+    const next = () => LANGS[(LANGS.findIndex(([code]) => code === lang) + 1) % LANGS.length];
+    const relabel = () => {
+      announcer.stop(); // what's waiting to be read out is in the old language
+      view.relabel(next());
+      if (game.state.mode === 'ready' && game.state.day === 1) announcer.handle('toast', prompt);
+      view.hud(game.state);
+      renderer.draw(game.state); // a paused board isn't drawn otherwise
+    };
+    games.add(relabel);
+    relabel();
+    const wanted = (this.lang || load(LANG_KEY) || navigator.language || '').slice(0, 2).toLowerCase();
+    // With several games on the page, only one with the attribute changes the language.
+    if ((this.lang || games.size === 1) && wanted !== lang && LANGS.some(([code]) => code === wanted)) speak(wanted);
+    view.langButton.hidden = Boolean(this.lang);
+    view.langButton.addEventListener('click', () => {
+      speak(next()[0], true);
+      view.canvas.focus();
+    });
+
     this.game = game;
     this.teardown = () => {
       window.removeEventListener('storage', onStorage);
       this.updateTheme = null;
       observer.disconnect();
       observer.takeRecords();
+      games.delete(relabel);
       loop.stop();
       unbind?.();
       unfit();

@@ -1,14 +1,14 @@
-import { circle, ellipse, box } from './shapes.js';
+import { circle, ellipse, box, FONT } from './shapes.js';
 import { drawStudent } from './student.js';
 import { drawDog } from './dog.js';
 import { MENUS, CANTEEN } from '../data/menus.js';
+import { t } from '../i18n/t.js';
 
 // Dinner, played out on the board itself when the student reaches the mess:
 // they walk to a table outside the mess door, a thali lands on it, and they
 // eat until the next day starts. Everything here is in pixels with the
 // camera already applied; `T` is the tile size.
 
-const FONT = 'Lato, "Helvetica Neue", Arial, sans-serif';
 const WALK = 0.6; // seconds to walk to the table
 const BITE = 0.8; // seconds per spoonful
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -480,8 +480,8 @@ function bubble(ctx, x0, y, text, size, edge) {
 
 // The words over the scene: the menu in a speech bubble, the points
 // floating up, and a "yum!" now and then. Drawn after the night lighting so
-// they stay crisp.
-export function drawDinnerText(ctx, T, cols, el, meal, still) {
+// they stay crisp. `right` is the last tile in view, so the bubble isn't cut off.
+export function drawDinnerText(ctx, T, cols, el, meal, still, right = cols) {
   if (el < WALK) return;
   const spot = dinnerSpot(cols, meal.place);
   const size = Math.max(12, Math.min(22, T * 0.24));
@@ -490,7 +490,7 @@ export function drawDinnerText(ctx, T, cols, el, meal, still) {
 
   const appear = still ? 1 : Math.min(1, k / 0.25);
   ctx.globalAlpha = appear;
-  bubble(ctx, (spot.x + 0.22) * T, (spot.seatY - 0.22) * T - (1 - appear) * 6, meal.place === 'canteen' ? `${cap(meal.menu)} it is.` : `${cap(meal.menu)}!`, size, cols * T);
+  bubble(ctx, (spot.x + 0.22) * T, (spot.seatY - 0.22) * T - (1 - appear) * 6, cap(t({ ...meal, id: `eat.${meal.place}` })), size, right * T);
 
   ctx.lineWidth = size * 0.28;
   ctx.lineJoin = 'round';
@@ -514,9 +514,10 @@ export function drawDinnerText(ctx, T, cols, el, meal, still) {
     ctx.textAlign = 'left';
     const yx = (spot.x + 0.92) * T;
     const yy = (spot.tableY + 0.1 - (phase - 0.45) * 0.4) * T;
-    ctx.strokeText('yum!', yx, yy);
+    const yum = t({ id: 'yum' });
+    ctx.strokeText(yum, yx, yy);
     ctx.fillStyle = '#fff';
-    ctx.fillText('yum!', yx, yy);
+    ctx.fillText(yum, yx, yy);
   }
   ctx.restore();
 }

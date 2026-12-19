@@ -1,5 +1,6 @@
 import { circle, ellipse, box } from './shapes.js';
 import { COLS } from '../game/config.js';
+import { t } from '../i18n/t.js';
 import { fitText, drawStart, drawLbs, drawField } from './places.js';
 
 // Lanes, trees, lamps and the mess. Ground functions draw in pixels
@@ -99,7 +100,7 @@ function drawMess(ctx, T, level) {
   });
 
   box(ctx, T * (mid - 0.95), T * 0.12, T * 2.9, T * 0.36, T * 0.06, '#f4efe4');
-  const sign = `${bhawan.toUpperCase()} MESS`;
+  const sign = t({ id: 'sign.mess', bhawan }).toUpperCase();
   ctx.fillStyle = '#5a2418';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -114,8 +115,9 @@ function drawMess(ctx, T, level) {
     ctx.rotate(-0.06);
     box(ctx, -T * 0.42, -T * 0.11, T * 0.84, T * 0.22, T * 0.04, '#d64545');
     ctx.fillStyle = '#fff';
-    fitText(ctx, 'CLOSED', T * 0.74, Math.round(T * 0.16), 900);
-    ctx.fillText('CLOSED', 0, T * 0.01);
+    const shut = t({ id: 'sign.closed' }).toUpperCase();
+    fitText(ctx, shut, T * 0.74, Math.round(T * 0.16), 900);
+    ctx.fillText(shut, 0, T * 0.01);
     ctx.restore();
   }
 
@@ -139,8 +141,9 @@ function drawMess(ctx, T, level) {
   }
   box(ctx, x0 + w / 2 - T * 0.7, T * 0.02, T * 1.4, T * 0.2, T * 0.05, '#fff');
   ctx.fillStyle = '#1f6b47';
-  fitText(ctx, 'CANTEEN', T * 1.3, Math.round(T * 0.15), 900);
-  ctx.fillText('CANTEEN', x0 + w / 2, T * 0.125);
+  const canteen = t({ id: 'sign.canteen' }).toUpperCase();
+  fitText(ctx, canteen, T * 1.3, Math.round(T * 0.15), 900);
+  ctx.fillText(canteen, x0 + w / 2, T * 0.125);
 
   ctx.fillStyle = '#b9a58a';
   ctx.fillRect(0, T * 0.92, W, T * 0.08);
