@@ -6,7 +6,7 @@ import { startFixtureServer } from './serve.js';
 const desktop = { width: 720, height: 432 };
 const scenes = [
   { name: 'lecture-hall-blocks', seed: 3, day: 4, row: 24, ticks: 12, landmarks: ['apj', 'gargi', 'mgcl'] },
-  { name: 'main-building', seed: 1, day: 4, row: 15, ticks: 15, landmarks: ['thomason'], kinds: [cycle, 'jogger', 'scooter', 'dog'] },
+  { name: 'main-building', seed: 1, day: 4, row: 15, ticks: 15, landmarks: ['thomason'], kinds: ['cycle', 'jogger', 'scooter', 'dog'] },
   { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['dog', 'studyGroup', 'cycle', 'jogger'] },
   { name: 'thomso-crowd', seed: 6, day: 3, row: 13, ticks: 15, kinds: ['crowd'] },
   { name: 'fog-night', seed: 35982, day: 6, row: 20, ticks: 15, kinds: ['rickshaw', 'delivery'], night: 'fog' },
