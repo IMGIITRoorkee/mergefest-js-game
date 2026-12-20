@@ -28,6 +28,10 @@ export const SNACKS = {
 export const CLOSES_IN = { early: 15, earlyDays: 2, later: 10 };
 export const SOON = 5; // seconds left when the countdown turns red and is read out
 
+// After the dinner of every third day comes a breakfast run, before the next
+// day starts. It has the same clock, scoring and lives as that day's dinner.
+export const MORNING_EVERY = 3;
+
 // A thunderstorm, in seconds: the least and most time between two flashes, how
 // long after a flash the thunder comes, and when every trace of it is gone.
 export const STORM = { gap: [3, 5], thunder: 0.7, fade: 2.4 };

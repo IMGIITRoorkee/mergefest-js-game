@@ -115,6 +115,7 @@ export default {
   'night.thomso': "It's Thomso night.",
   'night.fog': 'Fog has rolled in.',
   'night.storm': "There's a thunderstorm.",
+  'night.morning': 'Breakfast run!',
   'joke.storm': [
     'Your laundry is still on the roof.',
     'The umbrella is safe and dry in your room.',

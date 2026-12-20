@@ -40,14 +40,24 @@ function popHeap(heap) {
   return top;
 }
 
+// A game waiting to start this day's dinner, or the breakfast run after it.
+export function gameFor(day, seed, morning = false) {
+  const game = createGame({ seed, day });
+  if (morning) {
+    Object.assign(game.state, { mode: 'won', wait: 0 });
+    game.step(DT);
+  }
+  return game;
+}
+
 /**
  * Searches (col, row, tick, chaiMask) using the real game rules (`createGame`,
  * `step`, `move`) and verifies any found route by replaying it on a fresh game.
  * `actionTicks` is how many ticks one step or one wait takes: the tap cadence
  * by default, or HOLD_STEP's when planning a walk that is held.
  */
-export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
-  const sim = createGame({ seed, day });
+export function solveDay(day, seed, { actionTicks = ACTION_TICKS, morning = false } = {}) {
+  const sim = gameFor(day, seed, morning);
   sim.start();
 
   const { lanes, closesAt } = sim.state.level;
@@ -121,7 +131,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
       const moves = [];
       for (let p = cur; p.prev; p = p.prev) moves.push({ tick: p.prev.t, dc: p.move[0], dr: p.move[1] });
       moves.reverse();
-      return replayAndVerify(day, seed, moves);
+      return replayAndVerify(day, seed, moves, morning);
     }
 
     const limitTicks = closesTicks + popcount(cur.mask) * chaiBonusTicks;
@@ -173,8 +183,8 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
 }
 
 // Replays the found moves on a clean `createGame` instance using only `move` and `step`.
-export function replayAndVerify(day, seed, moves) {
-  const game = createGame({ seed, day });
+export function replayAndVerify(day, seed, moves, morning = false) {
+  const game = gameFor(day, seed, morning);
   let idx = 0;
   let tick = 0;
   while (game.state.mode === 'ready' || game.state.mode === 'play') {
