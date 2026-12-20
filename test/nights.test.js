@@ -83,6 +83,9 @@ test('take the event away and every day is what it was before there were events'
       const { night, soon, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
         delete lane.puddles;
+        delete lane.match;
+        delete lane.fielders;
+        if (lane.kind === 'ball') delete lane.kind;
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
       }
       hash.update(JSON.stringify(level));
@@ -159,7 +162,7 @@ function puddleGame([dc, dr]) {
   const game = createGame({ seed: 5, onEvent: (type, data) => events.push([type, data]) });
   const row = 18; // the main road
   const col = START.col;
-  game.state.level.lanes.forEach((lane) => Object.assign(lane, { trees: [], blocks: [], snacks: [], ents: [] }));
+  game.state.level.lanes.forEach((lane) => Object.assign(lane, { match: null, fielders: [], trees: [], blocks: [], snacks: [], ents: [] }));
   game.state.level.lanes[row].puddles = [col];
   Object.assign(game.state.player, { col: col - dc, row: row - dr, fromCol: col - dc, fromRow: row - dr });
   const of = (type) => events.filter(([t]) => t === type).map(([, data]) => data);

@@ -31,7 +31,7 @@ function setupGame(t) {
     },
   });
   const clear = () => {
-    for (const lane of game.state.level.lanes) Object.assign(lane, { ents: [], snacks: [], trees: [], blocks: [] });
+    for (const lane of game.state.level.lanes) Object.assign(lane, { match: null, fielders: [], ents: [], snacks: [], trees: [], blocks: [] });
   };
   const run = (seconds) => {
     for (let i = 0; i < Math.round(seconds * 60); i++) {

@@ -95,6 +95,11 @@ export function createSynth() {
       tone('sine', 2340, 2320, 0.14, 0.18, 0, output);
       tone('sine', 1560, 1550, 0.18, 0.28, 0.09, output);
     },
+    ball() {
+      // Give a short cue even in browsers without speech.
+      SOUNDS.rush();
+      window.speechSynthesis?.speak(new SpeechSynthesisUtterance('Ball!'));
+    },
     bark() {
       // Short dog bark: pitch-dropping sawtooth + rasp.
       tone('sawtooth', 360, 145, 0.09, 0.32);

@@ -166,6 +166,10 @@ export function createRenderer(canvas) {
       const lane = lanes[r];
       for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, false, () => drawPuddle(ctx, still ? 0 : now + c));
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, false, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
+      for (let i = 0; i < lane.fielders?.length; i++) {
+        const x = lane.fielders[i] + (i ? -1 : 1) * (still ? Math.round(lane.match.offset) : lane.match.offset);
+        inTiles(ctx, T, x + 0.5, r + 0.5, i, () => SPRITES.jogger(ctx, { look: 4, phase: 0 }));
+      }
       if (!lane.ents) continue;
       for (const e of lane.ents) {
         if (e.x > COLS + 0.2 || e.x + e.len < -0.2) continue;
@@ -293,11 +297,13 @@ export function createRenderer(canvas) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';
       drawBanner(ctx, W, state.banner, accent, keepOut);
     }
+    // Fixed age keeps the warning still, above weather and readable on phones.
+    if (lanes[11].match?.warning) drawBanner(ctx, W, { age: 1, text: 'Ball!' }, '#fbbd08');
+
   }
 
 
   return {
-    resize(next) { size = next; cam.level = null; },
     resize(next) {
       campusLevel = background = null;
       vehicles.clear();

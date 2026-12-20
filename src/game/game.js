@@ -395,7 +395,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (state.countdown > 0) return countDown(dt);
     advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
       if (Math.abs(row - state.player.row) <= 4) emit('wake');
-    });
+    }, state.mode === 'play' ? () => emit('ball') : null);
     for (const f of state.fx) f.age += dt;
     state.fx = state.fx.filter((f) => f.age < f.life);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);

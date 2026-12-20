@@ -8,7 +8,8 @@ import { ROWS, START, HOLD_STEP, HOP_TIME, HURT_TIME, SAFE_TIME, WIN_PAUSE, COUN
 function openGame() {
   const game = createGame({ seed: 5 });
   for (const lane of game.state.level.lanes) {
-    for (const key of ['ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[key]) lane[key] = [];
+    for (const key of ['fielders', 'ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[key]) lane[key] = [];
+    lane.match = null;
   }
   return game;
 }
@@ -164,7 +165,8 @@ function listen() {
   const events = [];
   const game = createGame({ seed: 5, onEvent: (type, data) => events.push({ type, data }) });
   for (const lane of game.state.level.lanes) {
-    for (const key of ['ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[key]) lane[key] = [];
+    for (const key of ['fielders', 'ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[key]) lane[key] = [];
+    lane.match = null;
   }
   const count = (type) => events.filter((e) => e.type === type).length;
   return { game, events, count };
@@ -261,7 +263,7 @@ test('a restart keeps the lock while the key is still down, and is clear otherwi
   press(game, 0, -1);
   run(game, 0.1);
   game.restart();
-  for (const lane of game.state.level.lanes) Object.assign(lane, { trees: [], blocks: [], ents: [], snacks: [], puddles: [] });
+  for (const lane of game.state.level.lanes) Object.assign(lane, { match: null, fielders: [], trees: [], blocks: [], ents: [], snacks: [], puddles: [] });
   game.hold(0, -1);
   assert.equal(game.state.held, null, 'the key from the last run does not walk the new one');
   game.hold(null);

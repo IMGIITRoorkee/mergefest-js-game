@@ -52,7 +52,7 @@ export function createAnnouncer(write) {
   }
 
   function hold(type, text) {
-    if (type === 'soon') return; // "5 seconds left" would be wrong by then
+    if (type === 'soon' || type === 'ball') return; // "5 seconds left" would be wrong by then
     if (type === 'arrive' || type === 'day') held = []; // old news now
     held.push(text);
   }
@@ -121,6 +121,7 @@ export function createAnnouncer(write) {
 
 // The words for an event, or '' if it isn't read out.
 export function phrase(type, data) {
+  if (type === 'ball') return 'Ball!';
   if (type === 'toast') return data;
   if (type === 'area') return capital(data.replace(/^the /, ''));
   if (type === 'countdown') return data === COUNTDOWN ? `Carrying on in ${data} seconds.` : '';

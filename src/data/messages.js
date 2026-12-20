@@ -1,5 +1,6 @@
 // What the game says when something goes wrong. One is picked at random.
 export const HIT = {
+  ball: ['Bowled'],
   cycle: [
     'A cycle got you. Nobody rang the bell.',
     'A cycle at full speed, rider on a call.',
@@ -58,6 +59,7 @@ export const HIT = {
 // What shows up when the student walks into a landmark (keyed by its id in
 // src/data/places.js) or a tree. The code picks one line at random.
 export const BUMP = {
+  fielder: ['Fielder'],
   tree: [
     'A tree. It was here before you and it is not moving.',
     'You walked into a tree. The tree was fine.',

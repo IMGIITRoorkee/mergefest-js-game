@@ -87,7 +87,8 @@ function compare(day, seeds) {
 test('on an empty board, holding one key reaches the mess with time to spare on day 3', () => {
   const game = createGame({ seed: 5, day: 3 });
   for (const lane of game.state.level.lanes) {
-    for (const key of ['ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[key]) lane[key] = [];
+    for (const key of ['fielders', 'ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[key]) lane[key] = [];
+    lane.match = null;
   }
   game.move(0, -1);
   game.hold(0, -1);

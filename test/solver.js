@@ -57,7 +57,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
     for (let c = 0; c < COLS; c++) {
       // Puddles slide the student on, which this search doesn't model, so it walks
       // round them. A day it wins that way is winnable with the slides too.
-      if (isBlocked(lanes[r], c) || isPuddle(lanes[r], c)) blocked[r * COLS + c] = 1;
+      if ((!lanes[r].match && isBlocked(lanes[r], c)) || isPuddle(lanes[r], c)) blocked[r * COLS + c] = 1;
     }
     for (const s of lanes[r].snacks || []) {
       if (s.kind === 'chai' && chaiCount < 16) {
@@ -66,13 +66,13 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
     }
   }
 
-  // Lazily step `sim` and snapshot only moving lanes' entity intervals as ticks are reached.
+  // Snapshot traffic and the current fielder positions as ticks are reached.
   const snapshots = [];
   const hitCache = [];
   function snapshotUpTo(targetTick) {
     while (snapshots.length <= targetTick) {
       const snap = sim.state.level.lanes.map((l) =>
-        l.ents ? { ents: l.ents.map((e) => ({ x: e.x, len: e.len })) } : null
+        l.match ? { match: { ...l.match }, fielders: [...l.fielders], ents: l.ents?.map((e) => ({ ...e })) } : l.ents ? { ents: l.ents.map((e) => ({ x: e.x, len: e.len })) } : null
       );
       snapshots.push(snap);
       hitCache.push(new Uint8Array(ROWS * COLS)); // 0 = unknown, 1 = safe, 2 = hit
@@ -87,7 +87,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
     const cache = hitCache[t];
     if (cache[idx] !== 0) return cache[idx] === 1;
     const lane = snapshots[t][r];
-    const hit = lane ? hitAt(lane, c) !== null : false;
+    const hit = lane ? (isBlocked(lane, c) || hitAt(lane, c) !== null) : false;
     cache[idx] = hit ? 2 : 1;
     return !hit;
   }
@@ -136,6 +136,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
       if (waiting && cur.wait >= MAX_WAIT) continue;
 
       const nt = cur.t + actionTicks;
+      if (!isCellSafe(nc, nr, cur.t)) continue;
       // Check destination cell across the hop + safety margin.
       if (!isWindowSafe(nc, nr, cur.t + 1, nt + MARGIN_TICKS)) continue;
 

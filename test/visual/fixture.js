@@ -49,6 +49,13 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
   canvas.height = height;
   const game = createGame({ seed, day });
   const { state } = game;
+  // Existing scenes isolate their original hazards; cricket has its own scenes.
+  if (moment !== 'cricket') {
+    for (const lane of state.level.lanes) {
+      delete lane.match;
+      delete lane.fielders;
+    }
+  }
   const renderer = createRenderer(canvas);
   renderer.resize({ width, height, dpr: 1 });
 
@@ -92,7 +99,10 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
       frame(2);
     } else {
       positionPlayer(state.player, row, col);
-      if (moment === 'closed') {
+      if (moment === 'cricket') {
+        game.start();
+        state.safe = 100;
+      } else if (moment === 'closed') {
         game.start();
         frame(Math.ceil(state.level.closesAt / STEP) + 1);
       } else if (moment === 'dinner') {

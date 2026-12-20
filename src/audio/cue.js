@@ -33,6 +33,7 @@ export function createCuePicker({ now = () => Date.now(), muted = false } = {}) 
     let cue = null;
     if (type === 'hop') cue = 'hop';
     else if (type === 'traffic' && state.mode === 'play') cue = data.kind === 'cycle' ? 'bell' : 'horn';
+    else if (type === 'ball' && state.mode === 'play') cue = 'ball';
     else if (type === 'wake') cue = 'bark';
     else if (type === 'tick') cue = 'tick';
     else if (type === 'rush') cue = 'rush';

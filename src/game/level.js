@@ -5,6 +5,7 @@ import { MENUS } from '../data/menus.js';
 import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
+import { advanceMatch } from './cricket.js';
 import { createRng } from '../engine/rng.js';
 
 // Keep the original four off-board tiles unless a longer kind needs more.
@@ -66,6 +67,7 @@ export function generateDay(day, seed) {
   const night = pickNight(day, s, nights);
   if (night === 'rain') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
+  else placeMatch(nightRng(day, s ^ 0x62616c6c), lanes);
   return {
     day,
     seed: s,
@@ -163,6 +165,18 @@ function placeCrowd(rng, lanes, diff) {
   lane.ents.forEach((e, i) => (e.dir = i % 2 ? -lane.dir : lane.dir));
 }
 
+// Match randomness never consumes the traffic, snack or night streams.
+function placeMatch(rng, lanes) {
+  if (rng.next() >= 0.35) return;
+  const lane = lanes[11];
+  // The running tracks and both formations leave a route around them.
+  // Keep days with a field snack as they were.
+  if (lane.snacks) return;
+  lane.kind = 'ball';
+  lane.fielders = [1, 13];
+  lane.match = { time: 0, offset: 0 };
+}
+
 function isOpen(lanes, col, row) {
   return col >= 0 && col < COLS && row >= 0 && row < ROWS && !isBlocked(lanes[row], col) && !isPuddle(lanes[row], col);
 }
@@ -208,9 +222,13 @@ function fillLane(rng, k, guest, gap) {
 
 // Moves everything on the board forward by dt seconds. A lane goes one way,
 // except for things with a `dir` of their own.
-export function advanceLanes(lanes, dt, rng, onWake) {
+export function advanceLanes(lanes, dt, rng, onWake, onBall) {
   for (let r = 0; r < lanes.length; r++) {
     const lane = lanes[r];
+    if (lane.match) {
+      if (onBall) advanceMatch(lane, dt, onBall);
+      continue;
+    }
     if (!lane.ents) continue;
     let speed = lane.speed;
     if (lane.nap) {
@@ -264,15 +282,16 @@ export function hitAt(lane, col) {
 }
 
 // Says what blocks a tile: a landmark's id (see src/data/places.js), 'tree',
-// or null when the way is clear.
+// 'fielder', or null when the way is clear.
 export function blockerAt(lane, col) {
   if (!lane) return null;
+  if (lane.fielders?.some((f, i) => f + (i ? -1 : 1) * Math.round(lane.match.offset) === col)) return 'fielder';
   const block = lane.blocks && lane.blocks.find((b) => col >= b.col && col < b.col + b.w);
   if (block) return block.id;
   return lane.trees && lane.trees.includes(col) ? 'tree' : null;
 }
 
-// Trees and landmarks can't be walked through.
+// Trees, landmarks and standing fielders can't be walked through.
 export function isBlocked(lane, col) {
   return blockerAt(lane, col) !== null;
 }

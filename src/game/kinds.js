@@ -12,6 +12,7 @@
 // The crowd is never picked for a lane: it only comes on Thomso night. One
 // "thing" in its lane is a whole group of students.
 export const KINDS = {
+  ball: { lanes: [], len: 0.4, speed: 12 },
   cycle: { lanes: ['road'], len: 1, speed: 2.3, from: 1 },
   rickshaw: { lanes: ['road'], len: 1.45, speed: 1.5, from: 1 },
   scooter: { lanes: ['road'], len: 1.3, speed: 3.2, from: 2 },
