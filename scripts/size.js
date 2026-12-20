@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET_KB = 31; // for now; back to 30 once #114 makes the game smaller
+const BUDGET_KB = 30;
 const file = 'dist/cross-to-the-mess.js';
 
 const raw = readFileSync(file);
