@@ -139,7 +139,7 @@ function placeSnacks(rng, lanes) {
     const free = [];
     for (let c = 0; c < COLS; c++) if (!isBlocked(lane, c)) free.push(c);
     const roll = rng.next();
-    const kind = roll < 0.12 ? 'life' : roll < 0.12 + SNACKS.coffeeOdds ? 'coffee' : roll < 0.45 + SNACKS.coffeeOdds ? 'chai' : 'samosa';
+    const kind = roll < 0.12 ? 'life' : roll < 0.45 ? 'chai' : roll >= 1 - SNACKS.coffeeOdds ? 'coffee' : 'samosa';
     lane.snacks = [{ col: rng.pick(free), kind }];
   });
 }
