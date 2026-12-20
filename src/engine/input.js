@@ -41,7 +41,7 @@ export function listeners() {
   };
 }
 
-export function bindBoard({ surface, onMove, onHold = () => {}, onPause, onController }) {
+export function bindBoard({ surface, onMove, onHold = () => {}, onPause, onController = () => {} }) {
   // The direction keys that are down, oldest first. Keys are kept by their
   // code, so ArrowUp and W together are two keys that mean the same way.
   const down = [];
@@ -65,46 +65,39 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause, onContr
 
   // Poll only after a pad is connected, and only while this visible board is
   // bound. Directions enter the same move/hold callbacks as keyboard input.
-  let gamepadFrame = null;
-  let padDirection = 0;
-  let buttonState = 0;
-  const getGamepad = () => {
+  let padFrame;
+  let padDir = 0;
+  let padBtn = 0;
+  const getPad = () => {
     for (const p of navigator.getGamepads?.() || []) if (p?.connected) return p;
   };
-  function pollGamepad() {
-    gamepadFrame = null;
-    const pad = getGamepad();
+  const pollPad = () => {
+    padFrame = null;
+    const pad = getPad();
     if (!pad) {
-      padDirection = buttonState = 0;
+      padDir = padBtn = 0;
       onHold(null);
-      onController?.(0);
-      return;
+      return onController(0);
     }
     const b = pad.buttons;
-    let dc = 0;
-    let dr = 0;
-    if (b[12]?.pressed) dr = -1;
-    else if (b[13]?.pressed) dr = 1;
-    else if (b[14]?.pressed) dc = -1;
-    else if (b[15]?.pressed) dc = 1;
-    else [dc, dr] = axisMove(pad.axes[0] || 0, pad.axes[1] || 0, STICK_DEAD_ZONE) || [0, 0];
-    const now = dc * 2 + dr;
-    if (now !== padDirection) {
-      padDirection = now;
-      if (now) {
-        onMove(dc, dr);
-        onHold(dc, dr);
-      } else onHold(null);
+    const p = (i) => !!b[i]?.pressed;
+    const dc = p(15) - p(14);
+    const dr = dc ? 0 : p(13) - p(12);
+    const [x, y] = dc || dr ? [dc, dr] : axisMove(pad.axes[0] || 0, pad.axes[1] || 0, STICK_DEAD_ZONE) || [0, 0];
+    const now = x * 2 + y;
+    if (now !== padDir) {
+      padDir = now;
+      if (now) onMove(x, y);
+      onHold(now ? x : null, y);
     }
-
-    const pressed = (b[0]?.pressed ? 1 : 0) | (b[9]?.pressed ? 2 : 0);
-    if (pressed & ~buttonState & 1) onController?.(1);
-    if (pressed & ~buttonState & 2) onPause();
-    buttonState = pressed;
-    ensureGamepadPolling();
-  }
-  const ensureGamepadPolling = () => {
-    gamepadFrame ??= requestAnimationFrame(pollGamepad);
+    const btn = p(0) | (p(9) << 1);
+    if (btn & ~padBtn & 1) onController(1);
+    if (btn & ~padBtn & 2) onPause();
+    padBtn = btn;
+    padFrame = requestAnimationFrame(pollPad);
+  };
+  const startPad = () => {
+    padFrame ??= requestAnimationFrame(pollPad);
   };
   function onKey(e) {
     const active = surface.getRootNode().activeElement;
@@ -190,9 +183,9 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause, onContr
   }
 
   const { on, off } = listeners();
-  on(window, 'gamepadconnected', ensureGamepadPolling);
+  on(window, 'gamepadconnected', startPad);
   // A controller can be connected before this board becomes visible.
-  if (getGamepad()) ensureGamepadPolling();
+  if (getPad()) startPad();
   on(window, 'keydown', onKey);
   on(window, 'keyup', onKeyUp);
   const blur = () => {
@@ -209,8 +202,8 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause, onContr
 
   return () => {
     off();
-    if (gamepadFrame !== null) cancelAnimationFrame(gamepadFrame);
-    if (padDirection) onHold(null);
+    if (padFrame != null) cancelAnimationFrame(padFrame);
+    if (padDir) onHold(null);
     blur();
   };
 }
