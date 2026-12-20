@@ -1,10 +1,11 @@
 import { createGame } from '../src/game/game.js';
 import { hitAt, isBlocked, isPuddle } from '../src/game/level.js';
-import { COLS, ROWS, START, LIVES, SNACKS } from '../src/game/config.js';
+import { COLS, ROWS, START, LIVES, SNACKS, HOP_TIME } from '../src/game/config.js';
 
 export const DT = 1 / 60;
 export const ACTION_TICKS = 10; // ~0.167 s per step (human tap cadence > HOP_TIME 0.11 s)
 export const MARGIN_TICKS = 2; // ~33 ms safety buffer around each step
+const HOP_TICKS = Math.ceil(HOP_TIME / DT);
 export const MAX_WAIT = 12; // at most ~2 s waiting in one spot
 
 // Min-heap keyed by A* f-score so the search stays O(log N) per pop.
@@ -55,9 +56,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
   let chaiCount = 0;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-      // Puddles slide the student on, which this search doesn't model, so it walks
-      // round them. A day it wins that way is winnable with the slides too.
-      if (isBlocked(lanes[r], c) || isPuddle(lanes[r], c)) blocked[r * COLS + c] = 1;
+      if (isBlocked(lanes[r], c)) blocked[r * COLS + c] = 1;
     }
     for (const s of lanes[r].snacks || []) {
       if (s.kind === 'chai' && chaiCount < 16) {
@@ -129,15 +128,25 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
     if (cur.t + actionTicks >= limitTicks) continue;
 
     for (const [dc, dr] of dirs) {
-      const nc = cur.c + dc;
-      const nr = cur.r + dr;
+      let nc = cur.c + dc;
+      let nr = cur.r + dr;
       if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
       const waiting = dc === 0 && dr === 0;
       if (waiting && cur.wait >= MAX_WAIT) continue;
 
-      const nt = cur.t + actionTicks;
+      let nt = cur.t + actionTicks;
+      let from = cur.t + 1;
+      // A puddle slides the student one tile on (always an open one), and the
+      // next move waits for that: the step takes the time of two.
+      if (isPuddle(lanes[nr], nc)) {
+        if (!isWindowSafe(nc, nr, from, cur.t + HOP_TICKS + MARGIN_TICKS)) continue;
+        from = cur.t + HOP_TICKS;
+        nt += actionTicks;
+        nc += dc;
+        nr += dr;
+      }
       // Check destination cell across the hop + safety margin.
-      if (!isWindowSafe(nc, nr, cur.t + 1, nt + MARGIN_TICKS)) continue;
+      if (!isWindowSafe(nc, nr, from, nt + MARGIN_TICKS)) continue;
 
       const ci = chaiIndex[nr * COLS + nc];
       const nMask = !waiting && ci >= 0 ? cur.mask | (1 << ci) : cur.mask;

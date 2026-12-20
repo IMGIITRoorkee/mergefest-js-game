@@ -69,13 +69,18 @@ test('stopping during a step draws the final state without queuing another frame
 
 // Importing index.js registers the element once. Each test mounts a fresh board.
 let Board;
-async function mountBoard(t) {
+async function mountBoard(t, daily = false) {
   const frame = fakeFrames(t);
   let intersect;
   const canvas = new EventTarget();
+  const root = { activeElement: null };
+
+  canvas.getRootNode = () => root;
   canvas.getContext = () => null;
   canvas.setAttribute = () => {};
-  canvas.focus = () => {};
+  canvas.focus = () => {
+    root.activeElement = canvas;
+  };
   canvas.children = [];
   canvas.classList = { add() {}, remove() {}, toggle() {} };
   globalThis.window = new EventTarget();
@@ -83,12 +88,15 @@ async function mountBoard(t) {
   globalThis.HTMLElement = class {
     style = { setProperty() {} };
     getAttribute(name) { return name === 'seed' ? '40' : null; }
+    hasAttribute(name) { return this.getAttribute(name) !== null; }
   };
   globalThis.customElements = { get() {}, define(name, element) { Board = element; } };
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
   globalThis.IntersectionObserver = class {
     constructor(callback) {
-      intersect = (isIntersecting) => callback([{ isIntersecting }]);
+      // A 470px board on an 800px screen, unless a test says otherwise.
+      intersect = (isIntersecting, intersectionRatio = isIntersecting ? 1 : 0, screen = 800) =>
+        callback([{ isIntersecting, intersectionRatio, boundingClientRect: { height: 470 }, rootBounds: { height: screen } }]);
     }
     observe() {}
     disconnect() {}
@@ -102,10 +110,58 @@ async function mountBoard(t) {
 
   await import('../src/index.js');
   const board = new Board();
-  board.shadowRoot = { querySelector: () => canvas };
+  const elements = new Map();
+  if (daily) {
+    board.getAttribute = name => name === 'daily' ? '' : null;
+    for (const key of ['result', 'overlay-btn', 'copy']) {
+      elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {} }));
+    }
+  }
+  board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas };
   board.connectedCallback();
   return { board, canvas, frame, intersect };
 }
+
+test('daily retries reset crossings and only a new attempt changes the date', async (t) => {
+  const midnight = Date.parse('2026-12-16T18:30:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: midnight - 1 });
+  const { board } = await mountBoard(t, true);
+  const { state } = board.game;
+  const seed = state.level.seed;
+  const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
+  const retry = () => get('overlay-btn').dispatchEvent(new Event('click'));
+  function lose() {
+    assert.equal(state.mode, 'ready');
+    // The path ahead can be blocked, but the starting row is clear.
+    board.game.move(1, 0);
+    assert.equal(state.mode, 'play');
+    state.lives = 1;
+    // The first tick still checks the row the player is hopping from.
+    state.level.lanes[state.player.fromRow] = {
+      type: 'road', kind: 'cycle', dir: 1, speed: 0,
+      ents: [{ x: state.player.fromCol, len: 1, phase: 0 }],
+    };
+    board.game.step(1 / 60);
+    assert.equal(state.mode, 'over');
+  }
+  board.game.start();
+  state.player.row = 1;
+  state.clock = 9;
+  board.game.move(0, -1);
+  for (let i = 0; i < 600 && state.mode === 'won'; i++) board.game.step(1 / 60);
+  lose();
+  assert.match(get('result').textContent, /🍛 Mess 0:09$/);
+  retry();
+  assert.equal(state.level.seed, seed);
+  t.mock.timers.tick(1);
+  lose();
+  assert.equal(state.level.seed, seed);
+  assert.match(get('result').textContent, /2026-12-16\nDay 1 .*\nNo completed crossings\./);
+  retry();
+  assert.notEqual(state.level.seed, seed);
+  assert.equal(get('copy').hidden, true);
+  board.disconnectedCallback();
+});
 
 function press(code) {
   const key = new Event('keydown', { cancelable: true });
@@ -123,13 +179,14 @@ function countDown(frame, from) {
 }
 
 test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
-  const { board, canvas, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
 
   intersect(false);
   assert.equal(up(), false);
   assert.equal(state.mode, 'ready');
   intersect(true);
+  canvas.focus();
   assert.equal(up(), true);
   assert.equal(state.mode, 'play');
   assert.equal(state.player.hop, 0);
@@ -143,9 +200,10 @@ test('scrolling off screen prevents moves and queued input until the board retur
 });
 
 test('scrolling the board away pauses the run, which counts down before carrying on', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   intersect(true);
+  canvas.focus();
   up();
   frame(0);
   frame(500);
@@ -175,12 +233,12 @@ test('scrolling the board away pauses the run, which counts down before carrying
 });
 
 test('losing the window pauses a run, but not before the first step or after it is over', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   intersect(true);
   window.dispatchEvent(new Event('blur'));
   assert.equal(state.paused, false, 'nothing to pause before the first step');
-
+  canvas.focus();
   up();
   document.activeElement = { tagName: 'IFRAME' };
   window.dispatchEvent(new Event('blur'));
@@ -204,9 +262,10 @@ test('losing the window pauses a run, but not before the first step or after it 
 });
 
 test('P, Esc, a hidden tab or a lost window during the countdown pauses again, and it restarts from 3', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
   intersect(true);
+  canvas.focus();
   up();
   const ways = {
     P: () => press('KeyP'),
@@ -244,8 +303,9 @@ test('P, Esc, a hidden tab or a lost window during the countdown pauses again, a
 });
 
 test('scrolling off screen lets go of a held key, and coming back needs a fresh press', async (t) => {
-  const { board, frame, intersect } = await mountBoard(t);
+  const { board, canvas, frame, intersect } = await mountBoard(t);
   const { state } = board.game;
+
   function key(type) {
     const e = new Event(type, { cancelable: true });
     e.code = 'ArrowUp';
@@ -253,8 +313,10 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
   }
 
   intersect(true);
+  canvas.focus();
   key('keydown');
   assert.deepEqual(state.held, [0, -1]);
+
   intersect(false);
   assert.equal(state.held, null);
   intersect(true);
@@ -264,7 +326,8 @@ test('scrolling off screen lets go of a held key, and coming back needs a fresh 
   press('KeyP');
   countDown(frame, 0);
   key('keydown');
-  assert.deepEqual(state.held, [0, -1], 'a fresh press holds again');
+  assert.deepEqual(state.held, [0, -1], 'a fresh press should hold again');
+
   board.disconnectedCallback();
   assert.equal(state.held, null);
 });
@@ -294,5 +357,35 @@ test('the last hit finishes shaking before the game loop stops', async (t) => {
   assert.equal(frame(520), 0);
   board.game.restart();
   assert.equal(frame(540), 1);
+  board.disconnectedCallback();
+});
+
+test('a run pauses once less than half of the board is on screen', async (t) => {
+  const { board, canvas, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  canvas.focus();
+  up();
+  frame(0);
+  frame(500);
+  intersect(true, 0.6);
+  assert.equal(state.paused, false, 'most of the board still shows');
+  intersect(true, 30 / 470);
+  assert.equal(state.paused, true, 'only the top 30px show');
+  board.disconnectedCallback();
+});
+
+test('a screen too short for half the board still plays with part of it off screen', async (t) => {
+  const { board, canvas, frame, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true, 0.4, 200);
+  canvas.focus();
+  up();
+  frame(0);
+  frame(500);
+  assert.equal(state.paused, false, 'all that fits of the board shows');
+  assert.equal(state.player.row, START.row - 1);
+  intersect(true, 0.2, 200);
+  assert.equal(state.paused, true, 'half of what fits is not enough');
   board.disconnectedCallback();
 });

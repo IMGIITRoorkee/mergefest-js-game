@@ -36,6 +36,7 @@ export function createCuePicker({ now = () => Date.now(), muted = false } = {}) 
     else if (type === 'wake') cue = 'bark';
     else if (type === 'tick') cue = 'tick';
     else if (type === 'rush') cue = 'rush';
+    else if (type === 'thunder') cue = 'thunder';
     else if (type === 'closed') cue = 'closed';
     else if (type === 'over') cue = 'over';
     else if (type === 'snack') cue = data.kind === 'samosa' ? 'crunch' : data.kind === 'chai' ? 'chai' : 'life';

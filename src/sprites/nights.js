@@ -1,5 +1,5 @@
 import { box, circle, ellipse, glow, line } from './shapes.js';
-import { COLS, HOP_TIME, dayDifficulty } from '../game/config.js';
+import { COLS, HOP_TIME, STORM, dayDifficulty } from '../game/config.js';
 import { KINDS } from '../game/kinds.js';
 import { SPEED_RANGE } from '../game/level.js';
 
@@ -81,8 +81,9 @@ export function drawNotes(ctx, t, still) {
 
 // What you can still see in a power cut, as [x, y, half width, half height] in
 // tiles: everything that can hit you, snacks, headlights and the floodlights
-// at LBS. The renderer adds the student.
-export function litSpots(lanes, rows) {
+// at LBS. The renderer adds the student. A storm has puddles too, and its
+// street lamps still work (`lamps`).
+export function litSpots(lanes, rows, lamps) {
   const spots = [];
   for (const r of rows) {
     const lane = lanes[r];
@@ -92,6 +93,8 @@ export function litSpots(lanes, rows) {
       if (hasHeadlight(lane)) spots.push([(lane.dir > 0 ? e.x + e.len : e.x) + lane.dir * 0.7, y, 1, 0.6]);
     }
     for (const s of lane.snacks || []) spots.push([s.col + 0.5, y, 0.7, 0.7]);
+    for (const c of lane.puddles || []) spots.push([c + 0.5, y, 0.7, 0.5]);
+    if (lamps && lane.lamps) for (const x of [0.2, COLS - 0.2]) spots.push([x, y, 1.5, 1]);
     if (lane.type === 'ground' || lane.type === 'field') for (const x of [0.3, COLS - 0.3]) spots.push([x, y, 2.6, 1]);
   }
   return spots;
@@ -129,6 +132,15 @@ export function createDark() {
     }
     ctx.drawImage(layer, 0, 0, W, H);
   };
+}
+
+// How much lightning lights up the board, `age` seconds after it struck: 1 is
+// as light as on a clear night. It's one flash, held for a moment and then
+// fading. With `still` there's no flash: the board slowly gets a little lighter
+// and darker again.
+export function stormLight(age, still) {
+  if (still) return age < STORM.fade ? 0.3 * Math.sin((Math.PI * age) / STORM.fade) ** 2 : 0;
+  return Math.max(0, Math.min(1, (0.9 - age) / 0.6));
 }
 
 // How far the student sees in fog. Anything that could hit them in the next

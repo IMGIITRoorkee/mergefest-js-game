@@ -140,6 +140,13 @@ export function createSynth() {
       noise('highpass', 2400, 0.8, 0.42, 0.32, 0);
       tone('triangle', 330, 190, 0.28, 0.22, 0.04);
     },
+    thunder() {
+      // A crack far away, then a rumble that rolls off.
+      noise('lowpass', 420, 0.7, 0.6, 0.8);
+      noise('lowpass', 240, 0.7, 0.6, 0.9, 0.3);
+      noise('lowpass', 150, 0.7, 0.6, 0.9, 0.7);
+      tone('sine', 75, 38, 1.3, 0.5);
+    },
     tick() {
       noise('highpass', 2600, 2.5, 0.02, 0.24);
       tone('square', 980, 720, 0.018, 0.12);
