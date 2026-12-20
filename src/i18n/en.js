@@ -122,6 +122,7 @@ export default {
   points: '+{points}',
   samosa: 'Samosa! +{points}',
   chai: 'Chai! More time',
+  coffee: 'Cold coffee! Rush protected',
   chaiLate: 'Chai!',
   life: '+1 life',
 
@@ -155,6 +156,7 @@ export default {
   'say.soon': '{seconds} seconds left.',
   'say.samosa': 'Samosa.',
   'say.chai': 'Chai.',
+  'say.coffee': 'Cold coffee protects your rush.',
   'say.life': 'Extra life.',
   'say.points': '{points} points.',
   'say.seconds': '{seconds} more seconds.',

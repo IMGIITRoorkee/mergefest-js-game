@@ -617,6 +617,44 @@ test('a rush ends the moment its time runs out, not on the next step', () => {
   assert.equal(game.state.rush.streak, 0);
 });
 
+test('cold coffee protects a rush until its effect expires', () => {
+  const game = snackGame('coffee');
+  game.state.rush = { streak: 5, mult: 2, at: 0 };
+  game.start();
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(game.state.rush.at + RUSH_GAP, game.state.clock + SNACKS.coffee.seconds);
+  run(game, RUSH_GAP + 0.2);
+  assert.equal(game.state.rush.mult, 2);
+  assert.equal(rushMeter(game.state.rush, game.state.clock).coffee > 0, true);
+  run(game, SNACKS.coffee.seconds);
+  assert.equal(game.state.rush.mult, 1, 'rush ends once the coffee effect and gap have both passed');
+});
+
+test('cold coffee does not preserve a rush that did not exist when it was collected', () => {
+  const game = snackGame('coffee');
+  game.state.furthest = START.row - 1;
+  game.start();
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(game.state.rush.streak, 0);
+  run(game, RUSH_GAP + 0.1);
+  assert.equal(game.state.rush.streak, 0, 'waiting does not start a rush');
+  assert.equal(rushMeter(game.state.rush, game.state.clock), null);
+});
+
+test('a hit ends a rush while cold coffee is active', () => {
+  const game = snackGame('coffee');
+  game.state.rush = { streak: 5, mult: 2, at: 10 - RUSH_GAP };
+  const row = game.state.player.row - 1;
+  game.state.level.lanes[row] = { type: 'road', kind: 'cycle', dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0, look: 0 }], tufts: [] };
+  game.start();
+  game.move(0, -1);
+  run(game, 0.2);
+  assert.equal(game.state.rush.mult, 1);
+  assert.ok(game.state.rush.at <= game.state.clock);
+});
+
 test('a hit ends a rush straight away', () => {
   const game = rushGame(5);
   const row = game.state.player.row - 1;

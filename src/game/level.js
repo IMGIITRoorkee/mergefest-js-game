@@ -130,7 +130,7 @@ function idNumber(id) {
 }
 
 // Leaves a snack on some of the grass and on LBS field: mostly samosas,
-// some chai, and now and then a spare life.
+// some chai, and now and then a spare life or cold coffee.
 function placeSnacks(rng, lanes) {
   lanes.forEach((lane, r) => {
     if (r === 0 || r === ROWS - 1) return;
@@ -139,7 +139,7 @@ function placeSnacks(rng, lanes) {
     const free = [];
     for (let c = 0; c < COLS; c++) if (!isBlocked(lane, c)) free.push(c);
     const roll = rng.next();
-    const kind = roll < 0.12 ? 'life' : roll < 0.45 ? 'chai' : 'samosa';
+    const kind = roll < 0.12 ? 'life' : roll < 0.12 + SNACKS.coffeeOdds ? 'coffee' : roll < 0.45 + SNACKS.coffeeOdds ? 'chai' : 'samosa';
     lane.snacks = [{ col: rng.pick(free), kind }];
   });
 }

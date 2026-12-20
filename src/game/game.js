@@ -294,6 +294,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
         if (state.level.closesAt - state.clock > SOON) state.level.soon = false;
       }
       if (state.level.closed) id = 'chaiLate';
+    } else if (kind === 'coffee') {
+      if (state.rush.streak) state.rush.at = state.clock + SNACKS.coffee.seconds - RUSH_GAP;
+      got.seconds = SNACKS.coffee.seconds;
     } else if (state.lives < LIVES) {
       state.lives += 1;
       got.lives = state.lives;
@@ -525,9 +528,10 @@ export function playerPosition(p, snap = false) {
 // Nothing for a single step, which is every ordinary walk.
 export function rushMeter(rush, clock) {
   if (rush.streak < 2) return null;
-  const left = Math.max(0, 1 - (clock - rush.at) / RUSH_GAP);
   const steps = rush.mult === 3 ? 4 : rush.streak - (rush.mult === 2 ? 4 : 0);
-  return { mult: rush.mult, steps, max: rush.mult === 3, left };
+  const coffee = rush.at > clock && rush.at + RUSH_GAP - clock;
+  const left = Math.min(1, Math.max(0, 1 - (clock - rush.at) / RUSH_GAP));
+  return { mult: rush.mult, steps, max: rush.mult === 3, left, ...(coffee > 0 && { coffee }) };
 }
 
 // The stopwatch: "0:07", "1:02".

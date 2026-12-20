@@ -19,6 +19,8 @@ export const SNACKS = {
   odds: 0.45,
   samosa: { points: 50 },
   chai: { seconds: 4 }, // keeps the mess open a little longer
+  coffee: { seconds: 5 }, // keeps a rush alive through a pause
+  coffeeOdds: 0.08,
   life: { points: 100 }, // a spare life, or points when you have all three
 };
 
