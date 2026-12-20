@@ -167,7 +167,7 @@ function placeCrowd(rng, lanes, diff) {
 
 // Match randomness never consumes the traffic, snack or night streams.
 function placeMatch(rng, lanes) {
-  if (rng.next() >= 0.35) return;
+  if (rng.next() >= 0.75) return;
   const lane = lanes[11];
   // The running tracks and both formations leave a route around them.
   // Keep days with a field snack as they were.
