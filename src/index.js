@@ -119,7 +119,15 @@ class CrossToTheMess extends HTMLElement {
           view.count(0);
         } else if (type === 'over') {
           if (run.date) view.result(resultText(run.date, game.state, crossings), announcer);
-          view.showOverlay(t(data.title), t([...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }]), 'Run again');
+          view.showOverlay(
+            t(data.title),
+            t([
+              ...data.text,
+              { id: data.newBest ? 'newBest' : 'best', best: data.best },
+              { id: 'campus', seed: game.state.level.seed },
+            ]),
+            'Run again',
+          );
         }
         syncLoop();
       },

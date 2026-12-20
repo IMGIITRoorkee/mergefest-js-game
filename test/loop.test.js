@@ -111,11 +111,9 @@ async function mountBoard(t, daily = false) {
   await import('../src/index.js');
   const board = new Board();
   const elements = new Map();
-  if (daily) {
-    board.getAttribute = name => name === 'daily' ? '' : null;
-    for (const key of ['result', 'overlay-btn', 'copy']) {
-      elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {} }));
-    }
+  if (daily) board.getAttribute = name => name === 'daily' ? '' : null;
+  for (const key of ['result', 'overlay-btn', 'copy', 'overlay-text', 'overlay-title', 'overlay']) {
+    elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {}, textContent: '', hidden: true }));
   }
   board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas };
   board.connectedCallback();
@@ -160,6 +158,36 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   retry();
   assert.notEqual(state.level.seed, seed);
   assert.equal(get('copy').hidden, true);
+  board.disconnectedCallback();
+});
+
+test('the game-over card shows the campus seed and updates it after Run again', async (t) => {
+  const { board } = await mountBoard(t);
+  const { state } = board.game;
+  const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
+  const lose = () => {
+    board.game.move(1, 0);
+    assert.equal(state.mode, 'play');
+    state.lives = 1;
+    state.level.lanes[state.player.fromRow] = {
+      type: 'road', kind: 'cycle', dir: 1, speed: 0,
+      ents: [{ x: state.player.fromCol, len: 1, phase: 0 }],
+    };
+    board.game.step(1 / 60);
+    assert.equal(state.mode, 'over');
+  };
+
+  const firstSeed = state.level.seed;
+  assert.equal(firstSeed, 40);
+  lose();
+  assert.match(get('overlay-text').textContent, /Campus #40\./);
+
+  get('overlay-btn').dispatchEvent(new Event('click'));
+  assert.equal(state.mode, 'ready');
+  const secondSeed = state.level.seed;
+  assert.notEqual(secondSeed, firstSeed);
+  lose();
+  assert.match(get('overlay-text').textContent, new RegExp(`Campus #${secondSeed}\\.`));
   board.disconnectedCallback();
 });
 

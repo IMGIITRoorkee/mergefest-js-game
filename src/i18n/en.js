@@ -101,7 +101,7 @@ export default {
   reached: 'You reached day {day} with {score} points.',
   best: 'Best: {best}.',
   newBest: 'New best!',
-
+  campus: 'Campus #{seed}.',
   // The day banner, and the news of a new day.
   banner: 'Day {day}: {bhawan} mess',
   bannerNight: 'Day {day}: {bhawan} mess. {night}',
