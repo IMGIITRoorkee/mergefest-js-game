@@ -1,7 +1,7 @@
 import { box, circle, ellipse, glow, line } from './shapes.js';
 import { COLS, HOP_TIME, STORM, dayDifficulty } from '../game/config.js';
 import { KINDS } from '../game/kinds.js';
-import { SPEED_RANGE } from '../game/level.js';
+import { SPEED_RANGE, isBlocked } from '../game/level.js';
 
 // Drawings for the night events in src/data/nights.js.
 
@@ -79,6 +79,17 @@ export function drawNotes(ctx, t, still) {
   }
 }
 
+// Where a lane's street lamps stand, as x in tiles. A grass lane next to a
+// road or track has one at each edge of the board, unless a tree or a
+// landmark stands on that edge tile. Only these lamps are drawn and glow.
+export function lampsAt(lane) {
+  if (!lane || !lane.lamps) return [];
+  const lamps = [];
+  if (!isBlocked(lane, 0)) lamps.push(0.2);
+  if (!isBlocked(lane, COLS - 1)) lamps.push(COLS - 0.2);
+  return lamps;
+}
+
 // What you can still see in a power cut, as [x, y, half width, half height] in
 // tiles: everything that can hit you, snacks, headlights and the floodlights
 // at LBS. The renderer adds the student. A storm has puddles too, and its
@@ -94,7 +105,7 @@ export function litSpots(lanes, rows, lamps) {
     }
     for (const s of lane.snacks || []) spots.push([s.col + 0.5, y, 0.7, 0.7]);
     for (const c of lane.puddles || []) spots.push([c + 0.5, y, 0.7, 0.5]);
-    if (lamps && lane.lamps) for (const x of [0.2, COLS - 0.2]) spots.push([x, y, 1.5, 1]);
+    if (lamps) for (const x of lampsAt(lane)) spots.push([x, y, 1.5, 1]);
     if (lane.type === 'ground' || lane.type === 'field') for (const x of [0.3, COLS - 0.3]) spots.push([x, y, 2.6, 1]);
   }
   return spots;
