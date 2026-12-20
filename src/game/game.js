@@ -502,7 +502,27 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
   }
 
-  return { state, start, restart, pause, resume, move, hold, step };
+  // Resolve knock-down at the turn boundary so the next key can move.
+  function turn(dc, dr) {
+    if (state.mode !== 'play') return;
+    if ((dc || dr) && move(dc, dr) !== 'moved') return;
+    for (let i = 0; i < HOLD_STEP * 60 && state.mode === 'play'; i++) step(1 / 60);
+    // There are no animation frames between turns. Show the dinner
+    // scene with the student seated and stop before day two.
+    state.fx = [];
+    if (state.meal) {
+      state.player.hop = 1;
+      state.wait = WIN_PAUSE / 2;
+    }
+    if (state.hurt && state.lives) {
+      state.hurt = state.shake = 0;
+      getUp();
+      // Include the last frame of the last protected turn despite rounding.
+      state.safe += 1e-9;
+    } else if (state.safe < 1e-8) state.safe = 0;
+  }
+
+  return { state, turn, start, restart, pause, resume, move, hold, step };
 }
 
 function newPlayer() {

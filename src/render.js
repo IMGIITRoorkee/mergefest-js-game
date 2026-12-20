@@ -125,7 +125,7 @@ export function createRenderer(canvas) {
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
     const ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
-    if (cam.level !== state.level) {
+    if (state.practice || cam.level !== state.level) {
       cam.level = state.level; // Snap to the target on a new day or after a resize.
       cam.x = tx;
       cam.y = ty;

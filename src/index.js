@@ -6,7 +6,8 @@ import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
 import { t } from './i18n/t.js';
 import { startLoop } from './engine/loop.js';
-import { bindBoard, listeners } from './engine/input.js';
+import { describe, inspect } from './game/practice.js';
+import { bindBoard, listeners, KEYS } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
 import { themeColor, themeTextColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
@@ -74,9 +75,10 @@ class CrossToTheMess extends HTMLElement {
       view.setMuted(next);
       if (next) synth.suspend();
       else synth.unlock();
-      view.canvas.focus();
+      (practice ? view.walk : view.canvas).focus();
     });
 
+    let practice;
     const game = createGame({
       seed,
       best: loadBest(storage),
@@ -91,8 +93,10 @@ class CrossToTheMess extends HTMLElement {
         if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
+          view.practice.hidden = true;
           view.hidePrompt();
         } else if (type === 'restart') {
+          view.practice.hidden = false;
           view.hideOverlay();
           view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
         } else if (type === 'arrive') {
@@ -126,13 +130,14 @@ class CrossToTheMess extends HTMLElement {
 
     on(view.pauseButton, 'click', game.pause);
 
+    const current = () => practice?.state ?? game.state;
     const renderer = createRenderer(view.canvas);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
     const onMotionChange = (event) => {
       still = event.matches;
       // Paused games have no animation frame scheduled.
-      renderer.draw(game.state, still);
+      renderer.draw(current(), still);
     };
     motion?.addEventListener?.('change', onMotionChange);
 
@@ -142,7 +147,7 @@ class CrossToTheMess extends HTMLElement {
       this.style.setProperty('--accent-text', themeTextColor(color));
       renderer.setAccent(color);
       // Also repaint when the animation loop is paused or finished.
-      renderer.draw(game.state, still);
+      renderer.draw(current(), still);
     };
     this.updateTheme();
     on(window, 'storage', (event) => {
@@ -153,7 +158,7 @@ class CrossToTheMess extends HTMLElement {
     });
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
-      renderer.draw(game.state, still);
+      renderer.draw(current(), still);
     });
 
     const input = {
@@ -190,15 +195,15 @@ class CrossToTheMess extends HTMLElement {
       },
       draw: () => {
         if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
-        renderer.draw(game.state, still);
-        view.hud(game.state);
+        renderer.draw(current(), still);
+        view.hud(current());
       },
     });
 
     let visible = false;
     let unbind;
     function syncLoop() {
-      const inView = visible && !document.hidden;
+      const inView = !practice && visible && !document.hidden;
       if (inView && !unbind) unbind = bindBoard(input);
       if (!inView && unbind) {
         unbind();
@@ -212,6 +217,69 @@ class CrossToTheMess extends HTMLElement {
     // A run pauses once less than half of the board is on screen, so it can't
     // carry on unseen. On a screen too short to ever show half the board, ask
     // for a little less than fits, so the game stays playable there.
+    const { walk, live } = view;
+    let last, hit;
+    function speak(words) {
+      last = words;
+      announcer.handle('toast', words);
+      renderer.draw(current(), still);
+      view.hud(current());
+    }
+
+    function togglePractice(active) {
+      announcer.stop();
+      view.announce('');
+      live.setAttribute('aria-live', active ? 'assertive' : 'polite');
+      view.practice.hidden = active;
+      walk.hidden = !active;
+      view.canvas.tabIndex = active ? -1 : 0;
+      if (active) {
+        practice = createGame({ seed, onEvent(type, data) {
+          if (type === 'hit') hit = data;
+        } });
+        practice.state.practice = true;
+        practice.start();
+        view.hideToast();
+        walk.focus();
+        speak([{ id: 'intro' }, ...describe(current(), true)]);
+      } else {
+        practice = null;
+        view.practice.focus();
+        view.prompt(prompt);
+        speak(prompt);
+      }
+      syncLoop();
+    }
+
+    on(view.practice, 'click', () => togglePractice(true));
+    on(walk, 'keydown', e => {
+      const { code } = e;
+      const move = KEYS[code];
+      if (e.altKey || e.ctrlKey || e.metaKey ||
+          (!move && !['Space', 'KeyQ', 'KeyI', 'KeyR', 'KeyH'].includes(code))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      if (code === 'KeyQ') return togglePractice(false);
+      if (code === 'KeyR') return speak(last);
+      if (code === 'KeyH') return speak([{ id: 'help' }]);
+      const state = current();
+      if (state.mode !== 'play') return speak([{ id: 'finish' }]);
+      if (code === 'KeyI') return speak(describe(state, true));
+      if (move) {
+        const check = inspect(state, ...move);
+        if (e.shiftKey || check[0].id === 'blocked') return speak(check);
+      }
+      hit = null;
+      practice.turn(...(move || [0, 0]));
+      const words = hit ? [{ id: 'crash', kind: hit }] : [];
+      if (state.meal) words.push({ id: 'say.' + state.meal.place, menu: state.meal.menu });
+      if (!state.lives) words.push({ id: 'outOfLives' });
+      if (state.mode !== 'play') words.push({ id: 'finish' });
+      else words.push(...describe(state, !!hit));
+      speak(words);
+    });
+
     const observer = new IntersectionObserver(([entry]) => {
       const board = entry.boundingClientRect.height;
       const screen = entry.rootBounds?.height ?? window.innerHeight;
