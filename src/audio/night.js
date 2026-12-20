@@ -1,9 +1,5 @@
 
-function noise(ctx) {
-  const n = ctx.sampleRate;
-  const buf = ctx.createBuffer(1, n, n);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = Math.sin(i * i);
+function noise(ctx, buf) {
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.loop = true;
@@ -32,11 +28,11 @@ function through(ctx, src, filters) {
 // Each one returns { sources: [things to start], out: node }
 const SOUNDS = {
   // Rain: a soft hiss with the low rumble removed.
-  rain: (ctx) => through(ctx, noise(ctx), [['highpass', 1500], ['lowpass', 7000]]),
+  rain: (ctx, buf) => through(ctx, noise(ctx, buf), [['highpass', 1500], ['lowpass', 7000]]),
   // Power cut: the bhawan generator, a low 50 Hz hum.
   powercut: (ctx) => through(ctx, osc(ctx, 'sawtooth', 50), [['lowpass', 350]]),
   // Fog: low, muffled wind.
-  fog: (ctx) => through(ctx, noise(ctx), [['lowpass', 300]]),
+  fog: (ctx, buf) => through(ctx, noise(ctx, buf), [['lowpass', 300]]),
   // Thomso: a steady low rumble.
   thomso: (ctx) => through(ctx, osc(ctx, 'sine', 70), [['lowpass', 200]]),
 };
@@ -60,8 +56,8 @@ export function createNightSound(getAudio) {
     if (current || !wanted) return;
     const audio = getAudio();
     if (!audio) return;
-    const { ctx, out } = audio;
-    const made = SOUNDS[wanted](ctx);
+    const { ctx, out, noise: buf } = audio;
+    const made = SOUNDS[wanted](ctx, buf);
     const fader = ctx.createGain();
     fader.gain.value = 0;
     made.out.connect(fader);

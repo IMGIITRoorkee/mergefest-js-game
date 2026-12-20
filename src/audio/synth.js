@@ -180,7 +180,7 @@ export function createSynth() {
 
   // Lets other audio files (night.js) share this context and volume.
   function audio() {
-    return ctx ? { ctx, out: master } : null;
+    return ctx ? { ctx, out: master, noise: noiseBuf } : null;
   }
 
   return { unlock, suspend, silence, play, audio };
