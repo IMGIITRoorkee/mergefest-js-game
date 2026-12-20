@@ -113,39 +113,39 @@ function flatbread(ctx, x, y, r, fill, spot, spots) {
 const SIDE = 'side';
 const CUP = 'cup';
 
-// Each part: [where it goes, size, draw(ctx, x, y, left, ...options)].
+// Each part: [where it goes, draw(ctx, x, y, left, ...options)].
 export const PARTS = {
-  katori: [SIDE, 0.075, (ctx, x, y, left, food, topping, tc) => {
+  katori: [SIDE, (ctx, x, y, left, food, topping, tc) => {
     circle(ctx, x, y, 0.075, '#9aa2ad');
     circle(ctx, x, y, 0.062, '#d3d8de');
     const r = 0.05 * (0.35 + 0.65 * left);
     circle(ctx, x, y, r, food);
     if (topping && left > 0.4) TOPPINGS[topping](ctx, x, y, r, tc);
   }],
-  rice: ['main', 0.1, (ctx, x, y, left) => {
+  rice: ['main', (ctx, x, y, left) => {
     blob(ctx, x, y, 0.1 * left, 0.065 * left, '#fbf8f0', 9);
     dots(ctx, x, y, 0.07 * left, 6, 0.008, '#e9e2d0');
   }],
-  biryani: ['main', 0.15, (ctx, x, y, left) => {
+  biryani: ['main', (ctx, x, y, left) => {
     blob(ctx, x, y, 0.15 * left, 0.1 * left, '#f6ead0', 9);
     dots(ctx, x, y, 0.12 * left, 14, 0.016 * left, '#e8962e', 0.5); // saffron rice
     dots(ctx, x, y, 0.1 * left, 6, 0.014 * left, '#5aa64a', 2); // peas
     dots(ctx, x, y, 0.09 * left, 5, 0.014 * left, '#e4572e', 3); // carrot
     ellipse(ctx, x + 0.04 * left, y - 0.03 * left, 0.025 * left, 0.012 * left, '#2f8f3a'); // mint
   }],
-  roti: ['main', 0.075, (ctx, x, y, left) => flatbread(ctx, x, y, 0.075 * (0.4 + 0.6 * left), '#e2b97c', '#b5783f', 4)],
-  paratha: ['main', 0.085, (ctx, x, y, left) => {
+  roti: ['main', (ctx, x, y, left) => flatbread(ctx, x, y, 0.075 * (0.4 + 0.6 * left), '#e2b97c', '#b5783f', 4)],
+  paratha: ['main', (ctx, x, y, left) => {
     const r = 0.085 * (0.4 + 0.6 * left);
     flatbread(ctx, x, y, r, '#e3a548', '#9c5a20', 6);
     box(ctx, x - r * 0.25, y - r * 0.25, r * 0.4, r * 0.4, r * 0.06, '#fff0a8'); // butter
   }],
-  bhatura: ['main', 0.12, (ctx, x, y, left) => {
+  bhatura: ['main', (ctx, x, y, left) => {
     const r = 0.12 * (0.4 + 0.6 * left);
     ellipse(ctx, x, y, r, r * 0.8, '#e9c27d');
     ellipse(ctx, x - r * 0.1, y - r * 0.1, r * 0.75, r * 0.55, '#f4d99a'); // puffed up
     ellipse(ctx, x - r * 0.3, y - r * 0.3, r * 0.25, r * 0.12, 'rgba(255,255,255,0.5)');
   }],
-  pav: ['main', 0.12, (ctx, x, y, left) => {
+  pav: ['main', (ctx, x, y, left) => {
     const s = 0.065 * (0.4 + 0.6 * left);
     for (const dx of [-0.55, 0.55]) {
       box(ctx, x + dx * s * 1.9 - s, y - s, s * 2, s * 2, s * 0.7, '#c97a35');
@@ -153,11 +153,11 @@ export const PARTS = {
       circle(ctx, x + dx * s * 1.9, y, s * 0.3, '#ffe58a'); // butter
     }
   }],
-  papad: ['main', 0.08, (ctx, x, y, left) => {
+  papad: ['main', (ctx, x, y, left) => {
     blob(ctx, x, y, 0.08 * left, 0.08 * left, '#f1dfa8', 11);
     dots(ctx, x, y, 0.06 * left, 7, 0.007, '#8a6a3a');
   }],
-  onion: ['main', 0.06, (ctx, x, y, left) => {
+  onion: ['main', (ctx, x, y, left) => {
     const r = 0.04 * (0.4 + 0.6 * left);
     for (const [dx, dy] of [[-0.8, 0], [0.6, -0.6]]) {
       circle(ctx, x + dx * r, y + dy * r, r, '#c75b8f');
@@ -171,24 +171,24 @@ export const PARTS = {
     ctx.arc(x + r * 0.3, y + r * 1.2, r * 0.9, -0.2, Math.PI * 0.55);
     ctx.fill();
   }],
-  pickle: ['main', 0.04, (ctx, x, y, left) => {
+  pickle: ['main', (ctx, x, y, left) => {
     blob(ctx, x, y, 0.035 * left, 0.028 * left, '#c4421b', 4);
     dots(ctx, x, y, 0.02 * left, 3, 0.007, '#f0b23a');
   }],
-  bread: ['main', 0.1, (ctx, x, y, left) => {
+  bread: ['main', (ctx, x, y, left) => {
     const s = 0.065 * (0.4 + 0.6 * left);
     for (const [dx, dy] of [[-0.45, -0.2], [0.45, 0.2]]) {
       box(ctx, x + dx * s * 1.6 - s, y + dy * s * 1.6 - s, s * 2, s * 2, s * 0.35, '#b97a3c');
       box(ctx, x + dx * s * 1.6 - s * 0.8, y + dy * s * 1.6 - s * 0.8, s * 1.6, s * 1.6, s * 0.25, '#f3dfb2');
     }
   }],
-  omelette: ['main', 0.1, (ctx, x, y, left) => {
+  omelette: ['main', (ctx, x, y, left) => {
     blob(ctx, x, y, 0.1 * left, 0.075 * left, '#f6d054', 5);
     dots(ctx, x, y, 0.07 * left, 4, 0.01, '#3d9a3a');
     dots(ctx, x, y, 0.06 * left, 4, 0.01, '#d6453b', 2);
     dots(ctx, x, y, 0.06 * left, 3, 0.012, '#f3d6e6', 4);
   }],
-  sandwich: ['main', 0.12, (ctx, x, y, left) => {
+  sandwich: ['main', (ctx, x, y, left) => {
     // A square sandwich cut corner to corner: two triangles, a little apart.
     const s = 0.085 * (0.4 + 0.6 * left);
     const tri = (k, pts, fill) => {
@@ -213,7 +213,7 @@ export const PARTS = {
       ctx.restore();
     }
   }],
-  noodles: ['main', 0.16, (ctx, x, y, left, extra) => {
+  noodles: ['main', (ctx, x, y, left, extra) => {
     circle(ctx, x, y, 0.16 * (0.4 + 0.6 * left), '#f2c94c');
     ctx.strokeStyle = '#d9a52c';
     ctx.lineWidth = 0.018;
@@ -244,7 +244,7 @@ export const PARTS = {
     circle(ctx, x + 0.05, y + 0.05, 0.018 * left, '#d6453b');
   }],
   // Drinks stand next to the plate and are seen from the side, like the kulhad always was.
-  kulhad: [CUP, 0.08, (ctx, x, y, left) => {
+  kulhad: [CUP, (ctx, x, y, left) => {
     ctx.fillStyle = '#b5532e';
     ctx.beginPath();
     ctx.moveTo(x - 0.08, y - 0.09);
@@ -256,7 +256,7 @@ export const PARTS = {
     ellipse(ctx, x, y - 0.09, 0.08, 0.03, '#c98a52');
     ellipse(ctx, x, y - 0.09, 0.065 * left, 0.022 * left, '#b07a4a'); // chai
   }],
-  glass: [CUP, 0.07, (ctx, x, y, left, drink) => {
+  glass: [CUP, (ctx, x, y, left, drink) => {
     box(ctx, x - 0.065, y - 0.16, 0.13, 0.27, 0.025, 'rgba(220,235,245,0.55)');
     const h = 0.24 * left;
     box(ctx, x - 0.055, y + 0.1 - h, 0.11, h, 0.02, drink);
@@ -268,7 +268,6 @@ export const PARTS = {
 // Where parts go on each kind of plate, by how many of that kind there are.
 const BASES = {
   thali: {
-    r: 0.27,
     draw: (ctx) => {
       circle(ctx, 0, 0, 0.27, '#9aa2ad');
       circle(ctx, 0, 0, 0.24, '#dde1e6');
@@ -277,7 +276,6 @@ const BASES = {
     main: [[[0, 0.08]], [[-0.07, 0.09], [0.11, 0.1]], [[-0.11, 0.08], [0.04, 0.14], [0.15, 0.06]]],
   },
   plate: {
-    r: 0.22,
     draw: (ctx) => {
       circle(ctx, 0, 0, 0.22, '#c9d1d9');
       circle(ctx, 0, 0, 0.2, '#f7f8fa');
@@ -286,7 +284,6 @@ const BASES = {
     main: [[[0, 0]], [[-0.07, -0.02], [0.08, 0.05]], [[-0.08, -0.05], [0.08, -0.04], [0, 0.1]]],
   },
   bowl: {
-    r: 0.22,
     draw: (ctx) => {
       circle(ctx, 0, 0, 0.22, '#9aa2ad');
       circle(ctx, 0, 0, 0.19, '#dde1e6');
@@ -314,7 +311,7 @@ export function drawPlate(ctx, dish, eaten) {
   base.draw(ctx);
   const seen = {};
   for (const [name, ...options] of parts) {
-    const [kind, , draw] = PARTS[name];
+    const [kind, draw] = PARTS[name];
     if (kind === CUP) continue;
     const slots = base[kind];
     const all = parts.filter(([n]) => PARTS[n][0] === kind).length;
@@ -322,7 +319,7 @@ export function drawPlate(ctx, dish, eaten) {
     draw(ctx, x, y, left, ...options);
   }
   ctx.restore();
-  cups.forEach(([name, ...options], i) => PARTS[name][2](ctx, 0.3 + i * 0.16, 0, left, ...options));
+  cups.forEach(([name, ...options], i) => PARTS[name][1](ctx, 0.3 + i * 0.16, 0, left, ...options));
 }
 
 export function dinnerPosition(spot, from, el, still) {

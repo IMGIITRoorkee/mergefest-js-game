@@ -44,33 +44,7 @@ h2{margin:0;line-height:1.2}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}.closing.soon,.count.a,.count.b{animation:none}}
 `;
 
-const HTML = `
-<div class="board">
-  <canvas data-el="canvas" tabindex="0" role="img" aria-label="Night campus. Cross from the bottom to the mess at the top. Dodge traffic, joggers, dogs and monkeys. Go around buildings."></canvas>
-  <div class="chips">
-    <div class="left">
-      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time">0:00</span></span>
-      <button class="chip mute" type="button" data-el="pause" aria-label="Pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
-      <button class="chip mute" type="button" data-el="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
-    </div>
-    <div class="side">
-      <span class="chip"><span class="lives" data-el="lives" role="img"><i></i><i></i><i></i></span><b class="score" data-el="score" aria-label="Score">0</b></span>
-      <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
-    </div>
-  </div>
-  <p class="toast" data-el="toast" aria-hidden="true"></p>
-  <p class="count" data-el="count" aria-hidden="true" hidden></p>
-  <p class="live" data-el="live" role="status" aria-live="polite"></p>
-  <div class="overlay" data-el="overlay" hidden>
-    <div class="card">
-      <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
-      <p class="result" data-el="result" hidden></p>
-      <button class="btn" type="button" data-el="copy" hidden>Copy result</button>
-      <button class="btn" type="button" data-el="overlay-btn"></button>
-    </div>
-  </div>
-</div>
-`;
+const HTML = `<div class="board"><canvas data-el="canvas" tabindex="0" role="img" aria-label="Night campus. Cross from the bottom to the mess at the top. Dodge traffic, joggers, dogs and monkeys. Go around buildings."></canvas><div class="chips"><div class="left"><span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" aria-label="Time"></span></span><button class="chip mute" type="button" data-el="pause" aria-label="Pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button><button class="chip mute" type="button" data-el="mute"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button></div><div class="side"><span class="chip"><span class="lives" data-el="lives" role="img"><i></i><i></i><i></i></span><b class="score" data-el="score" aria-label="Score"></b></span><span class="chip closing" data-el="closing" role="timer"></span></div></div><p class="toast" data-el="toast" aria-hidden="true"></p><p class="count" data-el="count" aria-hidden="true" hidden></p><p class="live" data-el="live" role="status" aria-live="polite"></p><div class="overlay" data-el="overlay" hidden><div class="card"><h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p><p class="result" data-el="result" hidden></p><button class="btn" type="button" data-el="copy" hidden>Copy result</button><button class="btn" type="button" data-el="overlay-btn"></button></div></div></div>`;
 
 // Share the constructed sheet across games without requiring inline styles.
 let sheet;
