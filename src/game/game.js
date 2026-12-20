@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM } from './config.js';
+import { COLS, ROWS, START, MESS_COUNTER, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM } from './config.js';
 import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { CANTEEN } from '../data/menus.js';
@@ -120,7 +120,13 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   function canStep(dc, dr) {
     const col = state.player.col + dc;
     const row = state.player.row + dr;
-    return col >= 0 && col < COLS && row >= 0 && row < ROWS && !blockerAt(state.level.lanes[row], col);
+    return col >= 0 && col < COLS && row >= 0 && row < ROWS && !blockerForStep(row, col);
+  }
+
+  function blockerForStep(row, col) {
+    if (row) return blockerAt(state.level.lanes[row], col);
+    const entry = col - MESS_COUNTER + 3;
+    return entry < 0 || entry > 5 ? 'messWall' : state.level.closed && entry < 3 ? 'messDoorClosed' : null;
   }
 
   function countDown(dt) {
@@ -216,7 +222,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const col = p.col + dc;
     const row = p.row + dr;
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return 'blocked'; // off the edge of the board, the program just ignores the step
-    const blocker = blockerAt(state.level.lanes[row], col);
+    const blocker = blockerForStep(row, col);
     if (blocker) {
       bump(blocker);
       return 'blocked';
@@ -226,7 +232,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const { area } = state.level.lanes[row];
     Object.assign(p, { fromCol: p.col, fromRow: p.row, col, row, hop: 0, slide });
     if (!slide) emit('hop'); // one per step taken; feet stay down in a slide
-    if (row === 0) arrive();
+    if (row === 0) arrive(col);
     else if (area && area !== from) emit('area', area);
     return 'moved';
   }
@@ -320,18 +326,18 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     emit('day', news);
   }
 
-  function arrive() {
+  function arrive(col) {
     gain(state.player.col, 0);
     const { level } = state;
-    const late = level.closed;
-    const bonus = late ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
+    const eatAtCanteen = col >= MESS_COUNTER || level.closed;
+    const bonus = eatAtCanteen ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
     state.score += bonus;
     state.mode = 'won';
     stopHold();
     state.wait = WIN_PAUSE;
     state.meal = {
-      place: late ? 'canteen' : 'mess',
-      menu: late ? rng.pick(CANTEEN).name : level.menu,
+      place: eatAtCanteen ? 'canteen' : 'mess',
+      menu: eatAtCanteen ? rng.pick(CANTEEN).name : level.menu,
       bhawan: level.bhawan,
       bonus,
       time: state.clock,

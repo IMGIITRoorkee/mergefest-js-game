@@ -88,6 +88,8 @@ export default {
     'The Main Building has stood here for ages. It is not moving for you.',
     'That is the Main Building. Go round, the clock is ticking.',
   ],
+  'bump.messDoorClosed': 'The mess door is shut.',
+  'bump.messWall': 'The mess wall blocks you.',
 
   // Said the moment the mess shuts. The run goes on: the canteen is open.
   closed: [
