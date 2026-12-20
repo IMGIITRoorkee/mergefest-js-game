@@ -7,7 +7,7 @@ import en from '../src/i18n/en.js';
 import { t as words } from '../src/i18n/t.js';
 import { createCuePicker } from '../src/audio/cue.js';
 import { createSynth } from '../src/audio/synth.js';
-import { litSpots, stormLight } from '../src/sprites/nights.js';
+import { lampsAt, litSpots, stormLight } from '../src/sprites/nights.js';
 import { createRenderer } from '../src/render.js';
 import { phrase } from '../src/ui/announcer.js';
 
@@ -128,7 +128,7 @@ test('everything that can hit you, and every puddle, shows between flashes', () 
             for (const x of [e.x, e.x + e.len / 2, e.x + e.len]) assert.ok(shows(x, r + 0.5), `${e.kind || lane.kind} in the dark`);
           }
           for (const c of lane.puddles || []) assert.ok(shows(c + 0.5, r + 0.5) && shows(c + 0.2, r + 0.5), 'puddle in the dark');
-          if (lane.lamps) assert.ok(shows(0.2, r + 0.5) && shows(COLS - 0.2, r + 0.5), 'lamp in the dark');
+          for (const x of lampsAt(lane)) assert.ok(shows(x, r + 0.5), 'lamp in the dark');
         });
         for (let i = 0; i < 60; i++) game.step(FRAME);
       }
