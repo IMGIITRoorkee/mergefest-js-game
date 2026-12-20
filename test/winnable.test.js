@@ -11,16 +11,19 @@ const DAYS = 15;
 const WORKERS = Math.min(availableParallelism(), 8);
 
 if (isMainThread) {
-  test('a nominal win can still fail on an early departure or a late one', () => {
-    for (const [day, seed, route, failure] of [
+  test('a nominal win can still fail on an early departure, a late one or a late finish', () => {
+    for (const [day, seed, route, failure, lastTick] of [
       [1, 2, 'UUUUURUUUUUULLLUURUUUUUULUUUUU', 'move 5 at tick 40, offset -2'],
       [3, 4, 'UUUU-LRUUULLLLLLLUUUURUUUURUUUUUURUUU', 'move 10 at tick 90, offset 2'],
+      // After collecting chai, the mess closes at tick 1140.
+      [1, 1, 'UUURUUUUURUUUUUULULLLUUUULUUUUU', 'move 31 at tick 1139, offset 1', 1139],
     ]) {
       const moves = Array.from(route, (dir, i) => ({
         tick: i * 10,
         dc: dir === 'L' ? -1 : dir === 'R' ? 1 : 0,
         dr: dir === 'U' ? -1 : 0,
       }));
+      if (lastTick !== undefined) moves.at(-1).tick = lastTick;
       assert.ok(replayAndVerify(day, seed, moves).won);
       assert.equal(checkMargin(day, seed, moves), failure);
     }

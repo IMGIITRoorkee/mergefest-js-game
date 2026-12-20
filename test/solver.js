@@ -202,7 +202,59 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
   return { won: false, time: null, moves: [], failure };
 }
 
+// Each window starts at the earlier of the two presses and ends just before
+// the next window. Clean moves leave the seeded traffic on the same timeline.
+function marginWindow(day, seed, offset) {
+  const nominal = createGame({ day, seed });
+  const shifted = createGame({ day, seed });
+  let start = 0;
+
+  function play(game, move, press, end) {
+    const s = game.state;
+    for (let t = start; t < end; t++) {
+      if (t === press && (move.dc || move.dr)) {
+        if (game.move(move.dc, move.dr) !== 'moved') return false;
+        if (s.mode === 'won') return s.meal?.place === 'mess';
+      }
+      game.step(DT);
+      if (s.lives !== LIVES || s.level.closed) return false;
+    }
+    return true;
+  }
+
+  return (move, i, next) => {
+    const press = i === 0 ? move.tick : move.tick + offset;
+    const end = next ? next.tick + Math.min(0, offset) : Math.max(move.tick, press) + 1;
+    if (Math.min(move.tick, press) < start || Math.max(move.tick, press) >= end) return false;
+    if (!play(nominal, move, move.tick, end) || !play(shifted, move, press, end)) return false;
+    start = end;
+    const a = nominal.state;
+    const b = shifted.state;
+    if (!next) return a.mode === 'won' && b.mode === 'won';
+    // The verified suffix is shared only after both hops (including slides)
+    // have settled on the same tile with the same time left.
+    return a.mode === 'play' && b.mode === 'play' && a.clock === b.clock &&
+      a.level.closesAt === b.level.closesAt && !a.queued && !b.queued &&
+      a.player.hop === 1 && b.player.hop === 1 &&
+      a.player.col === b.player.col && a.player.row === b.player.row;
+  };
+}
+
 export function checkMargin(day, seed, moves) {
+  const windows = [];
+  for (let offset = -MARGIN_TICKS; offset <= MARGIN_TICKS; offset++) {
+    if (offset) windows.push(marginWindow(day, seed, offset));
+  }
+  for (let i = 0; i < moves.length; i++) {
+    for (const check of windows) {
+      if (!check(moves[i], i, moves[i + 1])) return checkFullReplays(day, seed, moves);
+    }
+  }
+}
+
+// Overlapping hops, a shifted first press after a wait, or a failed window
+// need independent replays to identify the first failing move and offset.
+function checkFullReplays(day, seed, moves) {
   for (let i = 1; i < moves.length; i++) {
     const move = moves[i];
     if (!move.dc && !move.dr) continue;
