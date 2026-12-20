@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MENUS, CANTEEN } from '../src/data/menus.js';
-import { PARTS, PLATES, dishFor, drawPlate, drawDinner } from '../src/sprites/meal.js';
+import { PARTS, PLATES, dishFor, drawPlate, drawDinner, dinnerSpot, dinnerPosition } from '../src/sprites/meal.js';
 import { generateDay } from '../src/game/level.js';
 import { createGame } from '../src/game/game.js';
 import { ROWS, CLOSES_IN } from '../src/game/config.js';
@@ -49,7 +49,9 @@ test('the spoon is only used for food you eat with one', () => {
   const SPOON = '#8f97a3';
   for (const [place, dish] of dishes) {
     const { ctx, colours } = fakeContext();
-    drawDinner(ctx, 40, 15, 1.5, 5, { x: 7.5, y: 1.08 }, false, { place, menu: dish.name });
+    const spot = dinnerSpot(15, place);
+    const student = dinnerPosition(spot, { x: 7.5, y: 1.08 }, 1.5, false);
+    drawDinner(ctx, 40, spot, 1.5, 5, student, false, { place, menu: dish.name });
     assert.equal(colours.has(SPOON), !dish.hands, dish.name);
   }
   assert.ok(dishes.some(([, d]) => d.hands) && dishes.some(([, d]) => !d.hands));

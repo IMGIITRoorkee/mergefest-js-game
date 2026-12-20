@@ -1,9 +1,9 @@
 import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
+import { drawPuddle, drawRain, drawNotes, createDark, createFog, lampsAt, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
 import { isBlocked } from './game/level.js';
-import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
-import { drawPuddle, drawRain, drawNotes, createDark, createFog, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
+import { drawDinner, drawDinnerText, dinnerSpot, dinnerPosition } from './sprites/meal.js';
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow } from './sprites/index.js';
 
 const LAMP = 'rgba(255,196,110,0.22)';
@@ -29,7 +29,7 @@ function target(pos, view, size) {
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let size = { width: 0, height: 0, dpr: 1 };
-  const cam = { x: 0, y: 0, level: null };
+  const cam = { x: 0, y: 0, player: null, clock: 0 };
   const knock = { at: null, start: 0 };
   const rushUp = { mult: 1, at: -9 };
   let background, vignette;
@@ -58,10 +58,7 @@ export function createRenderer(canvas) {
       const lane = lanes[r];
       if (lane.trees) for (const c of lane.trees) inTiles(ctx, T, c, r, false, () => drawTree(ctx));
       if (lane.blocks) for (const b of lane.blocks) drawLandmark(ctx, T, b.id, b.col, r, b.w, dark);
-      if (lane.lamps) {
-        if (!isBlocked(lane, 0)) inTiles(ctx, T, 0.2, r + 0.5, false, () => drawLamp(ctx, !dark));
-        if (!isBlocked(lane, COLS - 1)) inTiles(ctx, T, COLS - 0.2, r + 0.5, false, () => drawLamp(ctx, !dark));
-      }
+      for (const x of lampsAt(lane)) inTiles(ctx, T, x, r + 0.5, false, () => drawLamp(ctx, !dark));
     }
   }
 
@@ -120,19 +117,28 @@ export function createRenderer(canvas) {
 
     const p = state.player;
     const pos = playerPosition(p, still);
-    const px = pos.col + 0.5;
-    const py = pos.row + 0.5;
+    const dinner = state.mode === 'won' && state.meal;
+    const eaten = WIN_PAUSE - state.wait;
+    const spot = dinner && dinnerSpot(COLS, dinner.place);
+    const from = { x: pos.col + 0.5, y: pos.row + 0.5 };
+    const student = dinner ? dinnerPosition(spot, from, eaten, still) : from;
+    const { x: px, y: py } = student;
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
-    const ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
-    if (cam.level !== state.level) {
-      cam.level = state.level; // Snap to the target on a new day or after a resize.
+    let ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
+    if (dinner) {
+      for (const r of keepOut) ty = Math.min(ty, -(r.y + r.h + 6) / T);
+    }
+    if (dinner || cam.player !== p) {
+      cam.player = p; // A new day, respawn or resize starts a fresh view.
       cam.x = tx;
       cam.y = ty;
     } else {
-      cam.x += (tx - cam.x) * 0.15;
-      cam.y += (ty - cam.y) * 0.15;
+      const follow = 1 - 0.85 ** ((state.clock - cam.clock) * 60);
+      cam.x += (tx - cam.x) * follow;
+      cam.y += (ty - cam.y) * follow;
     }
+    cam.clock = state.clock;
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     ctx.fillStyle = '#1b1838';
@@ -174,10 +180,8 @@ export function createRenderer(canvas) {
       }
     }
 
-    const dinner = state.mode === 'won' && state.meal;
-    const eaten = WIN_PAUSE - state.wait;
     if (dinner) {
-      drawDinner(ctx, T, COLS, eaten, WIN_PAUSE, { x: px, y: py }, still, state.meal);
+      drawDinner(ctx, T, spot, eaten, WIN_PAUSE, student, still, dinner);
     } else {
       if (state.hurtAt !== knock.at) {
         knock.at = state.hurtAt;
@@ -206,7 +210,6 @@ export function createRenderer(canvas) {
       }
     }
 
-    const spot = dinner && dinnerSpot(COLS, state.meal.place);
     if (dark) {
       const spots = litSpots(lanes, visible, storm);
       spots.push([px, py, 1.8, 1.8]);
@@ -243,10 +246,9 @@ export function createRenderer(canvas) {
         if (!state.level.closed) glow(ctx, (mid + 0.5) * T, 0.8 * T, 1.8 * T, 'rgba(255,180,90,0.24)');
         glow(ctx, (mid + 3.5) * T, 0.7 * T, 1.9 * T, 'rgba(255,200,110,0.22)');
       }
-      if (lane.lamps && (!dark || storm)) {
+      if (!dark || storm) {
         const [reach, color] = fog ? [1.9, FOG_LAMP] : [1.3, LAMP];
-        glow(ctx, 0.2 * T, y, reach * T, color);
-        glow(ctx, (COLS - 0.2) * T, y, reach * T, color);
+        for (const x of lampsAt(lane)) glow(ctx, x * T, y, reach * T, color);
       }
       if (lane.type === 'ground' || lane.type === 'field') {
         glow(ctx, 0.3 * T, y, 2 * T, FLOOD);
@@ -289,7 +291,7 @@ export function createRenderer(canvas) {
       drawRush(ctx, px * T, py * T, ox * T, (ox + viewCols) * T, T, meter, pop);
     }
     rushUp.mult = meter ? meter.mult : 1;
-    if (dinner) drawDinnerText(ctx, T, COLS, eaten, state.meal, still);
+    if (dinner) drawDinnerText(ctx, T, spot, eaten, dinner, still, (ox + viewCols) * T);
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     const W = size.width;
@@ -319,7 +321,7 @@ export function createRenderer(canvas) {
       vehicles.clear();
       vignette = null;
       size = next;
-      cam.level = null;
+      cam.player = null;
     },
     draw,
     setKeepOut(rects) {
