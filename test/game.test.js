@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, timeText, rushMeter } from '../src/game/game.js';
+import { createRace } from '../src/game/race.js';
 import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import en from '../src/i18n/en.js';
@@ -778,4 +779,279 @@ test('every day starts with an event, the first one and a new run too', () => {
   ]);
   game.restart();
   assert.deepEqual(of('day').at(-1), { day: 1, bhawan: game.state.level.bhawan, closesAt: CLOSES_IN.early, sooner: false });
+});
+
+// Keep the seeded campus and clock, with an empty route for race scenarios.
+function raceOnClearCampus(options) {
+  const race = createRace({ seed: 5, ...options });
+  emptyBoard(race);
+  for (const lane of race.state.level.lanes) {
+    if (lane.blocks) lane.blocks = [];
+    if (lane.puddles) lane.puddles = [];
+  }
+  race.start();
+  stepFrames(race, 60 * COUNTDOWN);
+  return race;
+}
+
+function roadWithCycle(col, speed = 0) {
+  return {
+    type: 'road',
+    kind: 'cycle',
+    dir: 1,
+    speed,
+    ents: [{ x: col, len: 1, phase: 0 }],
+  };
+}
+
+function putAtFinishApproach(student) {
+  Object.assign(student.player, { row: 1, fromRow: 1 });
+  student.furthest = 1;
+}
+
+test('two students can move on the same tick and hold keys independently', () => {
+  const race = raceOnClearCampus();
+  const [first, second] = race.state.students;
+  const lane = roadWithCycle(0, 3);
+  race.state.level.lanes[2] = lane;
+
+  race.move(2, 1, 0);
+  race.hold(2, 1, 0);
+  race.move(1, 0, -1);
+  race.hold(1, 0, -1);
+  assert.equal(first.player.row, START.row);
+  assert.equal(second.player.col, START.col);
+  stepFrames(race, 1);
+  assert.equal(first.player.row, START.row - 1);
+  assert.equal(second.player.col, START.col + 1);
+  assert.equal(race.state.clock, 1 / 60);
+  assert.equal(lane.ents[0].x, 3 / 60, 'the shared traffic moves once');
+
+  race.hold(2, null);
+  stepFrames(race, 16);
+  assert.equal(first.player.row, START.row - 2);
+  assert.equal(second.player.col, START.col + 1, 'releasing P2 leaves P1 walking');
+  assert.equal(first.lives, LIVES);
+  assert.equal(second.lives, LIVES);
+});
+
+test('a mid-hop turn is queued separately for each student', () => {
+  const race = raceOnClearCampus();
+  const [first, second] = race.state.students;
+  race.move(1, 0, -1);
+  race.move(2, 0, -1);
+  stepFrames(race, 1);
+  race.move(2, 1, 0);
+  race.move(1, -1, 0);
+  stepFrames(race, 1);
+  assert.deepEqual(first.queued, [-1, 0]);
+  assert.deepEqual(second.queued, [1, 0]);
+  stepFrames(race, 5);
+  assert.equal(first.player.col, START.col - 1);
+  assert.equal(second.player.col, START.col + 1);
+  assert.equal(first.queued, null);
+  assert.equal(second.queued, null);
+});
+
+test('a hit knocks down only the student it touches', () => {
+  const hits = [];
+  const race = raceOnClearCampus({ onEvent(type, data, player) {
+    if (type === 'hit') hits.push({ kind: data, player });
+  } });
+  const [first, second] = race.state.students;
+  race.state.level.lanes[START.row - 1] = roadWithCycle(START.col);
+
+  race.move(1, 0, -1);
+  race.move(2, 1, 0);
+  stepFrames(race, 9);
+  assert.deepEqual(hits, [{ kind: 'cycle', player: 1 }]);
+  assert.equal(first.lives, LIVES - 1);
+  assert.equal(first.hurtAt.row, START.row - 1);
+  assert.ok(first.shake > 0);
+  assert.equal(second.lives, LIVES);
+  assert.equal(second.shake, 0);
+  assert.equal(race.move(1, 0, -1), 'rejected');
+
+  race.move(2, 0, -1);
+  stepFrames(race, 9);
+  assert.equal(second.player.row, START.row - 1);
+  assert.equal(second.player.col, START.col + 1);
+  assert.equal(second.score, 10);
+  assert.ok(first.hurt > 0);
+  stepFrames(race, 60);
+  assert.equal(first.player.row, START.row, 'only P1 respawns');
+  assert.ok(first.safe > 0);
+  assert.equal(second.player.row, START.row - 1);
+  assert.equal(second.safe, 0);
+});
+
+test('students can share a tile and alternate priority for same-tick snacks', () => {
+  const pickups = [];
+  const race = raceOnClearCampus({ onEvent(type, data, player) {
+    if (type === 'snack') pickups.push({ kind: data.kind, player });
+  } });
+  const [first, second] = race.state.students;
+  const lanes = [race.state.level.lanes[START.row - 1], race.state.level.lanes[START.row - 2]];
+  for (const lane of lanes) lane.snacks = [{ col: START.col, kind: 'samosa' }];
+
+  for (const lane of lanes) {
+    race.move(2, 0, -1);
+    race.move(1, 0, -1);
+    stepFrames(race, 9);
+    assert.equal(first.player.row, second.player.row);
+    assert.equal(first.player.col, second.player.col);
+    assert.deepEqual(lane.snacks, []);
+  }
+
+  assert.deepEqual(pickups, [{ kind: 'samosa', player: 1 }, { kind: 'samosa', player: 2 }]);
+  assert.equal(first.score, 20 + SNACKS.samosa.points);
+  assert.equal(second.score, first.score);
+});
+
+test('the earlier landing takes a snack and chai extends the shared deadline once', () => {
+  const pickups = [];
+  const race = raceOnClearCampus({ onEvent(type, data, player) {
+    if (type === 'snack') pickups.push({ ...data, player });
+  } });
+  const { level } = race.state;
+  level.lanes[START.row - 1].snacks = [{ col: START.col, kind: 'chai' }];
+  const deadline = level.closesAt;
+
+  race.move(2, 0, -1);
+  stepFrames(race, 2);
+  race.move(1, 0, -1);
+  stepFrames(race, 9);
+
+  assert.deepEqual(pickups, [{ kind: 'chai', seconds: SNACKS.chai.seconds, player: 2 }]);
+  assert.equal(level.closesAt, deadline + SNACKS.chai.seconds);
+});
+
+test('a spare life only restores the student who picks it up', () => {
+  const race = raceOnClearCampus();
+  const [first, second] = race.state.students;
+  first.lives--;
+  second.lives--;
+  race.state.level.lanes[START.row - 1].snacks = [{ col: START.col, kind: 'life' }];
+
+  race.move(2, 0, -1);
+  stepFrames(race, 9);
+  assert.equal(first.lives, LIVES - 1);
+  assert.equal(second.lives, LIVES);
+});
+
+test('pausing clears both players’ moves and freezes the shared clock through the countdown', () => {
+  const race = raceOnClearCampus();
+  const lane = roadWithCycle(0, 3);
+  race.state.level.lanes[2] = lane;
+  for (const player of [1, 2]) {
+    race.move(player, 0, -1);
+    race.hold(player, 0, -1);
+  }
+  race.pause();
+  stepFrames(race, 60);
+  assert.equal(race.state.clock, 0);
+  assert.equal(lane.ents[0].x, 0);
+  race.resume();
+  assert.equal(race.state.countdown, COUNTDOWN);
+  assert.equal(race.move(2, 0, -1), 'rejected');
+  stepFrames(race, 60 * COUNTDOWN);
+  assert.equal(race.state.clock, 0);
+  assert.equal(lane.ents[0].x, 0);
+  stepFrames(race, 15);
+  assert.ok(Math.abs(race.state.clock - 15 / 60) < 1e-9);
+  for (const { player, queued, held } of race.state.students) {
+    assert.equal(player.row, START.row);
+    assert.equal(queued, null);
+    assert.equal(held, null);
+  }
+});
+
+test('the first student to finish wins the race and the solo record is left alone', () => {
+  const events = [];
+  const race = raceOnClearCampus({ best: 999, onEvent(type, data) {
+    if (type === 'raceOver' || type === 'over') events.push({ type, data });
+  } });
+  race.move(1, 0, -1);
+  stepFrames(race, 9);
+  for (let row = START.row - 1; row > 0; row--) {
+    race.move(1, 0, -1);
+    race.move(2, 0, -1);
+    stepFrames(race, 9);
+  }
+  const { result } = race.state;
+  assert.equal(race.state.mode, 'over');
+  assert.equal(result.winner, 1);
+  assert.equal(result.reason, 'finish');
+  assert.equal(result.place, 'mess');
+  assert.equal(result.time, race.state.clock);
+  assert.deepEqual(result.scores, race.state.students.map(({ score }) => score));
+  assert.equal(race.state.students[1].player.row, 1);
+  assert.equal(race.state.best, 999);
+  assert.deepEqual(events, [{ type: 'raceOver', data: result }]);
+  stepFrames(race, 60);
+  assert.equal(race.state.clock, result.time);
+  assert.equal(race.move(2, 0, -1), 'rejected');
+});
+
+test('same-tick arrivals draw and the canteen counts after the mess shuts', () => {
+  const race = raceOnClearCampus({ day: 5 });
+  const level = race.state.level;
+  level.closesAt = 0;
+  stepFrames(race, 1);
+  for (const student of race.state.students) putAtFinishApproach(student);
+  race.move(2, 0, -1);
+  race.move(1, 0, -1);
+  stepFrames(race, 6);
+  assert.equal(race.state.result, null, 'an unfinished hop is not an arrival');
+  stepFrames(race, 1);
+  assert.equal(race.state.result.winner, null);
+  assert.equal(race.state.result.place, 'canteen');
+  assert.equal(race.state.result.reason, 'finish');
+  assert.deepEqual(race.state.result.scores, [10 + DINNER.canteen, 10 + DINNER.canteen]);
+
+  race.restart();
+  assert.equal(race.state.level.seed, level.seed);
+  assert.equal(race.state.level.day, level.day);
+  assert.equal(race.state.countdown, COUNTDOWN);
+  assert.equal(race.state.result, null);
+  assert.deepEqual(race.state.students.map(({ lives, score }) => [lives, score]), [[LIVES, 0], [LIVES, 0]]);
+});
+
+test('losing the last life gives the race to the remaining student', () => {
+  const race = raceOnClearCampus();
+  race.state.students[0].lives = 1;
+  race.state.level.lanes[START.row - 1] = roadWithCycle(START.col);
+  race.move(1, 0, -1);
+  race.move(2, 1, 0);
+  stepFrames(race, 9);
+  assert.equal(race.state.result.winner, 2);
+  assert.equal(race.state.result.reason, 'elimination');
+  assert.equal(race.state.result.place, null);
+  assert.deepEqual(race.state.students.map(({ lives }) => lives), [0, LIVES]);
+});
+
+test('simultaneous elimination of both students is a draw', () => {
+  const race = raceOnClearCampus();
+  for (const student of race.state.students) student.lives = 1;
+  race.state.level.lanes[START.row - 1] = roadWithCycle(START.col);
+  race.move(2, 0, -1);
+  race.move(1, 0, -1);
+  stepFrames(race, 9);
+  assert.equal(race.state.result.winner, null);
+  assert.equal(race.state.result.reason, 'elimination');
+  assert.deepEqual(race.state.students.map(({ lives }) => lives), [0, 0]);
+});
+
+test('a last-life hit stops shaking after the race ends', () => {
+  const race = raceOnClearCampus();
+  const student = race.state.students[0];
+  student.lives = 1;
+  race.state.level.lanes[START.row - 1] = roadWithCycle(START.col);
+  race.move(1, 0, -1);
+  stepFrames(race, 9);
+  assert.equal(race.state.mode, 'over');
+  assert.ok(student.shake > 0);
+  stepFrames(race, 60);
+  assert.equal(student.shake, 0);
+  assert.equal(race.state.clock, race.state.result.time);
 });

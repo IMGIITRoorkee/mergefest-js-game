@@ -5,6 +5,8 @@ import { createServer } from 'node:http';
 const scripts = new Map([
   ['/check.js', readFileSync(new URL('./check.js', import.meta.url))],
   ['/cross-to-the-mess.js', readFileSync(new URL('../../dist/cross-to-the-mess.js', import.meta.url))],
+  ['/sounds.js', readFileSync(new URL('../../dist/sounds.js', import.meta.url))],
+  ['/race-mode.js', readFileSync(new URL('../../dist/race-mode.js', import.meta.url))],
   ['/lang/hi.js', readFileSync(new URL('../../dist/lang/hi.js', import.meta.url))],
 ]);
 

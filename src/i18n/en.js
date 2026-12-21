@@ -7,6 +7,13 @@
 //            with 'lhc' becomes the text of 'place.lhc'
 //   [...]    one line is picked at random
 export default {
+  'race.start': 'Two-player race',
+  'race.unavailable': 'Could not load the race. Try again.',
+  'race.win': 'Player {number} wins!',
+  'race.draw': 'Race drawn.',
+  'race.hit': 'Player {number} hit.',
+  'race.snack': 'Player {number}. {message}',
+
   // What the game says when something goes wrong, by what hit the student (see
   // src/game/kinds.js).
   'hit.cycle': [

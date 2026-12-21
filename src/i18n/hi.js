@@ -7,6 +7,13 @@
 //   of line 3 there: the same joke, not the same words.
 // - Names of bhawans and buildings, MGCL and digits stay as they are.
 export default {
+  'race.start': 'दो खिलाड़ियों की दौड़',
+  'race.unavailable': 'दौड़ लोड नहीं हुई। फिर कोशिश करें।',
+  'race.win': 'खिलाड़ी {number} जीते!',
+  'race.draw': 'दौड़ बराबर रही।',
+  'race.hit': 'खिलाड़ी {number} को टक्कर लगी।',
+  'race.snack': 'खिलाड़ी {number}। {message}',
+
   'hit.cycle': [
     'साइकिल ने ठोक दिया। घंटी? वो क्या होती है?',
     'फ़ुल स्पीड साइकिल, और चलाने वाला फ़ोन पर।',

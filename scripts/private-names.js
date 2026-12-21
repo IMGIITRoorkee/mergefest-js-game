@@ -13,4 +13,7 @@ export const PRIVATE = `
   hideOverlay hidePrompt hideToast isMuted keepOutRects muteButton overlayButton
   pauseButton setKeepOut setMuted setPaused showOverlay teardown updateTheme
   holding swiping langButton relabel
+  clearInputs eatSnack stepStudent stopHold land students morning range int
+  setAccent onMove onHold onPause surface onEvent nap len closesIn pass vehicle
+  companion markers settled
 `.trim().split(/\s+/);

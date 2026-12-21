@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const BUDGET_KB = 30;
-const LANG_BUDGET_KB = 6;
+const OPTIONAL_BUDGET_KB = 6;
 const kb = (n) => (n / 1024).toFixed(1);
 
 function check(file, budget) {
@@ -17,4 +17,5 @@ function check(file, budget) {
 }
 
 check('dist/cross-to-the-mess.js', BUDGET_KB);
-for (const file of readdirSync('dist/lang')) check(`dist/lang/${file}`, LANG_BUDGET_KB);
+for (const file of ['race-mode.js', 'sounds.js']) check(`dist/${file}`, OPTIONAL_BUDGET_KB);
+for (const file of readdirSync('dist/lang')) check(`dist/lang/${file}`, OPTIONAL_BUDGET_KB);
