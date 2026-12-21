@@ -102,6 +102,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'arrive') {
           if (run.date) crossings.push(data);
           view.hideToast();
+          renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
           view.toast(data);
         } else if (type === 'pause') {
@@ -158,6 +159,7 @@ class CrossToTheMess extends HTMLElement {
     });
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
+      if (current().meal) renderer.setKeepOut(view.keepOutRects());
       renderer.draw(current(), still);
     });
 
@@ -236,6 +238,7 @@ class CrossToTheMess extends HTMLElement {
       if (active) {
         practice = createGame({ seed, onEvent(type, data) {
           if (type === 'hit') hit = data;
+          if (type === 'arrive') renderer.setKeepOut(view.keepOutRects());
         } });
         practice.state.practice = true;
         practice.start();
