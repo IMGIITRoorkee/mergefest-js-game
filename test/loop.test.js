@@ -82,7 +82,8 @@ async function mountBoard(t, daily = false) {
     root.activeElement = canvas;
   };
   canvas.children = [];
-  canvas.classList = { add() {}, remove() {}, toggle() {} };
+  canvas.dataset = {};
+  canvas.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
   globalThis.HTMLElement = class {
@@ -117,7 +118,7 @@ async function mountBoard(t, daily = false) {
       elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {} }));
     }
   }
-  board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas };
+  board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas, querySelectorAll: () => [] };
   board.connectedCallback();
   return { board, canvas, frame, intersect };
 }
