@@ -224,12 +224,13 @@ class CrossToTheMess extends HTMLElement {
 
     const loop = startLoop({
       step(dt) {
+        renderer.capture(game.state);
         game.step(dt);
         if (finalFrameReached()) loop.stop();
       },
-      draw: () => {
+      draw: (alpha, elapsed) => {
         if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
-        renderer.draw(game.state, still);
+        renderer.draw(game.state, still, alpha, elapsed);
         view.hud(game.state);
       },
     });
@@ -245,7 +246,10 @@ class CrossToTheMess extends HTMLElement {
         synth.silence();
       }
       if (inView && !game.state.paused && !finalFrameReached()) loop.start();
-      else loop.stop();
+      else {
+        loop.stop();
+        renderer.capture(game.state);
+      }
     }
 
     // A run pauses once less than half of the board is on screen, so it can't

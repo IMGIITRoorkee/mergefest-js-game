@@ -34,7 +34,8 @@ async function bundle(from, to, mangle) {
     ecma: 2020,
     // Two passes: the second one finds what the first one opened up.
     // pure_getters: reading a property never does anything else in this code.
-    compress: { passes: 2, pure_getters: true },
+    // Object methods are called directly, never used as constructors.
+    compress: { passes: 2, pure_getters: true, unsafe_methods: true },
     mangle,
     format: { ascii_only: true }, // Hindi reads right on a page that isn't in UTF-8 too
   });

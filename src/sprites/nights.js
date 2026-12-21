@@ -90,14 +90,15 @@ export function lampsAt(lane) {
 // tiles: everything that can hit you, snacks, headlights and the floodlights
 // at LBS. The renderer adds the student. A storm has puddles too, and its
 // street lamps still work (`lamps`).
-export function litSpots(lanes, rows, lamps) {
+export function litSpots(lanes, rows, lamps, entityX = (e) => e.x) {
   const spots = [];
   for (const r of rows) {
     const lane = lanes[r];
     const y = r + 0.5;
     for (const e of lane.ents || []) {
-      spots.push([e.x + e.len / 2, y, e.len / 2 + 0.5, 0.7]);
-      if (hasHeadlight(lane)) spots.push([(lane.dir > 0 ? e.x + e.len : e.x) + lane.dir * 0.7, y, 1, 0.6]);
+      const x = entityX(e);
+      spots.push([x + e.len / 2, y, e.len / 2 + 0.5, 0.7]);
+      if (hasHeadlight(lane)) spots.push([x + (lane.dir > 0 ? e.len : 0) + lane.dir * 0.7, y, 1, 0.6]);
     }
     for (const s of lane.snacks || []) spots.push([s.col + 0.5, y, 0.7, 0.7]);
     for (const c of lane.puddles || []) spots.push([c + 0.5, y, 0.7, 0.5]);
