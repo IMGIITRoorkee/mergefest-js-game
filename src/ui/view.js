@@ -1,5 +1,5 @@
 import { timeText } from '../game/game.js';
-import { SOON } from '../game/config.js';
+import { SOON, LIVES } from '../game/config.js';
 import { t, lang } from '../i18n/t.js';
 
 const CSS = `
@@ -55,8 +55,8 @@ const HTML = `
       <button class="chip mute" type="button" data-el="lang"></button>
     </div>
     <div class="side">
-      <span class="chip"><span class="lives" data-el="lives" role="img"><i></i><i></i><i></i></span><b class="score" data-el="score" data-label="score">0</b></span>
-      <span class="chip closing" data-el="closing" role="timer"></span>
+      <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score">0</b></span>
+      <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
     </div>
   </div>
   <p class="toast" data-el="toast" aria-hidden="true"></p>
@@ -111,6 +111,8 @@ export function createView(root) {
   };
   let lastHud = '';
   let toastTimer = 0;
+  let showing = ''; // the name of the toast's first message
+  
   const said = {}; // the message each part shows, to say it again in another language
 
   function write(name, message) {
