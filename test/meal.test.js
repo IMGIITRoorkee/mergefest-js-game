@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MENUS, CANTEEN } from '../src/data/menus.js';
+import { MENUS, BREAKFAST, CANTEEN } from '../src/data/menus.js';
 import { PARTS, PLATES, dishFor, drawPlate, drawDinner, dinnerSpot, dinnerPosition } from '../src/sprites/meal.js';
 import { generateDay } from '../src/game/level.js';
 import { createGame } from '../src/game/game.js';
@@ -23,7 +23,7 @@ function fakeContext() {
   return { ctx, colours };
 }
 
-const dishes = [...MENUS.map((d) => ['mess', d]), ...CANTEEN.map((d) => ['canteen', d])];
+const dishes = [...[...MENUS, ...BREAKFAST].map((d) => ['mess', d]), ...CANTEEN.map((d) => ['canteen', d])];
 
 test('every dish is on a plate that exists, made of parts that exist', () => {
   for (const [, dish] of dishes) {

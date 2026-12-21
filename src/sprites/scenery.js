@@ -75,7 +75,7 @@ function drawMess(ctx, T, level) {
   const windows = [];
   for (let c = 0; c < COLS; c++) if (Math.abs(c - mid) > 1 && (c < shop || c > shop + 2)) windows.push(c);
   windows.forEach((c, i) => {
-    const lit = !dark && (i + bhawan.length) % 3 !== 0 && !(closed && c < mid && i % 2 === 0);
+    const lit = !dark && !level.morning && (i + bhawan.length) % 3 !== 0 && !(closed && c < mid && i % 2 === 0);
     box(ctx, c * T + T * 0.22, T * 0.26, T * 0.56, T * 0.42, T * 0.06, '#4a1f16');
     box(ctx, c * T + T * 0.27, T * 0.31, T * 0.46, T * 0.32, T * 0.04, lit ? '#ffd98a' : '#2a2430');
     rect(ctx, c * T + T * 0.49, T * 0.31, T * 0.02, T * 0.32, '#4a1f16');

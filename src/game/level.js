@@ -1,7 +1,7 @@
 import { COLS, ROWS, START, SNACKS, STORM, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
-import { MENUS } from '../data/menus.js';
+import { MENUS, BREAKFAST } from '../data/menus.js';
 import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
@@ -21,6 +21,8 @@ const MOVING = { road: true, track: true, lawn: true, path: true, ground: true }
 // Builds one day on the campus route: what moves in each lane, which way and
 // how fast, where the trees are and where each landmark stands. With `morning`,
 // builds the breakfast run that follows that day's dinner, at the same bhawan.
+// Its traffic is what's about on day 1: cycles and e-rickshaws, and no scooters
+// or food deliveries.
 export function generateDay(day, seed, morning = false) {
   const rng = createRng(morning ? morningSeed(day, seed) : (Math.imul(seed >>> 0, 31) + day * 7919) >>> 0);
   const diff = dayDifficulty(day);
@@ -43,7 +45,7 @@ export function generateDay(day, seed, morning = false) {
       }
     } else if (MOVING[type]) {
       dir = -dir;
-      const own = Object.keys(KINDS).filter((k) => KINDS[k].lanes.includes(type) && KINDS[k].from <= day);
+      const own = Object.keys(KINDS).filter((k) => KINDS[k].lanes.includes(type) && KINDS[k].from <= (morning ? 1 : day));
       const kind = rng.pick(own.filter((k) => !KINDS[k].joins));
       const k = KINDS[kind];
       const guest = own.find((g) => KINDS[g].joins === kind);
@@ -71,7 +73,7 @@ export function generateDay(day, seed, morning = false) {
     day,
     seed: s,
     bhawan: BHAWANS[(day - 1 + (s % BHAWANS.length)) % BHAWANS.length],
-    menu: rng.pick(MENUS).name,
+    menu: rng.pick(morning ? BREAKFAST : MENUS).name,
     closesAt: diff.closesIn, // when the mess shuts; chai pushes it back
     closed: false,
     soon: false, // true once the countdown has reached SOON

@@ -311,6 +311,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       bhawan: level.bhawan,
       bonus,
       time: state.clock,
+      morning: level.morning, // true for breakfast
     };
     emit('arrive', state.meal);
   }
@@ -332,6 +333,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     // One toast for all the news: a second one would replace the first.
     const news = [];
     if (special()) news.push({ id: `night.${special()}` });
+    if (toMorning) news.push({ id: 'joke.morning', roll: rng.next() });
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
     if (news.length) emit('toast', news);
@@ -345,7 +347,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   function hit(lane, thing) {
     const kind = thing.kind || lane.kind;
     const asleep = kind === 'dog' && lane.nap && lane.nap.sleeping;
-    const says = { id: `hit.${asleep ? 'dogAsleep' : kind}`, roll: rng.next() };
+    const says = { id: `hit.${asleep ? 'dogAsleep' : kind}`, roll: rng.next(), when: state.level.morning ? 'am' : 'pm' };
     const p = state.player;
     state.lives -= 1;
     state.queued = null;

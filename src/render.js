@@ -14,6 +14,8 @@ const FOG_HEADLIGHT = 'rgba(255,236,180,0.3)';
 const WET = 'rgba(255,236,180,0.5)';
 const FAINT = 'rgba(190,205,255,0.14)'; // round things without a headlight, in a power cut
 const FLOOD = 'rgba(210,225,255,0.16)';
+const DAY = '#8c9660'; // how much daylight brightens the ground
+const DAY_SOFT = '#50583c'; // the same for LBS and the LHC, which are lighter at night too
 const MIN_TILE = 34; // px; on narrow screens the camera pans sideways instead
 const FOLLOW = 0.62; // keep the student this far down the view
 
@@ -61,9 +63,18 @@ export function createRenderer(canvas) {
   }
 
   function drawCampus(ctx, T, level, rows) {
-    const { lanes } = level;
-    const dark = level.night === 'powercut';
+    const { lanes, morning } = level;
+    const dark = morning || level.night === 'powercut';
     for (const r of rows) drawGround(ctx, T, lanes, r, level);
+    if (morning) {
+      // Daylight, on all the ground but the mess, before anything stands on it.
+      ctx.globalCompositeOperation = 'color-dodge';
+      for (const r of rows) {
+        ctx.fillStyle = /start|ground|field/.test(lanes[r].type) ? DAY_SOFT : DAY;
+        if (r) ctx.fillRect(0, r * T, COLS * T, T);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     for (const r of rows) {
       const lane = lanes[r];
@@ -122,7 +133,7 @@ export function createRenderer(canvas) {
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
     const viewRows = size.height / T;
-    const { lanes, night, storm } = state.level;
+    const { lanes, night, storm, morning } = state.level;
     const dark = night === 'powercut' || Boolean(storm);
     const wet = night === 'rain' || Boolean(storm);
     const fog = night === 'fog';
@@ -199,6 +210,8 @@ export function createRenderer(canvas) {
       const lane = lanes[r];
       for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, () => drawPuddle(ctx, still ? 0 : now + c));
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
+      // Class is over: students stand about outside the LHC. Nothing here can hit.
+      if (morning && lane.type === 'start') for (const x of [3, 12]) inTiles(ctx, T, x, r + 0.4, () => SPRITES.crowd(ctx, { phase: still ? 0 : now / 3, look: x }));
       if (!lane.ents) continue;
       for (const e of lane.ents) {
         const x = entityX(e);
@@ -264,7 +277,9 @@ export function createRenderer(canvas) {
 
     // Night lighting: lamps, floodlights, headlights and buildings. A power cut
     // leaves only the floodlights and headlights, a storm the lamps as well.
+    // None of them are on in the morning.
     ctx.globalCompositeOperation = 'lighter';
+    if (morning) visible.length = 0;
     for (const r of visible) {
       const lane = lanes[r];
       const y = (r + 0.5) * T;
@@ -303,7 +318,7 @@ export function createRenderer(canvas) {
     for (const r of visible) {
       for (const s of lanes[r].snacks || []) glow(ctx, (s.col + 0.5) * T, (r + 0.5) * T, 0.6 * T, 'rgba(255,220,140,0.2)');
     }
-    if (dinner) {
+    if (dinner && !morning) {
       glow(ctx, spot.x * T, spot.tableY * T, 1.5 * T, 'rgba(255,190,110,0.16)');
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -328,7 +343,7 @@ export function createRenderer(canvas) {
       vignette.addColorStop(1, 'rgba(18,14,44,0.45)');
     }
     ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, W, H);
+    if (!morning) ctx.fillRect(0, 0, W, H);
 
     if (state.banner) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';

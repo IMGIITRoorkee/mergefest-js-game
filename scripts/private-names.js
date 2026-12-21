@@ -12,8 +12,8 @@ export const PRIVATE = `
   earlyDays gap gaps joins naps odds pack perSecond speed seatY tableY
   hideOverlay hidePrompt hideToast isMuted keepOutRects muteButton overlayButton
   pauseButton setKeepOut setMuted setPaused showOverlay teardown updateTheme
-  holding swiping langButton relabel
-  age announce area capture closesIn destroy dpr draw handle hold hud len
-  onEvent onHold onMove onPause pick resize roll says setAccent silence steps
-  getUp prompt unlock soon storm morning nap range int next wait seated big fade pass vehicle
+  holding swiping langButton relabel age announce area capture closesIn destroy
+  dpr draw handle hold hud len onEvent onHold onMove onPause pick resize roll
+  says setAccent silence steps getUp prompt unlock soon storm morning nap range
+  int next wait seated big fade pass vehicle
 `.trim().split(/\s+/);

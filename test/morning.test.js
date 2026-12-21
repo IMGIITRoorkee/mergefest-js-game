@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
 import { generateDay } from '../src/game/level.js';
 import { LIVES, ROWS, DINNER, MORNING_EVERY, WIN_PAUSE } from '../src/game/config.js';
-import { CANTEEN } from '../src/data/menus.js';
-import { createAnnouncer } from '../src/ui/announcer.js';
+import { BREAKFAST, CANTEEN } from '../src/data/menus.js';
+import { KINDS } from '../src/game/kinds.js';
+import en from '../src/i18n/en.js';
+import { createAnnouncer, phrase } from '../src/ui/announcer.js';
 import { t } from '../src/i18n/t.js';
 import { gameFor } from './solver.js';
 
@@ -68,6 +70,8 @@ test("day 4's dinner is the same with and without the morning before it", () => 
           game.step(FRAME);
         }
         // No one can finish lying flat, and a bump toast holds back the next one.
+        // And no dog wakes in the step that ends it.
+        for (const lane of game.state.level.lanes) delete lane.nap;
         Object.assign(game.state, { hurt: 0, hurtAt: null, bumpWait: 0, score: 0 });
       }
       game.state.level.morning = true;
@@ -157,6 +161,51 @@ test('the banner, the toast and screen readers say when a morning starts', (cont
   context.mock.timers.tick(1000);
   const { bhawan } = game.state.level;
   assert.equal(t(game.state.banner.says), `Day 3: ${bhawan} mess. Breakfast run!`);
-  assert.deepEqual(toasts, ['Breakfast run!']);
+  assert.equal(toasts.length, 1);
+  assert.ok(en['joke.morning'].some((joke) => toasts[0] === `Breakfast run! ${joke}`), toasts[0]);
   assert.deepEqual(writes, [`Day 3. ${bhawan} mess. Breakfast run! 10 seconds.`]);
+});
+
+test('only cycles, e-rickshaws and e-buggies are on the roads in the morning', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 50; seed++) {
+    for (const lane of generateDay(12, seed, true).lanes) {
+      if (lane.type === 'road') for (const e of lane.ents) seen.add(e.kind || lane.kind);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['buggy', 'cycle', 'rickshaw']);
+});
+
+test('the mess serves breakfast in the morning, and screen readers call it that', () => {
+  const served = new Set();
+  for (let seed = 1; seed <= 50; seed++) served.add(generateDay(3, seed, true).menu);
+  assert.deepEqual([...served].sort(), BREAKFAST.map((dish) => dish.name).sort());
+
+  const game = gameFor(3, 5, true);
+  walkUp(game);
+  const { meal } = game.state;
+  assert.equal(phrase('arrive', meal), `Mess reached. Breakfast: ${meal.menu}.`);
+  assert.equal(phrase('arrive', { ...meal, place: 'canteen', menu: 'Maggi' }), 'Canteen reached. Breakfast: Maggi.');
+});
+
+test('nothing that hits you in the morning talks about the night', () => {
+  const hits = (morning) => Object.keys(KINDS).filter((k) => KINDS[k].from === 1).flatMap((kind) => {
+    const lines = [];
+    for (let seed = 1; seed <= 30; seed++) {
+      const toasts = [];
+      const game = gameFor(3, seed, morning, (type, data) => type === 'toast' && toasts.push(data));
+      for (const lane of game.state.level.lanes) if (lane.ents) lane.ents = [];
+      const lane = game.state.level.lanes[game.state.player.row - 1];
+      Object.assign(lane, { kind, speed: 0, dir: 1, blocks: [], trees: [], ents: [{ x: 0, len: 15, phase: 0, look: 0 }] });
+      game.move(0, -1);
+      run(game, 0.2);
+      const hit = toasts.map((news) => news[0]).find(({ id }) => id === `hit.${kind}`);
+      assert.ok(hit, `${kind} never hit`);
+      lines.push(t(hit));
+    }
+    return lines;
+  });
+  assert.doesNotMatch(hits(true).join('\n'), /pm|evening|night|dinner|undefined/i);
+  assert.match(hits(true).join('\n'), /9 am/);
+  assert.match(hits(false).join('\n'), /9 pm/);
 });

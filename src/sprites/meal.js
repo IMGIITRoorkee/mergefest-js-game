@@ -1,7 +1,7 @@
 import { FONT, circle, ellipse, box, heart, inTiles, line, shape, write, writeOutlined } from './shapes.js';
 import { drawStudent } from './student.js';
 import { drawDog } from './dog.js';
-import { MENUS, CANTEEN } from '../data/menus.js';
+import { MENUS, BREAKFAST, CANTEEN } from '../data/menus.js';
 import { t } from '../i18n/t.js';
 
 // Dinner, played out on the board itself when the student reaches the mess:
@@ -73,14 +73,14 @@ const TOPPINGS = {
     blob(ctx, -0.35, -0.1, 0.3, 0.26, c, 5);
     blob(ctx, 0.35, 0.2, 0.28, 0.24, c, 5, 1);
   },
-  cream: (ctx) => {
+  cream: (ctx, c = '#fbf6ea') => { // a swirl, or a jalebi
     const points = [];
     for (let i = 0; i <= 20; i++) {
       const a = i * 0.55;
       const d = 0.65 * (1 - i / 22);
       points.push([Math.cos(a) * d, Math.sin(a) * d]);
     }
-    line(ctx, points, '#fbf6ea', 0.14);
+    line(ctx, points, c, 0.14);
   },
   nuts: (ctx, c) => {
     dots(ctx, 0.7, 4, 0.1, c);
@@ -121,8 +121,8 @@ export const PARTS = {
     blob(ctx, 0, 0, 0.1 * left, 0.065 * left, '#fbf8f0', 9);
     dots(ctx, 0.07 * left, 6, 0.008, '#e9e2d0');
   },
-  biryani: (ctx, left) => {
-    blob(ctx, 0, 0, 0.15 * left, 0.1 * left, '#f6ead0', 9);
+  biryani: (ctx, left, rice = '#f6ead0') => {
+    blob(ctx, 0, 0, 0.15 * left, 0.1 * left, rice, 9);
     dots(ctx, 0.12 * left, 14, 0.016 * left, '#e8962e', 0.5); // saffron rice
     dots(ctx, 0.1 * left, 6, 0.014 * left, '#5aa64a', 2); // peas
     dots(ctx, 0.09 * left, 5, 0.014 * left, '#e4572e', 3); // carrot
@@ -268,7 +268,7 @@ export const PLATES = Object.keys(BASES);
 
 // Which plate goes with a dish, looked up by its name.
 export function dishFor(meal) {
-  const list = meal.place === 'canteen' ? CANTEEN : MENUS;
+  const list = meal.place === 'canteen' ? CANTEEN : [...MENUS, ...BREAKFAST];
   return list.find((dish) => dish.name === meal.menu) || list[0];
 }
 

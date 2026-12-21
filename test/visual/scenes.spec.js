@@ -18,6 +18,9 @@ const scenes = [
   { name: 'mess-closed', seed: 3, day: 4, row: 1, ticks: 10, moment: 'closed', closed: true },
   { name: 'mess-dinner', seed: 3, day: 4, row: 1, ticks: 50, moment: 'dinner', meal: 'mess' },
   { name: 'knock-down', seed: 40, day: 1, ticks: 7, moment: 'knock-down', knocked: true },
+  { name: 'morning-lecture-halls', seed: 3, day: 3, row: 24, ticks: 12, morning: true, landmarks: ['apj', 'gargi'], kinds: ['cycle', 'rickshaw'] },
+  { name: 'morning-field', seed: 3, day: 3, row: 11, ticks: 15, morning: true, kinds: ['jogger'] },
+  { name: 'morning-breakfast', seed: 1, day: 3, row: 1, ticks: 50, morning: true, moment: 'dinner', meal: 'mess' },
   { name: 'phone-board', seed: 99, day: 4, row: 24, col: 13, ticks: 14, moment: 'phone', size: { width: 390, height: 680 } },
 ];
 
@@ -39,7 +42,7 @@ for (const scene of scenes) {
     for (const landmark of scene.landmarks ?? []) expect(coverage.landmarks).toContain(landmark);
     for (const kind of scene.kinds ?? []) expect(coverage.kinds).toContain(kind);
     if (scene.bothDirections) expect(new Set(coverage.directions)).toEqual(new Set([-1, 1]));
-    for (const property of ['closed', 'meal', 'knocked', 'night']) {
+    for (const property of ['closed', 'meal', 'knocked', 'night', 'morning']) {
       if (property in scene) expect(coverage[property]).toBe(scene[property]);
     }
     if (scene.moment === 'phone') expect(coverage.columns).toBeLessThan(coverage.totalColumns);
