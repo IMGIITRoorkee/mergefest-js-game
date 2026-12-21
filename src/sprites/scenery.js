@@ -1,6 +1,6 @@
-import { circle, ellipse, box } from './shapes.js';
+import { circle, ellipse, box, rect, write } from './shapes.js';
 import { COLS } from '../game/config.js';
-import { fitText, drawStart, drawLbs, drawField } from './places.js';
+import { fitText, paving, drawStart, drawLbs, drawField } from './places.js';
 
 // Lanes, trees, lamps and the mess. Ground functions draw in pixels
 // (T is one tile in pixels) so the signs' lettering stays crisp.
@@ -23,12 +23,10 @@ export function drawGround(ctx, T, lanes, r, level) {
   if (lane.type === 'ground') return drawLbs(ctx, T, r);
   if (lane.type === 'field') return drawField(ctx, T, r);
 
-  ctx.fillStyle = GROUND[lane.type];
-  ctx.fillRect(0, y, W, T);
+  rect(ctx, 0, y, W, T, GROUND[lane.type]);
 
   if (lane.type === 'lawn') {
-    ctx.fillStyle = 'rgba(255,255,255,0.035)';
-    for (let c = 0; c < COLS; c += 2) ctx.fillRect(c * T, y, T, T);
+    for (let c = 0; c < COLS; c += 2) rect(ctx, c * T, y, T, T, 'rgba(255,255,255,0.035)');
   } else if (lane.type === 'grass') {
     ctx.strokeStyle = '#2f5249';
     ctx.lineWidth = Math.max(1, T * 0.03);
@@ -44,31 +42,19 @@ export function drawGround(ctx, T, lanes, r, level) {
   } else if (lane.type === 'road') {
     const above = lanes[r - 1] && lanes[r - 1].type;
     const below = lanes[r + 1] && lanes[r + 1].type;
-    ctx.fillStyle = '#6f7396';
-    if (above !== 'road') ctx.fillRect(0, y, W, T * 0.07);
-    if (below !== 'road') ctx.fillRect(0, y + T * 0.93, W, T * 0.07);
+    if (above !== 'road') rect(ctx, 0, y, W, T * 0.07, '#6f7396');
+    if (below !== 'road') rect(ctx, 0, y + T * 0.93, W, T * 0.07, '#6f7396');
     if (above === 'road') {
-      ctx.fillStyle = 'rgba(163,182,251,0.5)';
-      for (let x = T * 0.2; x < W; x += T * 0.8) ctx.fillRect(x, y - T * 0.02, T * 0.4, T * 0.04);
+      for (let x = T * 0.2; x < W; x += T * 0.8) rect(ctx, x, y - T * 0.02, T * 0.4, T * 0.04, 'rgba(163,182,251,0.5)');
     }
   } else if (lane.type === 'track') {
-    ctx.fillStyle = 'rgba(0,0,0,0.12)';
-    ctx.fillRect(0, y + T * 0.28, W, T * 0.06);
-    ctx.fillRect(0, y + T * 0.66, W, T * 0.06);
-    ctx.fillStyle = '#73604c';
-    for (const t of lane.tufts) {
-      ctx.beginPath();
-      ctx.arc(t.x * T, y + t.y * T, T * 0.03, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    rect(ctx, 0, y + T * 0.28, W, T * 0.06, 'rgba(0,0,0,0.12)');
+    rect(ctx, 0, y + T * 0.66, W, T * 0.06, 'rgba(0,0,0,0.12)');
+    for (const t of lane.tufts) circle(ctx, t.x * T, y + t.y * T, T * 0.03, '#73604c');
   } else if (lane.type === 'path') {
-    ctx.fillStyle = '#33365a';
-    for (let x = 0; x < W; x += T * 0.5) ctx.fillRect(x, y, 1, T);
-    ctx.fillRect(0, y + T * 0.55, W, 1);
-    ctx.fillStyle = '#8e4a35';
-    ctx.fillRect(0, y, W, T * 0.1);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    for (let x = 0; x < W; x += T * 0.33) ctx.fillRect(x, y, 1, T * 0.1);
+    paving(ctx, T, y, 0.55, '#33365a');
+    rect(ctx, 0, y, W, T * 0.1, '#8e4a35');
+    for (let x = 0; x < W; x += T * 0.33) rect(ctx, x, y, 1, T * 0.1, 'rgba(0,0,0,0.25)');
   }
 }
 
@@ -79,12 +65,9 @@ function drawMess(ctx, T, level) {
   const { bhawan, closed } = level;
   const dark = level.night === 'powercut';
   const W = COLS * T;
-  ctx.fillStyle = '#93402e';
-  ctx.fillRect(0, 0, W, T);
-  ctx.fillStyle = 'rgba(0,0,0,0.14)';
-  for (let k = 1; k < 6; k++) ctx.fillRect(0, (k * T) / 6, W, 1);
-  ctx.fillStyle = '#6b2c20';
-  ctx.fillRect(0, 0, W, T * 0.1);
+  rect(ctx, 0, 0, W, T, '#93402e');
+  for (let k = 1; k < 6; k++) rect(ctx, 0, (k * T) / 6, W, 1, 'rgba(0,0,0,0.14)');
+  rect(ctx, 0, 0, W, T * 0.1, '#6b2c20');
 
   const mid = Math.floor(COLS / 2); // the mess door and sign take the middle three tiles
   const shop = mid + 2; // the canteen takes the three tiles after that
@@ -94,17 +77,13 @@ function drawMess(ctx, T, level) {
     const lit = !dark && (i + bhawan.length) % 3 !== 0 && !(closed && c < mid && i % 2 === 0);
     box(ctx, c * T + T * 0.22, T * 0.26, T * 0.56, T * 0.42, T * 0.06, '#4a1f16');
     box(ctx, c * T + T * 0.27, T * 0.31, T * 0.46, T * 0.32, T * 0.04, lit ? '#ffd98a' : '#2a2430');
-    ctx.fillStyle = '#4a1f16';
-    ctx.fillRect(c * T + T * 0.49, T * 0.31, T * 0.02, T * 0.32);
+    rect(ctx, c * T + T * 0.49, T * 0.31, T * 0.02, T * 0.32, '#4a1f16');
   });
 
   box(ctx, T * (mid - 0.95), T * 0.12, T * 2.9, T * 0.36, T * 0.06, '#f4efe4');
   const sign = `${bhawan.toUpperCase()} MESS`;
-  ctx.fillStyle = '#5a2418';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
   fitText(ctx, sign, T * 2.7, Math.round(T * 0.26), 800);
-  ctx.fillText(sign, T * (mid + 0.5), T * 0.31);
+  write(ctx, sign, T * (mid + 0.5), T * 0.31, '#5a2418');
 
   box(ctx, T * (mid - 0.15), T * 0.54, T * 1.3, T * 0.46, T * 0.1, '#4a1f16');
   box(ctx, T * (mid - 0.07), T * 0.6, T * 1.14, T * 0.4, T * 0.08, closed || dark ? '#2a2026' : '#ffcf7a');
@@ -113,9 +92,8 @@ function drawMess(ctx, T, level) {
     ctx.translate(T * (mid + 0.5), T * 0.78);
     ctx.rotate(-0.06);
     box(ctx, -T * 0.42, -T * 0.11, T * 0.84, T * 0.22, T * 0.04, '#d64545');
-    ctx.fillStyle = '#fff';
     fitText(ctx, 'CLOSED', T * 0.74, Math.round(T * 0.16), 900);
-    ctx.fillText('CLOSED', 0, T * 0.01);
+    write(ctx, 'CLOSED', 0, T * 0.01, '#fff');
     ctx.restore();
   }
 
@@ -138,12 +116,10 @@ function drawMess(ctx, T, level) {
     ctx.fill();
   }
   box(ctx, x0 + w / 2 - T * 0.7, T * 0.02, T * 1.4, T * 0.2, T * 0.05, '#fff');
-  ctx.fillStyle = '#1f6b47';
   fitText(ctx, 'CANTEEN', T * 1.3, Math.round(T * 0.15), 900);
-  ctx.fillText('CANTEEN', x0 + w / 2, T * 0.125);
+  write(ctx, 'CANTEEN', x0 + w / 2, T * 0.125, '#1f6b47');
 
-  ctx.fillStyle = '#b9a58a';
-  ctx.fillRect(0, T * 0.92, W, T * 0.08);
+  rect(ctx, 0, T * 0.92, W, T * 0.08, '#b9a58a');
 }
 
 // Trees and lamps draw in tile units, with (0, 0) at the tile's top-left.

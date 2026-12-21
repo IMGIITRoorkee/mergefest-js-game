@@ -1,11 +1,10 @@
 import { circle, box, line, wheel } from './shapes.js';
+import { rider } from './rickshaw.js';
 
 const SHIRTS = ['#5aa9e6', '#f2b134', '#e86a92', '#9bd27a', '#a333c8'];
 
-function rider(ctx, x, i) {
-  box(ctx, x - 0.08, -0.2, 0.16, 0.2, 0.05, SHIRTS[i % SHIRTS.length]);
-  circle(ctx, x, -0.28, 0.07, i % 2 ? '#4a3426' : '#2a1d17');
-  circle(ctx, x + 0.02, -0.26, 0.055, '#c68a5e');
+function passenger(ctx, x, i) {
+  rider(ctx, x, SHIRTS[i % SHIRTS.length], i % 2 ? '#4a3426' : '#2a1d17', 0.07);
 }
 
 // The campus e-buggy: a long white electric shuttle with rows of bench seats
@@ -17,9 +16,9 @@ export function drawBuggy(ctx, e) {
   box(ctx, 1.0, -0.44, 0.06, 0.3, 0.02, '#9fc7d8');
 
   for (const [i, x] of [-0.95, -0.62, -0.18, 0.14].entries()) {
-    if ((e.look + i) % 4 !== 3) rider(ctx, x, e.look + i);
+    if ((e.look + i) % 4 !== 3) passenger(ctx, x, e.look + i);
   }
-  rider(ctx, 0.72, 4);
+  passenger(ctx, 0.72, 4);
   for (const x of [-1.08, -0.3, 0.5]) box(ctx, x, -0.22, 0.06, 0.24, 0.02, '#3a3f47');
 
   box(ctx, -1.3, 0.0, 2.32, 0.2, 0.08, '#f4f4f2');

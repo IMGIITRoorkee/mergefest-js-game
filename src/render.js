@@ -1,10 +1,10 @@
+import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles } from './sprites/index.js';
 import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { drawPuddle, drawRain, drawNotes, createDark, createFog, lampsAt, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot, dinnerPosition } from './sprites/meal.js';
-import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow } from './sprites/index.js';
 
 const LAMP = 'rgba(255,196,110,0.22)';
 const HEADLIGHT = 'rgba(255,240,190,0.16)';
@@ -40,15 +40,6 @@ export function createRenderer(canvas) {
   let drawDark = null;
   let drawFog = null;
 
-  // Runs `draw` with tile units: (0, 0) at (x, y) tiles, one tile = 1.
-  function inTiles(ctx, T, x, y, flip, draw) {
-    ctx.save();
-    ctx.translate(x * T, y * T);
-    ctx.scale(flip ? -T : T, T);
-    draw();
-    ctx.restore();
-  }
-
   function drawCampus(ctx, T, level, rows) {
     const { lanes } = level;
     const dark = level.night === 'powercut';
@@ -56,9 +47,9 @@ export function createRenderer(canvas) {
 
     for (const r of rows) {
       const lane = lanes[r];
-      if (lane.trees) for (const c of lane.trees) inTiles(ctx, T, c, r, false, () => drawTree(ctx));
+      if (lane.trees) for (const c of lane.trees) inTiles(ctx, T, c, r, () => drawTree(ctx));
       if (lane.blocks) for (const b of lane.blocks) drawLandmark(ctx, T, b.id, b.col, r, b.w, dark);
-      for (const x of lampsAt(lane)) inTiles(ctx, T, x, r + 0.5, false, () => drawLamp(ctx, !dark));
+      for (const x of lampsAt(lane)) inTiles(ctx, T, x, r + 0.5, () => drawLamp(ctx, !dark));
     }
   }
 
@@ -170,13 +161,13 @@ export function createRenderer(canvas) {
       // Allow for sprites extending beyond their lane and for camera shake.
       if (r + 1.5 < oy || r - 0.5 > oy + viewRows) continue;
       const lane = lanes[r];
-      for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, false, () => drawPuddle(ctx, still ? 0 : now + c));
-      for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, false, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
+      for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, () => drawPuddle(ctx, still ? 0 : now + c));
+      for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
       if (!lane.ents) continue;
       for (const e of lane.ents) {
         if (e.x > COLS + 0.2 || e.x + e.len < -0.2) continue;
         if (e.x > ox + viewCols + 0.3 || e.x + e.len < ox - 0.3) continue;
-        inTiles(ctx, T, e.x + e.len / 2, r + 0.5, (e.dir || lane.dir) < 0, () => drawEntity(e.kind || lane.kind, e, lane, T));
+        inTiles(ctx, T, e.x + e.len / 2, r + 0.5, () => drawEntity(e.kind || lane.kind, e, lane, T), (e.dir || lane.dir) < 0);
       }
     }
 
@@ -189,12 +180,12 @@ export function createRenderer(canvas) {
       }
       const h = state.hurtAt;
       if (h) {
-        inTiles(ctx, T, h.col + 0.5, h.row + 0.5, false, () => drawKnocked(ctx, h.face, now - knock.start, still));
+        inTiles(ctx, T, h.col + 0.5, h.row + 0.5, () => drawKnocked(ctx, h.face, now - knock.start, still));
       } else {
         const blink = !still && state.safe > 0 && Math.floor(state.safe * 10) % 2 === 1;
         const arc = p.slide ? 0 : Math.sin(p.hop * Math.PI); // feet stay down in a slide
         if (!blink) {
-          inTiles(ctx, T, px, py, false, () => {
+          inTiles(ctx, T, px, py, () => {
             if (still && state.safe > 0) {
               // Show the remaining protection without blinking.
               ctx.fillStyle = '#172338';
@@ -251,8 +242,7 @@ export function createRenderer(canvas) {
         for (const x of lampsAt(lane)) glow(ctx, x * T, y, reach * T, color);
       }
       if (lane.type === 'ground' || lane.type === 'field') {
-        glow(ctx, 0.3 * T, y, 2 * T, FLOOD);
-        glow(ctx, (COLS - 0.3) * T, y, 2 * T, FLOOD);
+        for (const x of [0.3, COLS - 0.3]) glow(ctx, x * T, y, 2 * T, FLOOD);
       }
       for (const b of (!dark && lane.blocks) || []) {
         const gold = b.id === 'thomason';
@@ -266,7 +256,7 @@ export function createRenderer(canvas) {
           if (x + reach < ox || x - reach > ox + viewCols) continue;
           glow(ctx, x * T, y, reach * T, color);
           // On a wet road the light also shines back up, in a long streak.
-          if (wet) inTiles(ctx, T, x, r + 0.75, false, () => {
+          if (wet) inTiles(ctx, T, x, r + 0.75, () => {
             ctx.scale(0.35, 1);
             glow(ctx, 0, 0, 0.9, WET);
           });
@@ -282,7 +272,7 @@ export function createRenderer(canvas) {
       glow(ctx, spot.x * T, spot.tableY * T, 1.5 * T, 'rgba(255,190,110,0.16)');
     }
     ctx.globalCompositeOperation = 'source-over';
-    if (night === 'thomso') inTiles(ctx, T, 0, lanes.findIndex((l) => l.type === 'field'), false, () => drawNotes(ctx, now, still));
+    if (night === 'thomso') inTiles(ctx, T, 0, lanes.findIndex((l) => l.type === 'field'), () => drawNotes(ctx, now, still));
     for (const f of state.fx) drawFx(ctx, T, f);
     const meter = !dinner && !state.hurtAt && rushMeter(state.rush, state.clock);
     if (meter) {

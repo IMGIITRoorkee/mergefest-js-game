@@ -1,4 +1,4 @@
-import { box, circle, ellipse, glow, line } from './shapes.js';
+import { box, circle, ellipse, glow, line, oval } from './shapes.js';
 import { COLS, HOP_TIME, STORM, dayDifficulty } from '../game/config.js';
 import { KINDS } from '../game/kinds.js';
 import { SPEED_RANGE, isBlocked } from '../game/level.js';
@@ -12,11 +12,7 @@ export function drawPuddle(ctx, t) {
   ellipse(ctx, 0.04, 0.03, 0.34, 0.18, '#456894');
   ellipse(ctx, -0.15, -0.09, 0.14, 0.045, 'rgba(225,240,255,0.65)');
   const k = t % 1;
-  ctx.strokeStyle = `rgba(225,240,255,${0.5 * (1 - k)})`;
-  ctx.lineWidth = 0.02;
-  ctx.beginPath();
-  ctx.ellipse(0.1, 0.05, 0.05 + 0.16 * k, 0.03 + 0.08 * k, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  oval(ctx, 0.1, 0.05, 0.05 + 0.16 * k, 0.03 + 0.08 * k, `rgba(225,240,255,${0.5 * (1 - k)})`, 0.02);
 }
 
 // Rain over the whole view, in pixels. The drops are spread by their number,

@@ -46,22 +46,27 @@ export function createSynth() {
     if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
   }
 
-  function tone(type, f0, f1, dur, vol = 0.5, delay = 0, output = master) {
+  // Plays `source` from time `t`: quickly up to `vol`, then fading for `dur`.
+  function fade(source, from, t, dur, vol, attack, output) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(attack, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    from.connect(g).connect(output);
+    source.start(t);
+    source.stop(t + dur + 0.01);
+  }
+
+  function tone(type, f0, f1, dur, vol, delay = 0, output = master) {
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
-    const g = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(f0, t);
     if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.01, dur * 0.2));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g).connect(output);
-    osc.start(t);
-    osc.stop(t + dur + 0.01);
+    fade(osc, osc, t, dur, vol, 0.01, output);
   }
 
-  function noise(filterType, freq, q, dur, vol = 0.4, delay = 0) {
+  function noise(filterType, freq, q, dur, vol, delay = 0) {
     if (!noiseBuf) return;
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
@@ -70,13 +75,7 @@ export function createSynth() {
     filt.type = filterType;
     filt.frequency.setValueAtTime(freq, t);
     filt.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.008, dur * 0.2));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(filt).connect(g).connect(master);
-    src.start(t);
-    src.stop(t + dur + 0.01);
+    fade(src, src.connect(filt), t, dur, vol, 0.008, master);
   }
 
   const SOUNDS = {
@@ -113,16 +112,16 @@ export function createSynth() {
     },
     crunch() {
       // Crispy samosa crunch: three short filtered noise bursts.
-      noise('bandpass', 1800, 1.8, 0.045, 0.45, 0);
+      noise('bandpass', 1800, 1.8, 0.045, 0.45);
       noise('bandpass', 2300, 2.2, 0.045, 0.4, 0.045);
       noise('bandpass', 1600, 1.6, 0.05, 0.32, 0.09);
     },
     chai() {
-      tone('sine', 523, 523, 0.1, 0.3, 0);
+      tone('sine', 523, 523, 0.1, 0.3);
       tone('sine', 659, 659, 0.14, 0.32, 0.07);
     },
     life() {
-      tone('sine', 523, 523, 0.09, 0.28, 0);
+      tone('sine', 523, 523, 0.09, 0.28);
       tone('sine', 659, 659, 0.09, 0.28, 0.07);
       tone('sine', 784, 784, 0.16, 0.32, 0.14);
     },
@@ -131,13 +130,13 @@ export function createSynth() {
     },
     messBell() {
       // Warm celebratory mess bell chime.
-      tone('sine', 880, 880, 0.42, 0.38, 0);
-      tone('sine', 1320, 1320, 0.35, 0.22, 0);
+      tone('sine', 880, 880, 0.42, 0.38);
+      tone('sine', 1320, 1320, 0.35, 0.22);
       tone('sine', 1760, 1760, 0.28, 0.14, 0.02);
     },
     canteenSizzle() {
       // Sad pan sizzle + descending sigh when arriving after the mess shuts.
-      noise('highpass', 2400, 0.8, 0.42, 0.32, 0);
+      noise('highpass', 2400, 0.8, 0.42, 0.32);
       tone('triangle', 330, 190, 0.28, 0.22, 0.04);
     },
     thunder() {
@@ -156,7 +155,7 @@ export function createSynth() {
       noise('lowpass', 700, 1.2, 0.18, 0.2);
     },
     over() {
-      tone('triangle', 330, 310, 0.14, 0.32, 0);
+      tone('triangle', 330, 310, 0.14, 0.32);
       tone('triangle', 262, 245, 0.14, 0.32, 0.14);
       tone('triangle', 196, 170, 0.28, 0.36, 0.28);
     },
