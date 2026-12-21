@@ -6,16 +6,20 @@ import { build } from 'esbuild';
 import { minify } from 'terser';
 import { PRIVATE } from './private-names.js';
 
-// Minifiers leave the text in template strings alone, so the line breaks in the
-// CSS and the indents in the HTML go here. One line break stays between tags:
-// browsers show it as a space between buttons.
-const squeezeMarkup = {
-  name: 'squeeze-markup',
+// Minifiers leave the text in strings alone, so what it can do without goes
+// here: the line breaks in the CSS, the indents and most quotes in the HTML, and
+// the 0 before the point in colours. One line break stays between tags: browsers
+// show it as a space between buttons.
+const squeezeText = {
+  name: 'squeeze-text',
   setup({ onLoad }) {
     onLoad({ filter: /src[\\/]ui[\\/]view\.js$/ }, ({ path }) => ({
       contents: readFileSync(path, 'utf8')
         .replace(/const CSS = `[^`]*`/, (css) => css.replace(/\n\s*/g, ''))
-        .replace(/const HTML = `[^`]*`/, (html) => html.replace(/\n\s*/g, '\n')),
+        .replace(/const HTML = `[^`]*`/, (html) => html.replace(/\n\s*/g, '\n').replace(/="([\w-]+)"(?=[ >])/g, '=$1')),
+    }));
+    onLoad({ filter: /src[\\/](render|sprites[\\/]\w+)\.js$/ }, ({ path }) => ({
+      contents: readFileSync(path, 'utf8').replace(/rgba\([\d.,]+\)/g, (color) => color.replace(',0.', ',.')),
     }));
   },
 };
@@ -31,14 +35,15 @@ async function bundle(from, to, mangle, format = 'iife') {
     target: 'es2020',
     minifySyntax: true,
     write: false,
-    plugins: [squeezeMarkup],
+    plugins: [squeezeText],
   });
   const { code } = await minify(outputFiles[0].text, {
     ecma: 2020,
     // Two passes: the second one finds what the first one opened up.
     // pure_getters: reading a property never does anything else in this code.
-    // Object methods are called directly, never used as constructors.
-    compress: { passes: 2, pure_getters: true, unsafe_methods: true },
+    // Object methods are called directly, never used as constructors. unsafe:
+    // nothing here replaces the browser's own functions.
+    compress: { passes: 2, pure_getters: true, unsafe: true, unsafe_methods: true, hoist_props: false },
     mangle,
     nameCache,
     format: { ascii_only: true }, // Hindi reads right on a page that isn't in UTF-8 too

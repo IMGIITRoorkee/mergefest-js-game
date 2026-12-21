@@ -1,4 +1,4 @@
-import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles } from './sprites/index.js';
+import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles, rect } from './sprites/index.js';
 import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
 import { lang } from './i18n/t.js';
 import { playerPosition, rushMeter } from './game/game.js';
@@ -68,8 +68,7 @@ export function createRenderer(canvas) {
     if (morning) {
       // Daylight, on all the ground but the mess, before anything stands on it.
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = DAY;
-      ctx.fillRect(0, T, COLS * T, ROWS * T);
+      rect(ctx, 0, T, COLS * T, ROWS * T, DAY);
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -175,8 +174,7 @@ export function createRenderer(canvas) {
     cam.clock = state.clock;
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    ctx.fillStyle = '#1b1838';
-    ctx.fillRect(0, 0, size.width, size.height);
+    rect(ctx, 0, 0, size.width, size.height, '#1b1838');
     const now = performance.now() / 1000;
     const shake = still ? 0 : state.shake * 0.5;
     const ox = cam.x + (Math.random() - 0.5) * shake;
@@ -234,10 +232,8 @@ export function createRenderer(canvas) {
           inTiles(ctx, T, px, py, () => {
             if (still && state.safe > 0) {
               // Show the remaining protection without blinking.
-              ctx.fillStyle = '#172338';
-              ctx.fillRect(-0.39, -0.82, 0.78, 0.14);
-              ctx.fillStyle = '#80ffde';
-              ctx.fillRect(-0.36, -0.79, 0.72 * state.safe / SAFE_TIME, 0.08);
+              rect(ctx, -0.39, -0.82, 0.78, 0.14, '#172338');
+              rect(ctx, -0.36, -0.79, 0.72 * state.safe / SAFE_TIME, 0.08, '#80ffde');
               ctx.globalAlpha = 0.5;
             }
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
@@ -259,8 +255,7 @@ export function createRenderer(canvas) {
       drawDark(ctx, size.width, size.height, T, ox, oy, spots);
       if (light && !still) {
         ctx.globalAlpha = 0.35 * light;
-        ctx.fillStyle = '#e6ebff';
-        ctx.fillRect(0, 0, size.width, size.height);
+        rect(ctx, 0, 0, size.width, size.height, '#e6ebff');
       }
       ctx.restore();
     }

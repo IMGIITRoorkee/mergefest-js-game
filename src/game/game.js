@@ -25,7 +25,7 @@ import { CANTEEN } from '../data/menus.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
-export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
+export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => {} } = {}) {
   let dinnerRng = createRng(seed ^ 0x5bd1e995);
   let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
@@ -37,7 +37,6 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     blocked: null,
     banner: null,
   };
-  const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
   let announced = false; // has a `day` event gone out yet?
 

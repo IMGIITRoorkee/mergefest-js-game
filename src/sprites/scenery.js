@@ -1,7 +1,6 @@
-import { circle, ellipse, box, rect, write } from './shapes.js';
+import { circle, ellipse, box, rect } from './shapes.js';
 import { COLS } from '../game/config.js';
-import { t } from '../i18n/t.js';
-import { fitText, paving, drawStart, drawLbs, drawField } from './places.js';
+import { capitals, paving, drawStart, drawLbs, drawField } from './places.js';
 
 // Lanes, trees, lamps and the mess. Ground functions draw in pixels
 // (T is one tile in pixels) so the signs' lettering stays crisp.
@@ -82,9 +81,7 @@ function drawMess(ctx, T, level) {
   });
 
   box(ctx, T * (mid - 0.95), T * 0.12, T * 2.9, T * 0.36, T * 0.06, '#f4efe4');
-  const sign = t({ id: 'sign.mess', bhawan }).toUpperCase();
-  fitText(ctx, sign, T * 2.7, Math.round(T * 0.26), 800);
-  write(ctx, sign, T * (mid + 0.5), T * 0.31, '#5a2418');
+  capitals(ctx, { id: 'sign.mess', bhawan }, T * 2.7, T * 0.26, 800, T * (mid + 0.5), T * 0.31, '#5a2418');
 
   box(ctx, T * (mid - 0.15), T * 0.54, T * 1.3, T * 0.46, T * 0.1, '#4a1f16');
   box(ctx, T * (mid - 0.07), T * 0.6, T * 1.14, T * 0.4, T * 0.08, closed || dark ? '#2a2026' : '#ffcf7a');
@@ -93,9 +90,7 @@ function drawMess(ctx, T, level) {
     ctx.translate(T * (mid + 0.5), T * 0.78);
     ctx.rotate(-0.06);
     box(ctx, -T * 0.42, -T * 0.11, T * 0.84, T * 0.22, T * 0.04, '#d64545');
-    const shut = t({ id: 'sign.closed' }).toUpperCase();
-    fitText(ctx, shut, T * 0.74, Math.round(T * 0.16), 900);
-    write(ctx, shut, 0, T * 0.01, '#fff');
+    capitals(ctx, { id: 'sign.closed' }, T * 0.74, T * 0.16, 900, 0, T * 0.01, '#fff');
     ctx.restore();
   }
 
@@ -118,9 +113,7 @@ function drawMess(ctx, T, level) {
     ctx.fill();
   }
   box(ctx, x0 + w / 2 - T * 0.7, T * 0.02, T * 1.4, T * 0.2, T * 0.05, '#fff');
-  const canteen = t({ id: 'sign.canteen' }).toUpperCase();
-  fitText(ctx, canteen, T * 1.3, Math.round(T * 0.15), 900);
-  write(ctx, canteen, x0 + w / 2, T * 0.125, '#1f6b47');
+  capitals(ctx, { id: 'sign.canteen' }, T * 1.3, T * 0.15, 900, x0 + w / 2, T * 0.125, '#1f6b47');
 
   rect(ctx, 0, T * 0.92, W, T * 0.08, '#b9a58a');
 }

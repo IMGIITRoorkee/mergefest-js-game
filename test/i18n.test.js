@@ -114,7 +114,7 @@ test('the first step hides the prompt, whichever one it is, but no other toast',
   view.toast([{ id: 'night.fog' }]);
   view.hidePrompt();
   assert.ok(classes.has('on'), 'the news of the day is gone too early');
-  view.destroy();
+  view.hideToast();
 });
 
 const blanks = (line) => (line.match(/{\w+}/g) || []).sort();

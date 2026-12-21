@@ -47,8 +47,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
     const now = move ? String(move) : '';
     if (now === walking) return;
     walking = now;
-    if (move) onHold(move[0], move[1]);
-    else onHold(null);
+    onHold(...(move || [null]));
   }
 
   function releaseAll() {
@@ -72,7 +71,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
       if (was >= 0) down.splice(was, 1); // its keyup was missed: a fresh press
 
       down.push(e.code);
-      onMove(move[0], move[1]);
+      onMove(...move);
       report();
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       onPause();
