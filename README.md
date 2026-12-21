@@ -25,6 +25,7 @@ You have three lives. Getting hit costs one, and the run ends when you're out of
 - Pick up snacks on the way: a samosa for points, chai to keep the mess open a few seconds longer, and now and then a spare life.
 - Keep stepping forward without stopping to build a rush: double points after four quick steps, triple after eight. While it lasts, a badge beside the student shows the multiplier, the steps to the next one and the time left before it runs out.
 - Every day is a different bhawan's mess, and the traffic gets 5% faster.
+- After the dinner of every third day there's an extra run to breakfast at the same mess, before the next day starts. The clock, points and lives work as they do at dinner.
 
 ## What it's made of
 
@@ -54,14 +55,24 @@ Build it once:
 npm run build
 ```
 
-Copy `dist/cross-to-the-mess.js` to the site and add two lines to its 404 page:
+Copy the contents of `dist/` together, including `practice.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
 <script src="/cross-to-the-mess.js"></script>
 ```
 
+The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
+Serve it as JavaScript next to the game. When hosting on another origin, allow cross-origin
+module requests. Deploy both files from the same build because they share minified property names.
+
+Tab to the practice button and press Enter. Arrows move and Space waits one turn (0.2 seconds).
+Shift + Arrow checks a direction. I gives status, R repeats, H lists keys and Q returns to the
+practice button. Tab leaves the board. The clock stops between turns and the best score stays unchanged.
+
 If your site uses a Content Security Policy, allow the game script to load from your site.
+Language files load as ordinary scripts from `lang/`, next to the game script. If you serve
+the game from another domain, that domain has to be in `script-src`.
 With the same-origin setup above, `default-src 'self'` is enough in browsers that support
 constructed stylesheets (`CSSStyleSheet.replaceSync()` and `ShadowRoot.adoptedStyleSheets`).
 The game needs no `'unsafe-inline'` exception in those browsers. Older browsers fall back
@@ -69,11 +80,12 @@ to a `<style>` element, which only works if the policy allows inline styles.
 
 Keep a normal "Back to home" link on the page too; not everyone who lands there wants to play. `index.html` in this repo is a complete example 404 page.
 
-The element takes three optional attributes:
+The element takes four optional attributes:
 
 - `seed`: the same seed always builds the same campus, which helps when you report or fix a bug.
 - `daily`: everyone gets the same campus until midnight in India (Asia/Kolkata). A positive finite `seed` takes priority. Leave both out for a random campus.
 - `theme`: one of Channel i's theme names (`violet`, `blue`, `teal`, `red`, ...). Leave it out and the game uses the theme the visitor picked in Channel i settings, or violet.
+- `lang`: `en` or `hi`, to fix the language. Leave it out and visitors get a हिं / EN button.
 
 ```html
 <cross-to-the-mess seed="42" theme="blue"></cross-to-the-mess>
@@ -89,6 +101,10 @@ The game fills the width you give it. Set its board height with the `--board-hei
 ```css
 cross-to-the-mess { width: 70vw; --board-height: calc(100svh - 330px); }
 ```
+
+### Language
+
+The game can be played in English and Hindi. It uses, in this order: the `lang` attribute, what the visitor last chose with the button, the browser's language, and English. The button works in the middle of a run. All games on one page share a language. If a language file can't be loaded, the game stays in English.
 
 ## How the code is laid out
 
@@ -107,7 +123,9 @@ src/
   data/           the campus route, bhawans, mess menus and places
   i18n/
     en.js         everything the game says in English, by message name
+    hi.js         the same in Hindi
     t.js          puts a message together: picks the line and fills in the blanks
+  lang/           one small file per language other than English, built into dist/lang/
   ui/view.js      stopwatch, lives and score on the board, messages, pause and game-over cards
   ui/theme.js     Channel i theme colours
 test/             tests for the rules and the level builder
@@ -122,7 +140,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 30 KB gzipped |
+| `npm run size` | Fails if the built game is over 30 KB gzipped, or a language file over 6 KB |
 
 ## Contributing
 

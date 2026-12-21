@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
-import { inspect, describe } from '../src/game/practice.js';
+import { inspect, describe, turns } from '../src/game/practice.js';
 import { START, HOLD_STEP } from '../src/game/config.js';
 import { hitAt } from '../src/game/level.js';
 
 function start() {
   const game = createGame({ seed: 42 });
   game.start();
-  return game;
+  return { state: game.state, turn: turns(game) };
 }
 
 test('three waits at the first road open a gap on seed 42', () => {

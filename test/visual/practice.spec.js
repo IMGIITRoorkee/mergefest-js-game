@@ -1,18 +1,31 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { startFixtureServer } from './serve.js';
 import { BEST_KEY } from '../../src/best.js';
 
 let server;
-test.beforeAll(async () => { server = await startFixtureServer(); });
+test.beforeAll(async () => {
+  execFileSync(process.execPath, ['scripts/build.js'], { cwd: fileURLToPath(new URL('../../', import.meta.url)) });
+  server = await startFixtureServer();
+});
 test.afterAll(async () => { await server?.close(); });
 
-test('practice stays separate from the normal game', async ({ page }) => {
+async function open(page) {
   await page.goto(server.origin);
-  await page.evaluate(async key => {
+  await page.evaluate(key => {
     localStorage.setItem(key, '1');
-    await import('/src/index.js');
     document.body.innerHTML = '<cross-to-the-mess seed="42"></cross-to-the-mess><button>Next</button>';
   }, BEST_KEY);
+  await page.addScriptTag({ url: server.origin + '/dist/cross-to-the-mess.js' });
+}
+
+test('practice loads once and stays separate from the normal game', async ({ page }) => {
+  let downloads = 0;
+  page.on('request', request => {
+    if (request.url().endsWith('/practice.js')) downloads++;
+  });
+  await open(page);
   const button = page.getByRole('button', { name: 'Practice with a screen reader' });
   const walk = page.getByRole('application');
   const live = page.getByRole('status');
@@ -22,7 +35,9 @@ test('practice stays separate from the normal game', async ({ page }) => {
   };
   await press('Tab');
   await expect(button).toBeFocused();
+  expect(downloads).toBe(0);
   await press('Enter');
+  await expect(walk).toBeVisible();
   await expect(walk).toBeFocused();
   await expect(live).toContainText('Gargi block blocked');
   await play('LU');
@@ -51,6 +66,7 @@ test('practice stays separate from the normal game', async ({ page }) => {
   await press('q');
   await expect(button).toBeFocused();
   await press('Enter');
+  await expect(walk).toBeFocused();
   await play('LUU');
   await expect(live).toContainText('Hit by e-rickshaw. LHC. Column 8');
   await expect(live).toContainText('Lives left, 2');
@@ -66,6 +82,7 @@ test('practice stays separate from the normal game', async ({ page }) => {
   await press('q');
   await expect(button).toBeFocused();
   expect(await page.evaluate(key => localStorage.getItem(key), BEST_KEY)).toBe('1');
+  expect(downloads).toBe(1);
   const board = page.locator('cross-to-the-mess');
   expect(await board.evaluate(el => el.game.state.mode)).toBe('ready');
   await press('Tab');
@@ -73,4 +90,32 @@ test('practice stays separate from the normal game', async ({ page }) => {
   await expect.poll(() => board.evaluate(el => el.game.state.mode)).toBe('play');
   await press('p');
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+});
+
+test('switching languages keeps the practice position and focus', async ({ page }) => {
+  await open(page);
+  const walk = page.getByRole('application');
+  const live = page.getByRole('status');
+  const language = page.locator('[data-el=lang]');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(walk).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await language.click();
+  await expect(walk).toHaveAccessibleName('स्क्रीन रीडर के साथ अभ्यास');
+  await expect(walk).toBeFocused();
+  await expect(live).toContainText('कॉलम 7');
+  await language.click();
+  await expect(live).toContainText('Column 7');
+});
+
+test('a missing practice file leaves the normal game playable', async ({ page }) => {
+  await page.route('**/practice.js', route => route.abort());
+  await open(page);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toContainText('Could not load practice');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('[data-el=pause]')).toBeEnabled();
 });

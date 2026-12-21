@@ -19,9 +19,10 @@ const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
 
 // Builds one day on the campus route: what moves in each lane, which way and
-// how fast, where the trees are and where each landmark stands.
-export function generateDay(day, seed) {
-  const rng = createRng((Math.imul(seed >>> 0, 31) + day * 7919) >>> 0);
+// how fast, where the trees are and where each landmark stands. With `morning`,
+// builds the breakfast run that follows that day's dinner, at the same bhawan.
+export function generateDay(day, seed, morning = false) {
+  const rng = createRng(morning ? morningSeed(day, seed) : (Math.imul(seed >>> 0, 31) + day * 7919) >>> 0);
   const diff = dayDifficulty(day);
   let dir = rng.next() < 0.5 ? 1 : -1;
 
@@ -63,7 +64,7 @@ export function generateDay(day, seed) {
 
   const s = seed >>> 0;
   const nights = nightRng(day, s);
-  const night = pickNight(day, s, nights);
+  const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   return {
@@ -77,6 +78,7 @@ export function generateDay(day, seed) {
     start: 'lhc',
     night, // an id from src/data/nights.js, or null
     lanes,
+    ...(morning && { morning }), // true for a breakfast run
     ...(night === 'storm' && { storm: brewStorm(nights) }),
   };
 }
@@ -98,6 +100,12 @@ function brewStorm(rng) {
 function nightRng(day, seed) {
   const h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
   return createRng(mixSeed(h));
+}
+
+// A morning has its own random numbers too, for its layout and for what happens
+// in it, so every dinner comes out the same as if there were no mornings.
+export function morningSeed(day, seed) {
+  return mixSeed((Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6d6f726e);
 }
 
 export function mixSeed(h) {

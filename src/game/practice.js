@@ -1,6 +1,28 @@
-import { COLS, HOLD_STEP, HOP_TIME } from './config.js';
+import { COLS, HOLD_STEP, HOP_TIME, WIN_PAUSE } from './config.js';
 import { advanceLanes, blockerAt, hitAt, SIDES, SPAN } from './level.js';
 import { playerPosition } from './game.js';
+
+export function turns({ state, move, step, getUp }) {
+  // Resolve knock-down at the turn boundary so the next key can move.
+  return function turn(dc, dr) {
+    if (state.mode !== 'play') return;
+    if ((dc || dr) && move(dc, dr) !== 'moved') return;
+    for (let i = 0; i < HOLD_STEP * 60 && state.mode === 'play'; i++) step(1 / 60);
+    // There are no animation frames between turns. Show the dinner
+    // scene with the student seated and stop before day two.
+    state.fx = [];
+    if (state.meal) {
+      state.player.hop = 1;
+      state.wait = WIN_PAUSE / 2;
+    }
+    if (state.hurt && state.lives) {
+      state.hurt = state.shake = 0;
+      getUp();
+      // Include the last frame of the last protected turn despite rounding.
+      state.safe += 1e-9;
+    } else if (state.safe < 1e-8) state.safe = 0;
+  };
+}
 
 const frames = HOLD_STEP * 60;
 
@@ -15,7 +37,7 @@ export function inspect({ level, player, safe }, dc, dr) {
   const row = player.row + dr;
   const lane = level.lanes[row];
   const place = !lane || col < 0 || col >= COLS ? 'edge' : blockerAt(lane, col);
-  if (place) return [{ id: 'blocked', place }];
+  if (place) return [{ id: 'obstruction', place }];
 
   const words = lane.type === 'road' ? [{ id: 'road' }] : [];
   const target = copy(lane);

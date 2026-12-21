@@ -8,10 +8,11 @@ const PAINT = [
   ['#2fa36b', '#2a2a2a'],
 ];
 
-function rider(ctx, x, shirt, hair) {
+// Someone on a seat, from the waist up. `r` is the size of their head.
+export function rider(ctx, x, shirt, hair, r = 0.075) {
   box(ctx, x - 0.08, -0.2, 0.16, 0.2, 0.05, shirt);
-  circle(ctx, x, -0.28, 0.075, hair);
-  circle(ctx, x + 0.02, -0.26, 0.06, '#c68a5e');
+  circle(ctx, x, -0.28, r, hair);
+  circle(ctx, x + 0.02, -0.26, r - 0.015, '#c68a5e');
 }
 
 // An e-rickshaw, side view, facing right, centred on (0, 0): open sides, a

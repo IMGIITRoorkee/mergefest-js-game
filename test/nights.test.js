@@ -33,6 +33,7 @@ function gameOn(day, seed) {
   const game = createGame({ seed, onEvent: (type, data) => type === 'toast' && toasts.push(words(data)) });
   game.start();
   Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
+  game.state.level.morning = true; // any breakfast run in between is over too
   game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
   game.step(FRAME);
   assert.equal(game.state.day, day);
@@ -121,6 +122,7 @@ test('screen readers hear the event in the message for the day', (t) => {
     const game = createGame({ seed: DEMO, onEvent: (type, data) => announcer.handle(type, data) });
     game.start();
     Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
+    game.state.level.morning = true;
     game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
     game.step(FRAME);
     t.mock.timers.tick(1000);

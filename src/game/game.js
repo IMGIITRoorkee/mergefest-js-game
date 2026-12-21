@@ -1,5 +1,5 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM } from './config.js';
-import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM, MORNING_EVERY } from './config.js';
+import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { CANTEEN } from '../data/menus.js';
 
@@ -19,38 +19,23 @@ import { CANTEEN } from '../data/menus.js';
 // it reaches level.closesAt; after that the student can still reach the
 // bhawan, but eats at the canteen for fewer points.
 //
+// After the dinner of every MORNING_EVERY-th day, `state.level.morning` is true
+// for one extra run, to breakfast. `state.day` only goes up after it.
+//
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
 export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
-  let rng = createRng(seed ^ 0x5bd1e995);
+  let dinnerRng = createRng(seed ^ 0x5bd1e995);
+  let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
-    mode: 'ready',
-    paused: false,
-    countdown: 0,
-    day,
-    lives: LIVES,
-    score: 0,
+    ...newRun(day, seed),
     best,
-    level: generateDay(day, seed),
-    player: newPlayer(),
-    clock: 0,
-    safe: 0,
-    wait: 0,
-    furthest: START.row,
-    queued: null,
     held: null,
     holdT: 0,
     holdLock: false,
     blocked: null,
-    meal: null,
-    hurt: 0,
-    hurtAt: null,
-    shake: 0,
-    bumpWait: 0,
-    rush: { streak: 0, mult: 1, at: -9 },
     banner: null,
-    fx: [],
   };
   const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
@@ -60,36 +45,20 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (state.mode !== 'ready') return;
     state.mode = 'play';
     emit('start');
-    // Only the very first day of a page load still needs announcing here.
-    // Later days and restarts announce themselves when they begin.
-    if (!announced) emitDay();
+    // Only the very first day of a page load still needs its banner and
+    // announcing here. Later days and restarts show and announce themselves
+    // when they begin.
+    if (!announced) {
+      showBanner();
+      emitDay();
+    }
   }
 
   function restart(dailySeed) {
     // Replay the moving hazards from the same random stream too.
-    if (dailySeed !== undefined) rng = createRng(dailySeed ^ 0x5bd1e995);
-    Object.assign(state, {
-      mode: 'ready',
-      paused: false,
-      countdown: 0,
-      day: 1,
-      lives: LIVES,
-      score: 0,
-      level: generateDay(1, dailySeed ?? rng.int(1, 2147483646)),
-      player: newPlayer(),
-      clock: 0,
-      safe: 0,
-      wait: 0,
-      furthest: START.row,
-      queued: null,
-      meal: null,
-      hurt: 0,
-      hurtAt: null,
-      shake: 0,
-      bumpWait: 0,
-      rush: { streak: 0, mult: 1, at: -9 },
-      fx: [],
-    });
+    if (dailySeed !== undefined) dinnerRng = createRng(dailySeed ^ 0x5bd1e995);
+    rng = dinnerRng;
+    Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646)));
     stopHold();
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
@@ -307,14 +276,21 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     emit('snack', got);
   }
 
+  // What sets this run apart: a morning, a night event, or nothing.
+  function special() {
+    return state.level.morning ? 'morning' : state.level.night;
+  }
+
   function showBanner() {
-    const { day, level: { bhawan, night } } = state;
+    const { day, level: { bhawan } } = state;
+    const night = special();
     state.banner = { says: { id: night ? 'bannerNight' : 'banner', day, bhawan, night }, age: 0, long: Boolean(night) };
   }
 
   function emitDay(sooner = false) {
     announced = true;
-    const { bhawan, closesAt, night } = state.level;
+    const { bhawan, closesAt } = state.level;
+    const night = special();
     const news = { day: state.day, bhawan, closesAt, sooner };
     if (night) news.night = night;
     emit('day', news);
@@ -347,25 +323,20 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function nextDay() {
     const before = state.level.closesAt - (state.level.chai || 0);
-    state.day += 1;
-    state.level = generateDay(state.day, state.level.seed);
+    const { seed, morning } = state.level;
+    const toMorning = !morning && state.day % MORNING_EVERY === 0;
+    if (!toMorning) state.day += 1;
+    rng = toMorning ? createRng(morningSeed(state.day, seed) ^ 0x5bd1e995) : dinnerRng;
+    state.level = generateDay(state.day, seed, toMorning);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
     const news = [];
-    if (state.level.night) news.push({ id: `night.${state.level.night}` });
+    if (special()) news.push({ id: `night.${special()}` });
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
     if (news.length) emit('toast', news);
-    state.player = newPlayer();
-    state.clock = 0;
-    state.safe = 0;
-    state.furthest = START.row;
-    state.queued = null;
+    Object.assign(state, newDay());
     stopHold();
-    state.meal = null;
-    state.fx = [];
-    state.rush = { streak: 0, mult: 1, at: -9 };
-    state.mode = 'ready';
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
     emitDay(sooner);
@@ -382,7 +353,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.hurt = HURT_TIME;
     state.hurtAt = { col: p.col, row: p.row, face: p.face };
     state.shake = 0.35;
-    state.rush = { streak: 0, mult: 1, at: -9 };
+    state.rush = noRush();
     addFx('bonk', p.col + 0.5, p.row + 0.5);
     emit('hit', kind);
     if (state.lives <= 0) return end(says);
@@ -451,7 +422,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.clock += dt; // a knock-down costs time too
     // A rush ends as soon as its time runs out, not on the next step forward.
     const rush = state.rush;
-    if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = { streak: 0, mult: 1, at: rush.at };
+    if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = noRush(rush.at);
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
     if (!state.level.closed) {
       const left = Math.ceil(state.level.closesAt - state.clock);
@@ -502,27 +473,44 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
   }
 
-  // Resolve knock-down at the turn boundary so the next key can move.
-  function turn(dc, dr) {
-    if (state.mode !== 'play') return;
-    if ((dc || dr) && move(dc, dr) !== 'moved') return;
-    for (let i = 0; i < HOLD_STEP * 60 && state.mode === 'play'; i++) step(1 / 60);
-    // There are no animation frames between turns. Show the dinner
-    // scene with the student seated and stop before day two.
-    state.fx = [];
-    if (state.meal) {
-      state.player.hop = 1;
-      state.wait = WIN_PAUSE / 2;
-    }
-    if (state.hurt && state.lives) {
-      state.hurt = state.shake = 0;
-      getUp();
-      // Include the last frame of the last protected turn despite rounding.
-      state.safe += 1e-9;
-    } else if (state.safe < 1e-8) state.safe = 0;
-  }
+  return { state, getUp, start, restart, pause, resume, move, hold, step };
+}
 
-  return { state, turn, start, restart, pause, resume, move, hold, step };
+// What a run starts with, the first one and every "Run again".
+function newRun(day, seed) {
+  return {
+    ...newDay(),
+    paused: false,
+    countdown: 0,
+    day,
+    lives: LIVES,
+    score: 0,
+    level: generateDay(day, seed),
+    hurt: 0,
+    hurtAt: null,
+    shake: 0,
+    bumpWait: 0,
+  };
+}
+
+// What every day starts with.
+function newDay() {
+  return {
+    mode: 'ready',
+    player: newPlayer(),
+    clock: 0,
+    safe: 0,
+    wait: 0,
+    furthest: START.row,
+    queued: null,
+    meal: null,
+    rush: noRush(),
+    fx: [],
+  };
+}
+
+function noRush(at = -9) {
+  return { streak: 0, mult: 1, at };
 }
 
 function newPlayer() {

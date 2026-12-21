@@ -6,8 +6,7 @@
 //            message called 'blank.value', its words go in instead: {place}
 //            with 'lhc' becomes the text of 'place.lhc'
 //   [...]    one line is picked at random
-export default {
-  practice: 'Practice with a screen reader',
+export const practiceWords = {
   direction: '{side}',
   late: 'Mess closed. Head to the canteen.',
   intro: 'Day 1. Start at LHC. Arrows move, Space waits, I for status, H for help, Q to exit.',
@@ -20,7 +19,7 @@ export default {
   finish: 'Practice over. Q to exit.',
   'place.tree': 'Tree',
   'place.edge': 'Edge',
-  blocked: '{place} blocked.',
+  obstruction: '{place} blocked.',
   'side.0': 'North.',
   'side.1': 'East.',
   'side.2': 'West.',
@@ -39,6 +38,11 @@ export default {
   clear: 'Clear.',
   road: 'Road.',
   safeStep: 'Safe this turn.',
+};
+
+export default {
+  practice: 'Practice with a screen reader',
+  retryPractice: 'Could not load practice.',
   // What the game says when something goes wrong, by what hit the student (see
   // src/game/kinds.js).
   'hit.cycle': [
@@ -133,6 +137,10 @@ export default {
   reached: 'You reached day {day} with {score} points.',
   best: 'Best: {best}.',
   newBest: 'New best!',
+  again: 'Run again',
+  stopped: 'Paused',
+  stoppedText: 'The mess clock is paused too.',
+  resume: 'Resume',
 
   // The day banner, and the news of a new day.
   banner: 'Day {day}: {bhawan} mess',
@@ -143,6 +151,7 @@ export default {
   'night.thomso': "It's Thomso night.",
   'night.fog': 'Fog has rolled in.',
   'night.storm': "There's a thunderstorm.",
+  'night.morning': 'Breakfast run!',
   'joke.storm': [
     'Your laundry is still on the roof.',
     'The umbrella is safe and dry in your room.',
@@ -151,6 +160,7 @@ export default {
 
   // Words that float up from the student.
   rush: 'Rush x{mult}!',
+  rushMax: 'x{mult} max',
   points: '+{points}',
   samosa: 'Samosa! +{points}',
   chai: 'Chai! More time',
@@ -162,6 +172,7 @@ export default {
   'meal.mess': '🍛 Mess',
   'meal.canteen': '🍜 Canteen',
   noCrossings: 'No completed crossings.',
+  copy: 'Copy result',
   copied: 'Copied',
   copyFailed: 'Copy failed. Copy manually.',
 
@@ -180,6 +191,31 @@ export default {
   'place.road': 'Main road',
   'place.lbs': 'LBS ground',
   'place.gate': 'Bhawan gate',
+
+  // The signs on the mess and its canteen, drawn in capitals.
+  'sign.mess': '{bhawan} mess',
+  'sign.closed': 'Closed',
+  'sign.canteen': 'Canteen',
+
+  // The chip that counts down to closing time.
+  closes: 'Mess closes in {left}s',
+  shut: 'Mess closed: canteen',
+
+  // Said over dinner. Dishes go by the names in src/data/menus.js, which are
+  // English already; other languages add 'menu.' and the name.
+  'eat.mess': '{menu}!',
+  'eat.canteen': '{menu} it is.',
+  yum: 'yum!',
+
+  // What the parts of the board are called, for screen readers.
+  'label.board':
+    'Night campus. Cross from the bottom to the mess at the top. Dodge traffic, joggers, dogs and monkeys. Go around buildings.',
+  'label.time': 'Time',
+  'label.pause': 'Pause',
+  'label.mute': 'Mute sound',
+  'label.unmute': 'Unmute sound',
+  'label.score': 'Score',
+  'label.lives': '{lives} lives left',
 
   // For screen readers only. Short, with the word that matters first.
   'say.countdown': 'Carrying on in {seconds} seconds.',
