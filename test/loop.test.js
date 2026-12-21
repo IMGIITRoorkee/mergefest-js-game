@@ -107,6 +107,8 @@ test('traffic and the student draw between ticks at 60, 90 and 120 Hz, including
       ],
     };
     const renderer = createRenderer({ getContext: () => ctx });
+    // The first move shows a banner. Supply the theme for this DOM-free fixture.
+    renderer.setAccent('#6435c9');
     renderer.resize({ width: COLS * tile, height: 240, dpr: 1 });
     const loop = startLoop({
       step(dt) {

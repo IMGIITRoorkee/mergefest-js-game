@@ -41,9 +41,13 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (state.mode !== 'ready') return;
     state.mode = 'play';
     emit('start');
-    // Only the very first day of a page load still needs announcing here.
-    // Later days and restarts announce themselves when they begin.
-    if (!announced) emitDay();
+    // Only the very first day of a page load still needs its banner and
+    // announcing here. Later days and restarts show and announce themselves
+    // when they begin.
+    if (!announced) {
+      showBanner();
+      emitDay();
+    }
   }
 
   function restart(dailySeed) {
