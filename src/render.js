@@ -50,13 +50,13 @@ export function createRenderer(canvas) {
   function capture(state) {
     previousLevel = state.level;
     previousPlayer = state.player;
-    previousPosition = playerPosition(state.player);
-    previousArc = hopArc(state.player);
-    previousSlide = state.player.slide;
+    previousPosition = playerPosition(previousPlayer);
+    previousArc = hopArc(previousPlayer);
+    previousSlide = previousPlayer.slide;
     previousMeal = state.meal;
     previousWait = state.wait;
-    for (const lane of state.level.lanes) {
-      for (const e of lane.ents || []) previousX.set(e, e.x);
+    for (const lane of previousLevel.lanes) {
+      if (lane.ents) for (const e of lane.ents) previousX.set(e, e.x);
     }
   }
 
@@ -116,7 +116,8 @@ export function createRenderer(canvas) {
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
   }
 
-  function draw(state, still = false, alpha = 1, elapsed) {
+  // Draws outside the animation loop still follow the simulation clock.
+  function draw(state, still = false, alpha = 1, elapsed = state.clock - cam.clock) {
     if (!size.width) return;
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
@@ -159,9 +160,7 @@ export function createRenderer(canvas) {
       cam.x = tx;
       cam.y = ty;
     } else {
-      // The animation loop supplies real frame time. Draws outside the loop
-      // follow the simulation clock as before (such as while resizing).
-      const follow = 1 - 0.85 ** ((elapsed ?? (state.clock - cam.clock)) * 60);
+      const follow = 1 - 0.85 ** (elapsed * 60);
       cam.x = blend(cam.x, tx, follow);
       cam.y = blend(cam.y, ty, follow);
     }

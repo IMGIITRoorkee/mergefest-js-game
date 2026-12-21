@@ -1,5 +1,5 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM } from './config.js';
-import { generateDay, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM, MORNING_EVERY } from './config.js';
+import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { CANTEEN } from '../data/menus.js';
 
@@ -19,11 +19,15 @@ import { CANTEEN } from '../data/menus.js';
 // it reaches level.closesAt; after that the student can still reach the
 // bhawan, but eats at the canteen for fewer points.
 //
+// After the dinner of every MORNING_EVERY-th day, `state.level.morning` is true
+// for one extra run, to breakfast. `state.day` only goes up after it.
+//
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
 export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
-  let rng = createRng(seed ^ 0x5bd1e995);
+  let dinnerRng = createRng(seed ^ 0x5bd1e995);
+  let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
     ...newRun(day, seed),
     best,
@@ -52,7 +56,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function restart(dailySeed) {
     // Replay the moving hazards from the same random stream too.
-    if (dailySeed !== undefined) rng = createRng(dailySeed ^ 0x5bd1e995);
+    if (dailySeed !== undefined) dinnerRng = createRng(dailySeed ^ 0x5bd1e995);
+    rng = dinnerRng;
     Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646)));
     stopHold();
     lastTick = Math.ceil(state.level.closesAt);
@@ -271,14 +276,21 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     emit('snack', got);
   }
 
+  // What sets this run apart: a morning, a night event, or nothing.
+  function special() {
+    return state.level.morning ? 'morning' : state.level.night;
+  }
+
   function showBanner() {
-    const { day, level: { bhawan, night } } = state;
+    const { day, level: { bhawan } } = state;
+    const night = special();
     state.banner = { says: { id: night ? 'bannerNight' : 'banner', day, bhawan, night }, age: 0, long: Boolean(night) };
   }
 
   function emitDay(sooner = false) {
     announced = true;
-    const { bhawan, closesAt, night } = state.level;
+    const { bhawan, closesAt } = state.level;
+    const night = special();
     const news = { day: state.day, bhawan, closesAt, sooner };
     if (night) news.night = night;
     emit('day', news);
@@ -311,12 +323,15 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
 
   function nextDay() {
     const before = state.level.closesAt - (state.level.chai || 0);
-    state.day += 1;
-    state.level = generateDay(state.day, state.level.seed);
+    const { seed, morning } = state.level;
+    const toMorning = !morning && state.day % MORNING_EVERY === 0;
+    if (!toMorning) state.day += 1;
+    rng = toMorning ? createRng(morningSeed(state.day, seed) ^ 0x5bd1e995) : dinnerRng;
+    state.level = generateDay(state.day, seed, toMorning);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
     const news = [];
-    if (state.level.night) news.push({ id: `night.${state.level.night}` });
+    if (special()) news.push({ id: `night.${special()}` });
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
     if (news.length) emit('toast', news);

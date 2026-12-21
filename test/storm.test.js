@@ -62,6 +62,7 @@ test('the banner, the day message and the toast name the storm, and the toast ad
   const game = createGame({ seed: DEMO, day: 3, onEvent: (type, data) => events.push([type, data]) });
   game.start();
   Object.assign(game.state, { mode: 'won', wait: 0 });
+  game.state.level.morning = true; // the breakfast run after day 3 is over too
   game.state.level.closesAt = 10;
   events.length = 0;
   game.step(FRAME);

@@ -37,6 +37,7 @@ function playRuns() {
     for (let frame = 0; frame < 6000 && state.mode !== 'over'; frame++) {
       if (frame < 4000 && state.lives === 1) state.lives = LIVES - 1; // keep it going for a while
       if (state.day === 2) state.safe = 1; // nothing hits, so some runs see the mess shut sooner on day 3
+      if (state.mode === 'won') state.level.morning = true; // dinners only: test/morning.test.js has the mornings
       if (frame % 9 === 0) {
         const roll = rng.next();
         game.move(...(roll < 0.7 ? [0, -1] : roll < 0.85 ? [1, 0] : [-1, 0]));
