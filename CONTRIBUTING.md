@@ -94,7 +94,8 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 | You want to... | Look at |
 | --- | --- |
 | Add a bhawan or a menu item | `src/data/` (a dish lists the parts on its plate, see `src/data/menus.js`) |
-| Add a funny message, or change what the game says | `src/i18n/en.js` |
+| Add a funny message, or change what the game says | `src/i18n/en.js`, and the same line in every other language there |
+| Add a language | See [Adding a language](#adding-a-language) |
 | Add a new part for plates, like a dosa | `PARTS` in `src/sprites/meal.js` |
 | Change the route or move a landmark | `src/data/route.js` |
 | Add a campus landmark | `src/data/places.js`, its name and bump lines in `src/i18n/en.js`, a drawing in `src/sprites/places.js`, and a spot in `src/data/route.js` |
@@ -106,6 +107,15 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 | Change the dinner scene at the mess | `src/sprites/meal.js` |
 | Add or change a snack | `SNACKS` in `src/game/config.js`, `eatSnack` in `src/game/game.js`, and its drawing in `src/sprites/effects.js` |
 | Change hit, hop, sparkle or text effects | `src/sprites/effects.js` |
+
+### Adding a language
+
+1. Copy `src/i18n/hi.js` to `src/i18n/<code>.js` and write the messages. Keep the names, the `{blanks}` and the number of lines in each list; line 3 of a list is the same joke in every language. Names of bhawans and buildings, MGCL and digits stay as they are.
+2. Copy `src/lang/hi.js` to `src/lang/<code>.js` and change the code and the import.
+3. Add it to `LANGS` in `src/index.js`, and to the `dev` script in `package.json`. `npm run build` finds it by itself.
+4. Add it to the languages in `test/i18n.test.js`, which fails if a message, a blank or a line is missing.
+
+Write jokes that are funny in that language instead of translating word for word, and have two people who speak it well read them. If verbs change with a person's gender, don't make the player the subject: "साइकिल ने टक्कर मार दी", not "तुम गिर गए". Pick one way to address the player and keep to it; in Hindi it's तुम, never आप.
 
 ## Reporting bugs and security issues
 
