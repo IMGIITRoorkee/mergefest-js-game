@@ -13,6 +13,7 @@ export const PRIVATE = `
   hideOverlay hidePrompt hideToast isMuted keepOutRects muteButton overlayButton
   pauseButton setKeepOut setMuted setPaused showOverlay teardown updateTheme
   holding swiping langButton relabel
-  onEvent onMove onHold onPause surface getUp setAccent announce prompt
-  silence unlock draw resize destroy hud area soon storm morning
+  age announce area capture closesIn destroy dpr draw handle hold hud len
+  onEvent onHold onMove onPause pick resize roll says setAccent silence steps
+  getUp prompt unlock soon storm morning nap range int next wait seated big fade pass vehicle
 `.trim().split(/\s+/);

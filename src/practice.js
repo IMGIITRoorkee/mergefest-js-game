@@ -34,7 +34,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   function speak(words) {
     last = words;
     announcer.handle('toast', words);
-    draw(state);
+    draw();
   }
 
   function exit() {
@@ -77,7 +77,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   };
 
   walk.focus();
-  speak([{ id: 'intro' }, ...describe(state, true)]);
+  last = [{ id: 'intro' }, ...describe(state, true)];
   return {
     state,
     walk,

@@ -75,11 +75,6 @@ class CrossToTheMess extends HTMLElement {
     if (oldValue !== newValue) this.updateTheme?.();
   }
 
-  // How a file in lang/ hands over its words.
-  static addWords(code, list) {
-    addWords(code, list);
-  }
-
   connectedCallback() {
     if (this.teardown) return;
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
@@ -95,7 +90,7 @@ class CrossToTheMess extends HTMLElement {
     view.setMuted(cues.isMuted());
 
     const showResult = () => {
-      if (run.date) view.result(resultText(run.date, game.state, crossings), announcer);
+      if (run.date) view.result(resultText(run.date, state, crossings), announcer);
     };
 
     const { on, off } = listeners();
@@ -124,10 +119,10 @@ class CrossToTheMess extends HTMLElement {
         if (type === 'over') {
           // Another tab may have saved a higher best while this one was open.
           Object.assign(data, settleBest(storage, data.best, data.newBest));
-          game.state.best = data.best;
+          state.best = data.best;
         }
         announcer.handle(type, data);
-        const cue = cues.pick(type, data, game.state, document.hidden || !visible);
+        const cue = cues.pick(type, data, state, document.hidden || !visible);
         if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
@@ -167,21 +162,20 @@ class CrossToTheMess extends HTMLElement {
       },
     });
 
+    const { state } = game;
     on(view.pauseButton, 'click', game.pause);
 
     const focusGame = () => (practice?.walk || view.canvas).focus();
     const renderer = createRenderer(view.canvas);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
-    const onMotionChange = (event) => {
+    if (motion?.addEventListener) on(motion, 'change', event => {
       still = event.matches;
-      // Paused games have no animation frame scheduled.
       draw();
-    };
-    motion?.addEventListener?.('change', onMotionChange);
+    });
 
     this.updateTheme = () => {
-      const color = themeColor(this.getAttribute('theme'));
+      const color = themeColor(this.getAttribute('theme'), load('selectedColor'));
       this.style.setProperty('--accent', color);
       this.style.setProperty('--accent-text', themeTextColor(color));
       renderer.setAccent(color);
@@ -204,7 +198,7 @@ class CrossToTheMess extends HTMLElement {
       surface: view.canvas,
       onMove: game.move,
       onHold: game.hold,
-      onPause: () => (game.state.paused ? game.resume() : game.pause()),
+      onPause: () => (state.paused ? game.resume() : game.pause()),
     };
 
     // No start button: the board is live straight away and the first move
@@ -214,7 +208,7 @@ class CrossToTheMess extends HTMLElement {
     view.prompt(prompt);
 
     on(view.overlayButton, 'click', () => {
-      if (game.state.mode === 'over') {
+      if (state.mode === 'over') {
         if (run.date) run = runOptions(0, true, Date.now());
         crossings.length = 0;
         game.restart(run.date && run.seed);
@@ -223,15 +217,16 @@ class CrossToTheMess extends HTMLElement {
     });
 
     function finalFrameReached() {
-      return game.state.mode === 'over' && game.state.shake === 0;
+      return state.mode === 'over' && state.shake === 0;
     }
 
     const loop = startLoop({
       step(dt) {
+        renderer.capture(state);
         game.step(dt);
         if (finalFrameReached()) loop.stop();
       },
-      draw: () => draw(game.state, true),
+      draw,
     });
 
     let visible = false;
@@ -244,20 +239,24 @@ class CrossToTheMess extends HTMLElement {
         unbind = null;
         synth.silence();
       }
-      if (inView && !game.state.paused && !finalFrameReached()) loop.start();
-      else loop.stop();
+      if (inView && !state.paused && !finalFrameReached()) loop.start();
+      else {
+        loop.stop();
+        renderer.capture(state);
+      }
     }
 
-    function draw(state = practice?.state || game.state, frame = false) {
-      view.hud(state);
-      if (frame ? state.banner : state.meal) renderer.setKeepOut(view.keepOutRects());
-      renderer.draw(state, still);
+    // Direct repaints and practice turns have no interpolation interval.
+    function draw(alpha, elapsed) {
+      const board = practice?.state || state;
+      view.hud(board);
+      if (alpha == null ? board.meal : board.banner) renderer.setKeepOut(view.keepOutRects());
+      renderer.draw(board, still, alpha, elapsed);
     }
 
-    const button = view.practice;
-    on(button, 'click', async () => {
+    on(view.practice, 'click', async () => {
       const module = await import('./practice.js').catch(() => null);
-      if (button.hidden || !button.isConnected) return;
+      if (view.practice.hidden || !view.practice.isConnected) return;
       if (!module) return announcer.handle('toast', [{ id: 'retryPractice' }]);
       practice = module.startPractice(view, announcer, createGame, seed, en, draw, () => {
         practice = null;
@@ -265,6 +264,7 @@ class CrossToTheMess extends HTMLElement {
         draw();
         syncLoop();
       });
+      practice.repeat();
       syncLoop();
     });
 
@@ -301,8 +301,8 @@ class CrossToTheMess extends HTMLElement {
       announcer.stop(); // what's waiting to be read out is in the old language
       view.relabel(next());
       if (practice) return practice.repeat();
-      if (game.state.mode === 'over') showResult();
-      if (game.state.mode === 'ready' && game.state.day === 1) announcer.handle('toast', prompt);
+      if (state.mode === 'over') showResult();
+      if (state.mode === 'ready' && state.day === 1) announcer.handle('toast', prompt);
       draw();
     };
     games.add(relabel);
@@ -326,7 +326,6 @@ class CrossToTheMess extends HTMLElement {
       loop.stop();
       unbind?.();
       unfit();
-      motion?.removeEventListener?.('change', onMotionChange);
       announcer.stop();
       view.destroy();
       synth.suspend();
@@ -339,4 +338,6 @@ class CrossToTheMess extends HTMLElement {
   }
 }
 
+// Language files register their words and optional canvas text placement.
+CrossToTheMess.addWords = addWords;
 if (!customElements.get('cross-to-the-mess')) customElements.define('cross-to-the-mess', CrossToTheMess);
