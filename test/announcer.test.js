@@ -79,6 +79,23 @@ test('the region is emptied first, so the same message is read twice', (t) => {
   assert.deepEqual(writes, ['', 'Samosa. 50 points.', '', 'Samosa. 50 points.']);
 });
 
+test('both students are announced when they pick up snacks together', (t) => {
+  const { announcer, heard, wait } = setup(t);
+  announcer.handle('snack', { kind: 'samosa', points: 50 }, 1);
+  announcer.handle('snack', { kind: 'chai', seconds: 3 }, 2);
+  wait(200);
+  assert.deepEqual(heard(), ['Player 1. Samosa. 50 points. Player 2. Chai. 3 more seconds.']);
+});
+
+test('both hits and the winner are announced when the race ends on a hit', (t) => {
+  const { announcer, heard, wait } = setup(t);
+  announcer.handle('hit', 'cycle', 1);
+  announcer.handle('hit', 'cycle', 2);
+  announcer.handle('raceOver', { winner: 2 });
+  wait(1500);
+  assert.deepEqual(heard(), ['Player 1 hit.', 'Player 2 hit. Player 2 wins!']);
+});
+
 test('an area waits its turn after another message', (t) => {
   const { announcer, heard, wait } = setup(t);
   announcer.handle('area', 'mgcl');

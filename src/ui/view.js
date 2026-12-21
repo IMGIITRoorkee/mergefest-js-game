@@ -53,6 +53,7 @@ const HTML = `
       <button class="chip mute" type="button" data-el="pause" data-label="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
       <button class="chip mute" type="button" data-el="mute" data-label="mute" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
       <button class="chip mute" type="button" data-el="lang"></button>
+      <button class="chip mute" type="button" data-el="race-btn" hidden></button>
     </div>
     <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score">0</b></span>
@@ -108,6 +109,7 @@ export function createView(root) {
     pauseButton: $('pause'),
     langButton: $('lang'),
     overlayButton: $('overlay-btn'),
+    raceButton: $('race-btn'),
   };
   let lastHud = '';
   let toastTimer = 0;
@@ -255,6 +257,7 @@ export function createView(root) {
     // Says everything on the board again in the language the game is in now.
     // `next` is the language the button changes to: its code, short name and name.
     relabel([code, short, name]) {
+      write('race-btn', { id: 'race.start' });
       root.querySelector('.board').lang = lang; // picks the screen reader's voice
       for (const part of root.querySelectorAll('[data-label]')) label(part, part.dataset.label);
       for (const part in said) write(part, said[part]);

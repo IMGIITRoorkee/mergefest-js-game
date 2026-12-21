@@ -225,6 +225,24 @@ test('other keys do not hold, and P and Esc still pause', (t) => {
   assert.deepEqual(log, [['pause'], ['pause']]);
 });
 
+test('race keys hold independently and both are released when focus is lost', (t) => {
+  const { log } = setup(t, {
+    race: true,
+    onMove: (...move) => log.push(['move', ...move]),
+    onHold: (...direction) => log.push(['hold', ...direction]),
+  });
+  down('ArrowUp');
+  down('KeyD');
+  up('ArrowUp');
+  down('ArrowLeft');
+  window.dispatchEvent(new Event('blur'));
+  assert.deepEqual(log, [
+    ['move', 1, 0, -1], ['hold', 1, 0, -1],
+    ['move', 2, 1, 0], ['hold', 2, 1, 0], ['hold', 1, null],
+    ['move', 1, -1, 0], ['hold', 1, -1, 0], ['hold', 1, null], ['hold', 2, null],
+  ]);
+});
+
 test('losing focus lets go of every key, once', (t) => {
   const { log } = setup(t);
   down('ArrowUp');

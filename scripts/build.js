@@ -1,6 +1,5 @@
-// Builds dist/cross-to-the-mess.js, the one file that goes on a page, and a file
-// in dist/lang/ for each language in src/lang/: esbuild puts the modules
-// together, then terser makes the result as small as it can.
+// Builds the main embedded game and the files loaded on demand for the race,
+// audio, and other languages. esbuild bundles each file, then terser minifies it.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { minify } from 'terser';
@@ -20,11 +19,16 @@ const squeezeMarkup = {
   },
 };
 
-async function bundle(from, to, mangle) {
+// The race module shares game objects with the main file. Keep their renamed
+// properties consistent across the two minification runs.
+const nameCache = {};
+
+async function bundle(from, to, mangle, format = 'iife', external = []) {
   const { outputFiles } = await build({
     entryPoints: [from],
     bundle: true,
-    format: 'iife',
+    format,
+    external,
     target: 'es2020',
     minifySyntax: true,
     write: false,
@@ -36,14 +40,18 @@ async function bundle(from, to, mangle) {
     // pure_getters: reading a property never does anything else in this code.
     compress: { passes: 2, pure_getters: true },
     mangle,
+    nameCache,
     format: { ascii_only: true }, // Hindi reads right on a page that isn't in UTF-8 too
   });
   writeFileSync(to, code);
 }
 
 mkdirSync('dist/lang', { recursive: true });
-await bundle('src/index.js', 'dist/cross-to-the-mess.js', {
+const gameNames = {
   properties: { regex: new RegExp(`^(${PRIVATE.join('|')})$`), keep_quoted: 'strict' },
-});
+};
+await bundle('src/index.js', 'dist/cross-to-the-mess.js', gameNames, 'iife', ['./race-mode.js', './sounds.js']);
+await bundle('src/race-mode.js', 'dist/race-mode.js', gameNames, 'esm');
+await bundle('src/audio/sounds.js', 'dist/sounds.js', true, 'esm');
 // The names in a language file are message names, so they all stay as they are.
 for (const file of readdirSync('src/lang')) await bundle(`src/lang/${file}`, `dist/lang/${file}`, true);

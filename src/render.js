@@ -1,9 +1,10 @@
+import { rect } from './sprites/shapes.js';
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles } from './sprites/index.js';
-import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
 import { lang } from './i18n/t.js';
-import { playerPosition, rushMeter } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { drawPuddle, drawRain, drawNotes, createDark, createFog, lampsAt, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
+import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
+import { playerPosition, rushMeter } from './game/game.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot, dinnerPosition } from './sprites/meal.js';
 
@@ -97,7 +98,7 @@ export function createRenderer(canvas) {
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
   }
 
-  function draw(state, still = false) {
+  function draw(state, still = false, race) {
     if (!size.width) return;
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
@@ -133,8 +134,7 @@ export function createRenderer(canvas) {
     cam.clock = state.clock;
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    ctx.fillStyle = '#1b1838';
-    ctx.fillRect(0, 0, size.width, size.height);
+    rect(ctx, 0, 0, size.width, size.height, '#1b1838');
     const now = performance.now() / 1000;
     const shake = still ? 0 : state.shake * 0.5;
     const ox = cam.x + (Math.random() - 0.5) * shake;
@@ -190,10 +190,8 @@ export function createRenderer(canvas) {
           inTiles(ctx, T, px, py, () => {
             if (still && state.safe > 0) {
               // Show the remaining protection without blinking.
-              ctx.fillStyle = '#172338';
-              ctx.fillRect(-0.39, -0.82, 0.78, 0.14);
-              ctx.fillStyle = '#80ffde';
-              ctx.fillRect(-0.36, -0.79, 0.72 * state.safe / SAFE_TIME, 0.08);
+              rect(ctx, -0.39, -0.82, 0.78, 0.14, '#172338');
+              rect(ctx, -0.36, -0.79, 0.72 * state.safe / SAFE_TIME, 0.08, '#80ffde');
               ctx.globalAlpha = 0.5;
             }
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
@@ -202,6 +200,8 @@ export function createRenderer(canvas) {
         }
       }
     }
+
+    race?.companion(ctx, T);
 
     if (dark) {
       const spots = litSpots(lanes, visible, storm);
@@ -215,8 +215,7 @@ export function createRenderer(canvas) {
       drawDark(ctx, size.width, size.height, T, ox, oy, spots);
       if (light && !still) {
         ctx.globalAlpha = 0.35 * light;
-        ctx.fillStyle = '#e6ebff';
-        ctx.fillRect(0, 0, size.width, size.height);
+        rect(ctx, 0, 0, size.width, size.height, '#e6ebff');
       }
       ctx.restore();
     }
@@ -285,6 +284,8 @@ export function createRenderer(canvas) {
     rushUp.mult = meter ? meter.mult : 1;
     if (dinner) drawDinnerText(ctx, T, spot, eaten, dinner, still, (ox + viewCols) * T);
 
+    race?.markers(ctx, T);
+
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     const W = size.width;
     const H = size.height;
@@ -294,8 +295,7 @@ export function createRenderer(canvas) {
       vignette.addColorStop(0, 'rgba(18,14,44,0)');
       vignette.addColorStop(1, 'rgba(18,14,44,0.45)');
     }
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, W, H);
+    rect(ctx, 0, 0, W, H, vignette);
 
     if (state.banner) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';

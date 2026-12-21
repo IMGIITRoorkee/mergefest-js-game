@@ -1,5 +1,5 @@
 import { themeColor, themeTextColor } from './ui/theme.js';
-import { addWords, lang, setLang } from './i18n/t.js';
+import { addExtraWords, addWords, lang, setLang, t } from './i18n/t.js';
 import { createGame } from './game/game.js';
 import { runOptions } from './game/daily.js';
 import { resultText } from './ui/result.js';
@@ -115,24 +115,31 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.focus();
     });
 
-    const game = createGame({
+    let race;
+    let game;
+    const mouse = window.matchMedia?.('(any-hover: hover) and (any-pointer: fine)').matches;
+    const options = {
       seed,
       best: loadBest(storage),
-      onEvent(type, data) {
+      onEvent(type, data, player) {
         if (type === 'over') {
           // Another tab may have saved a higher best while this one was open.
           Object.assign(data, settleBest(storage, data.best, data.newBest));
           game.state.best = data.best;
         }
-        announcer.handle(type, data);
+        announcer.handle(type, data, player);
         const cue = cues.pick(type, data, game.state, document.hidden || !visible);
         if (cue) synth.play(cue, data?.dir);
 
         if (type === 'start') {
           view.hidePrompt();
+          view.raceButton.hidden = true;
         } else if (type === 'restart') {
           view.hideOverlay();
-          view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
+          if (!race) {
+            view.raceButton.hidden = !mouse;
+            view.prompt(prompt);
+          }
         } else if (type === 'arrive') {
           if (run.date) crossings.push(data);
           view.hideToast();
@@ -158,20 +165,29 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'over') {
           showResult();
           view.showOverlay(data.title, [...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }], { id: 'again' });
+        } else if (type === 'raceOver') {
+          race.result(data);
         }
         syncLoop();
       },
-    });
+    };
+    const solo = createGame(options);
+    this.game = game = solo;
+    view.raceButton.hidden = !mouse;
 
-    on(view.pauseButton, 'click', game.pause);
+    on(view.pauseButton, 'click', () => game.pause());
 
     const renderer = createRenderer(view.canvas);
+    function drawGame() {
+      if (race) race.draw(game.state, still);
+      else renderer.draw(game.state, still);
+    }
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
     const onMotionChange = (event) => {
       still = event.matches;
       // Paused games have no animation frame scheduled.
-      renderer.draw(game.state, still);
+      drawGame();
     };
     motion?.addEventListener?.('change', onMotionChange);
 
@@ -180,8 +196,9 @@ class CrossToTheMess extends HTMLElement {
       this.style.setProperty('--accent', color);
       this.style.setProperty('--accent-text', themeTextColor(color));
       renderer.setAccent(color);
+      race?.setAccent(color);
       // Also repaint when the animation loop is paused or finished.
-      renderer.draw(game.state, still);
+      drawGame();
     };
     this.updateTheme();
     on(window, 'storage', (event) => {
@@ -193,13 +210,13 @@ class CrossToTheMess extends HTMLElement {
     const unfit = fitCanvas(view.canvas, (size) => {
       renderer.resize(size);
       if (game.state.meal) renderer.setKeepOut(view.keepOutRects());
-      renderer.draw(game.state, still);
+      drawGame();
     });
 
     const input = {
       surface: view.canvas,
-      onMove: game.move,
-      onHold: game.hold,
+      onMove: (...move) => game.move(...move),
+      onHold: (...direction) => game.hold(...direction),
       onPause: () => (game.state.paused ? game.resume() : game.pause()),
     };
 
@@ -209,17 +226,56 @@ class CrossToTheMess extends HTMLElement {
     const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
     view.prompt(prompt);
 
+    const playRace = (addon) => {
+      unbind?.();
+      unbind = null;
+      announcer.stop();
+      view.hideOverlay();
+      view.hideToast();
+      view.count(0);
+      if (addon) {
+        addExtraWords(addon.words);
+        race = addon.mountRace(root, view, renderer, createRenderer, fitCanvas, drawGame, () => playRace(), t);
+      } else {
+        race?.destroy();
+        race = null;
+        view.raceButton.hidden = !mouse;
+        view.prompt(prompt);
+      }
+      this.game = game = race ? createGame(options, addon.raceRules) : solo;
+      input.race = Boolean(race);
+      if (race) {
+        this.updateTheme();
+        game.start();
+      }
+      view.canvas.focus();
+      drawGame();
+      view.hud(game.state);
+      syncLoop();
+    };
+
+    on(view.raceButton, 'click', async () => {
+      view.raceButton.disabled = true;
+      const addon = await import('./race-mode.js').catch(() => null);
+      view.raceButton.disabled = false;
+      if (!this.isConnected || game.state.mode !== 'ready') return;
+      if (addon) playRace(addon);
+      else view.prompt([{ id: 'race.unavailable' }]);
+    });
     on(view.overlayButton, 'click', () => {
       if (game.state.mode === 'over') {
-        if (run.date) run = runOptions(0, true, Date.now());
-        crossings.length = 0;
-        game.restart(run.date && run.seed);
+        if (race) game.restart();
+        else {
+          if (run.date) run = runOptions(0, true, Date.now());
+          crossings.length = 0;
+          game.restart(run.date && run.seed);
+        }
       } else game.resume();
       view.canvas.focus();
     });
 
     function finalFrameReached() {
-      return game.state.mode === 'over' && game.state.shake === 0;
+      return game.state.mode === 'over' && (race ? race.settled(game.state) : game.state.shake === 0);
     }
 
     const loop = startLoop({
@@ -229,7 +285,7 @@ class CrossToTheMess extends HTMLElement {
       },
       draw: () => {
         if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
-        renderer.draw(game.state, still);
+        drawGame();
         view.hud(game.state);
       },
     });
@@ -280,11 +336,14 @@ class CrossToTheMess extends HTMLElement {
     const relabel = () => {
       announcer.stop(); // what's waiting to be read out is in the old language
       view.relabel(next());
-      if (game.state.mode === 'over') showResult();
+      if (game.state.mode === 'over') {
+        if (race) race.result(game.state.result);
+        else showResult();
+      }
       if (game.state.mode === 'ready' && game.state.day === 1) announcer.handle('toast', prompt);
       view.hud(game.state);
       if (game.state.meal) renderer.setKeepOut(view.keepOutRects());
-      renderer.draw(game.state, still); // a paused board isn't drawn otherwise
+      drawGame(); // a paused board isn't drawn otherwise
     };
     games.add(relabel);
     relabel();
@@ -297,7 +356,6 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.focus();
     });
 
-    this.game = game;
     this.teardown = () => {
       off();
       this.updateTheme = null;
@@ -307,6 +365,7 @@ class CrossToTheMess extends HTMLElement {
       loop.stop();
       unbind?.();
       unfit();
+      race?.destroy();
       motion?.removeEventListener?.('change', onMotionChange);
       announcer.stop();
       view.destroy();

@@ -55,7 +55,7 @@ Build it once:
 npm run build
 ```
 
-Copy `dist/cross-to-the-mess.js` and the `dist/lang/` folder next to it to the site, and add two lines to its 404 page:
+Copy the contents of `dist/` to the site, and add two lines to its 404 page. The game loads the race, sound, and language files when they are needed.
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>

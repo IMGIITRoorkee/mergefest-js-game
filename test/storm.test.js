@@ -174,7 +174,7 @@ test('a flash clears the dark and adds white, and reduced motion never gets the 
   }
 });
 
-test('thunder is silent when muted, paused or off screen, and the synth can make it', (t) => {
+test('thunder is silent when muted, paused or off screen, and the synth can make it', async (t) => {
   const play = { mode: 'play', paused: false };
   assert.equal(createCuePicker({ muted: true }).pick('thunder', undefined, play), null);
   assert.equal(createCuePicker().pick('thunder', undefined, { ...play, paused: true }), null);
@@ -196,7 +196,7 @@ test('thunder is silent when muted, paused or off screen, and the synth can make
   globalThis.window = { AudioContext: FakeAudio };
   t.after(() => delete globalThis.window);
   const synth = createSynth();
-  synth.unlock();
+  await synth.unlock();
   started = 0;
   synth.play('thunder');
   assert.ok(started >= 2, 'it makes a sound');

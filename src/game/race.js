@@ -7,7 +7,7 @@ export function createRace(options) {
   return createGame(options, raceRules);
 }
 
-function raceRules({
+export function raceRules({
   state, students, start, restart, move, hold, emit, stopHold, stepStudent, eatSnack,
 }) {
   const inputs = [null, null];

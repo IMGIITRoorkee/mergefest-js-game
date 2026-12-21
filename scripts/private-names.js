@@ -15,4 +15,5 @@ export const PRIVATE = `
   holding swiping langButton relabel
   clearInputs eatSnack stepStudent stopHold land students morning range int
   setAccent onMove onHold onPause surface onEvent nap len closesIn pass vehicle
+  companion markers settled
 `.trim().split(/\s+/);

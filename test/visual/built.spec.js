@@ -73,7 +73,7 @@ test('the built file plays exactly like the source', async ({ browser }) => {
     return result;
   };
   const source = await run((page) => page.evaluate(() => import('/src/index.js')));
-  const built = await run((page) => page.addScriptTag({ path: `${root}dist/cross-to-the-mess.js` }));
+  const built = await run((page) => page.addScriptTag({ url: `${server.origin}/dist/cross-to-the-mess.js` }));
 
   expect(source.errors).toEqual([]);
   expect(built.errors).toEqual([]);

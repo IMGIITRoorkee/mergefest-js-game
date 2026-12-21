@@ -34,26 +34,34 @@ export function listeners() {
   };
 }
 
-export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
+export function bindBoard({ surface, onMove, onHold = () => {}, onPause, race = false }) {
   // The direction keys that are down, oldest first. Keys are kept by their
   // code, so ArrowUp and W together are two keys that mean the same way.
-  const down = [];
-  let walking = ''; // the way the newest key points, as "dc,dr"; '' if none
+  const down = [[], []];
+  const walking = ['', '']; // the way the newest key points, as "dc,dr"; '' if none
+
+  function playerIndex(code) {
+    return race && code.startsWith('Key') ? 1 : 0;
+  }
 
   // Tells the game which way is held, only when that changes. The newest key
   // wins, and when it is let go the one before it takes over again.
-  function report() {
-    const move = KEYS[down[down.length - 1]];
+  function report(i) {
+    const keys = down[i];
+    const move = KEYS[keys[keys.length - 1]];
     const now = move ? String(move) : '';
-    if (now === walking) return;
-    walking = now;
-    if (move) onHold(move[0], move[1]);
-    else onHold(null);
+    if (now === walking[i]) return;
+    walking[i] = now;
+    const direction = move || [null];
+    if (race) onHold(i + 1, ...direction);
+    else onHold(...direction);
   }
 
   function releaseAll() {
-    down.length = 0;
-    report();
+    down.forEach((keys, i) => {
+      keys.length = 0;
+      report(i);
+    });
   }
 
   function onKey(e) {
@@ -68,13 +76,15 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
       e.preventDefault();
       if (e.repeat) return;
 
-      const was = down.indexOf(e.code);
-      if (was >= 0) down.splice(was, 1); // its keyup was missed: a fresh press
-
-      down.push(e.code);
-      onMove(move[0], move[1]);
-      report();
-    } else if (e.code === 'KeyP' || e.code === 'Escape') {
+      const i = playerIndex(e.code);
+      const keys = down[i];
+      const was = keys.indexOf(e.code);
+      if (was >= 0) keys.splice(was, 1); // its keyup was missed: a fresh press
+      keys.push(e.code);
+      if (race) onMove(i + 1, ...move);
+      else onMove(...move);
+      report(i);
+    } else if ((!race || !e.repeat) && (e.code === 'KeyP' || e.code === 'Escape')) {
       onPause();
     }
   }
@@ -82,10 +92,12 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   // A key is let go whatever else is going on: with a modifier down, or
   // while typing somewhere else, so it can never stay stuck.
   function onKeyUp(e) {
-    const was = down.indexOf(e.code);
+    const i = playerIndex(e.code);
+    const keys = down[i];
+    const was = keys.indexOf(e.code);
     if (was < 0) return;
-    down.splice(was, 1);
-    report();
+    keys.splice(was, 1);
+    report(i);
   }
 
   // One finger, or the mouse, at a time. A press shorter than HOLD_MS is a tap
@@ -95,6 +107,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   let start = null;
   function onDown(e) {
     surface.focus({ preventScroll: true });
+    if (race) return;
     if (start && e.isPrimary === false) return; // a second finger
     endTouch(); // the lift of an earlier press never came
     start = { x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType, swiping: false, holding: false };

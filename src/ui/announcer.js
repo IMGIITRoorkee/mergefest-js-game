@@ -22,6 +22,10 @@ export function createAnnouncer(write) {
   // Only the latest message is written. An area that's waiting starts its
   // wait again, so it never cuts in on this one.
   function say(type, text) {
+    if (type !== 'hit' && unwritten?.type === 'race') {
+      text = `${unwritten.text} ${text}`;
+      type = 'race';
+    }
     clearTimeout(writeTimer);
     write('');
     unwritten = { type, text };
@@ -91,7 +95,15 @@ export function createAnnouncer(write) {
 
   return {
     // Takes every event from the game; the ones with nothing to say are ignored.
-    handle(type, data) {
+    handle(type, data, player) {
+      if (player && type === 'hit') {
+        forgetArea();
+        const text = t({ id: 'race.hit', number: player });
+        // Both runners can get hit on the same tick. Read the first hit,
+        // then the rest of the race news, without restarting its timer.
+        return hitTimer ? hold(type, text) : sayHit(text);
+      }
+      if (player && type === 'toast' && /^hit/.test(data[0].id)) return;
       if (type === 'area') return enterArea(data);
       // A restart or the end of a run drops what was waiting. `start` doesn't:
       // it fires on the first step of every day, which can come right after
@@ -99,7 +111,12 @@ export function createAnnouncer(write) {
       if (type === 'restart' || type === 'over') return stop();
       // The student is somewhere else now, so a waiting area is out of date.
       if (type === 'hit' || type === 'arrive' || type === 'day') forgetArea();
-      const text = phrase(type, data);
+      let text = phrase(type, data);
+      if ((player && type === 'snack') || type === 'raceOver') {
+        if (player) text = t({ id: 'race.snack', number: player, message: text });
+        if (hitTimer) return hold(type, text);
+        return say('race', text);
+      }
       if (!text) return;
       // What a toast is about is in the name of its first message.
       const about = type === 'toast' && data[0].id;
@@ -117,6 +134,7 @@ export function createAnnouncer(write) {
 
 // The words for an event, or '' if it isn't read out.
 export function phrase(type, data) {
+  if (type === 'raceOver') return t({ id: data.winner ? 'race.win' : 'race.draw', number: data.winner });
   if (type === 'toast') return t(data);
   if (type === 'area') return t({ id: `place.${data}` });
   if (type === 'countdown') return data === COUNTDOWN ? t({ id: 'say.countdown', seconds: data }) : '';
