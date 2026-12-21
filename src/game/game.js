@@ -25,32 +25,13 @@ const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, tra
 export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
   let rng = createRng(seed ^ 0x5bd1e995);
   const state = {
-    mode: 'ready',
-    paused: false,
-    countdown: 0,
-    day,
-    lives: LIVES,
-    score: 0,
+    ...newRun(day, seed),
     best,
-    level: generateDay(day, seed),
-    player: newPlayer(),
-    clock: 0,
-    safe: 0,
-    wait: 0,
-    furthest: START.row,
-    queued: null,
     held: null,
     holdT: 0,
     holdLock: false,
     blocked: null,
-    meal: null,
-    hurt: 0,
-    hurtAt: null,
-    shake: 0,
-    bumpWait: 0,
-    rush: { streak: 0, mult: 1, at: -9 },
     banner: null,
-    fx: [],
   };
   const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
@@ -68,28 +49,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   function restart(dailySeed) {
     // Replay the moving hazards from the same random stream too.
     if (dailySeed !== undefined) rng = createRng(dailySeed ^ 0x5bd1e995);
-    Object.assign(state, {
-      mode: 'ready',
-      paused: false,
-      countdown: 0,
-      day: 1,
-      lives: LIVES,
-      score: 0,
-      level: generateDay(1, dailySeed ?? rng.int(1, 2147483646)),
-      player: newPlayer(),
-      clock: 0,
-      safe: 0,
-      wait: 0,
-      furthest: START.row,
-      queued: null,
-      meal: null,
-      hurt: 0,
-      hurtAt: null,
-      shake: 0,
-      bumpWait: 0,
-      rush: { streak: 0, mult: 1, at: -9 },
-      fx: [],
-    });
+    Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646)));
     stopHold();
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
@@ -356,16 +316,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
     if (news.length) emit('toast', news);
-    state.player = newPlayer();
-    state.clock = 0;
-    state.safe = 0;
-    state.furthest = START.row;
-    state.queued = null;
+    Object.assign(state, newDay());
     stopHold();
-    state.meal = null;
-    state.fx = [];
-    state.rush = { streak: 0, mult: 1, at: -9 };
-    state.mode = 'ready';
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
     emitDay(sooner);
@@ -382,7 +334,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.hurt = HURT_TIME;
     state.hurtAt = { col: p.col, row: p.row, face: p.face };
     state.shake = 0.35;
-    state.rush = { streak: 0, mult: 1, at: -9 };
+    state.rush = noRush();
     addFx('bonk', p.col + 0.5, p.row + 0.5);
     emit('hit', kind);
     if (state.lives <= 0) return end(says);
@@ -451,7 +403,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.clock += dt; // a knock-down costs time too
     // A rush ends as soon as its time runs out, not on the next step forward.
     const rush = state.rush;
-    if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = { streak: 0, mult: 1, at: rush.at };
+    if (rush.streak && state.clock - rush.at >= RUSH_GAP) state.rush = noRush(rush.at);
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
     if (!state.level.closed) {
       const left = Math.ceil(state.level.closesAt - state.clock);
@@ -503,6 +455,43 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   }
 
   return { state, start, restart, pause, resume, move, hold, step };
+}
+
+// What a run starts with, the first one and every "Run again".
+function newRun(day, seed) {
+  return {
+    ...newDay(),
+    paused: false,
+    countdown: 0,
+    day,
+    lives: LIVES,
+    score: 0,
+    level: generateDay(day, seed),
+    hurt: 0,
+    hurtAt: null,
+    shake: 0,
+    bumpWait: 0,
+  };
+}
+
+// What every day starts with.
+function newDay() {
+  return {
+    mode: 'ready',
+    player: newPlayer(),
+    clock: 0,
+    safe: 0,
+    wait: 0,
+    furthest: START.row,
+    queued: null,
+    meal: null,
+    rush: noRush(),
+    fx: [],
+  };
+}
+
+function noRush(at = -9) {
+  return { streak: 0, mult: 1, at };
 }
 
 function newPlayer() {

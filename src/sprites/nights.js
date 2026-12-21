@@ -1,7 +1,7 @@
-import { box, circle, ellipse, glow, line } from './shapes.js';
+import { box, circle, ellipse, glow, line, oval } from './shapes.js';
 import { COLS, HOP_TIME, STORM, dayDifficulty } from '../game/config.js';
 import { KINDS } from '../game/kinds.js';
-import { SPEED_RANGE } from '../game/level.js';
+import { SPEED_RANGE, isBlocked } from '../game/level.js';
 
 // Drawings for the night events in src/data/nights.js.
 
@@ -12,11 +12,7 @@ export function drawPuddle(ctx, t) {
   ellipse(ctx, 0.04, 0.03, 0.34, 0.18, '#456894');
   ellipse(ctx, -0.15, -0.09, 0.14, 0.045, 'rgba(225,240,255,0.65)');
   const k = t % 1;
-  ctx.strokeStyle = `rgba(225,240,255,${0.5 * (1 - k)})`;
-  ctx.lineWidth = 0.02;
-  ctx.beginPath();
-  ctx.ellipse(0.1, 0.05, 0.05 + 0.16 * k, 0.03 + 0.08 * k, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  oval(ctx, 0.1, 0.05, 0.05 + 0.16 * k, 0.03 + 0.08 * k, `rgba(225,240,255,${0.5 * (1 - k)})`, 0.02);
 }
 
 // Rain over the whole view, in pixels. The drops are spread by their number,
@@ -79,6 +75,17 @@ export function drawNotes(ctx, t, still) {
   }
 }
 
+// Where a lane's street lamps stand, as x in tiles. A grass lane next to a
+// road or track has one at each edge of the board, unless a tree or a
+// landmark stands on that edge tile. Only these lamps are drawn and glow.
+export function lampsAt(lane) {
+  if (!lane || !lane.lamps) return [];
+  const lamps = [];
+  if (!isBlocked(lane, 0)) lamps.push(0.2);
+  if (!isBlocked(lane, COLS - 1)) lamps.push(COLS - 0.2);
+  return lamps;
+}
+
 // What you can still see in a power cut, as [x, y, half width, half height] in
 // tiles: everything that can hit you, snacks, headlights and the floodlights
 // at LBS. The renderer adds the student. A storm has puddles too, and its
@@ -95,7 +102,7 @@ export function litSpots(lanes, rows, lamps, entityX = (e) => e.x) {
     }
     for (const s of lane.snacks || []) spots.push([s.col + 0.5, y, 0.7, 0.7]);
     for (const c of lane.puddles || []) spots.push([c + 0.5, y, 0.7, 0.5]);
-    if (lamps && lane.lamps) for (const x of [0.2, COLS - 0.2]) spots.push([x, y, 1.5, 1]);
+    if (lamps) for (const x of lampsAt(lane)) spots.push([x, y, 1.5, 1]);
     if (lane.type === 'ground' || lane.type === 'field') for (const x of [0.3, COLS - 0.3]) spots.push([x, y, 2.6, 1]);
   }
   return spots;

@@ -1,4 +1,4 @@
-import { createGame } from '../src/game/game.js';
+import { createGame, playerPosition } from '../src/game/game.js';
 import { hitAt, isBlocked, isPuddle } from '../src/game/level.js';
 import { COLS, ROWS, START, LIVES, SNACKS, HOP_TIME } from '../src/game/config.js';
 
@@ -46,7 +46,7 @@ function popHeap(heap) {
  * `actionTicks` is how many ticks one step or one wait takes: the tap cadence
  * by default, or HOLD_STEP's when planning a walk that is held.
  */
-export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
+export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin = false } = {}) {
   const sim = createGame({ seed, day });
   sim.start();
 
@@ -80,13 +80,14 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
   }
 
   function isCellSafe(c, r, t) {
-    const idx = r * COLS + c;
-    if (blocked[idx]) return false;
+    if (!lanes[r].ents) return true;
     snapshotUpTo(t);
+    const lane = snapshots[t][r];
+    if (!Number.isInteger(c)) return !hitAt(lane, c);
+    const idx = r * COLS + c;
     const cache = hitCache[t];
     if (cache[idx] !== 0) return cache[idx] === 1;
-    const lane = snapshots[t][r];
-    const hit = lane ? hitAt(lane, c) !== null : false;
+    const hit = hitAt(lane, c);
     cache[idx] = hit ? 2 : 1;
     return !hit;
   }
@@ -94,6 +95,16 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
   function isWindowSafe(c, r, fromTick, toTick) {
     for (let t = fromTick; t <= toTick; t++) {
       if (!isCellSafe(c, r, t)) return false;
+    }
+    return true;
+  }
+
+  function hopSafe(fromCol, fromRow, col, row, tick, margin) {
+    const p = { fromCol, fromRow, col, row, hop: 0 };
+    for (let i = 1; i <= HOP_TICKS; i++) {
+      p.hop = Math.min(1, p.hop + DT / HOP_TIME);
+      const pos = playerPosition(p);
+      if (!isWindowSafe(pos.col, Math.round(pos.row), tick + i - margin, tick + i + margin)) return false;
     }
     return true;
   }
@@ -111,17 +122,31 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
   const chaiBonusTicks = Math.floor(SNACKS.chai.seconds / DT);
   const dirs = [[0, -1], [-1, 0], [1, 0], [0, 1], [0, 0]];
 
-  const heap = [{ c: START.col, r: START.row, t: 0, mask: 0, wait: 0, f: START.row * actionTicks, prev: null, move: null }];
+  const heap = [];
+  let startTick = 0;
   // Map state key -> smallest consecutive `wait` seen so far; fewer waits strictly dominates more waits.
   const seen = new Map();
 
-  while (heap.length) {
+  let failure;
+  while (heap.length || startTick < actionTicks) {
+    // Traffic runs before the first press. Try a different phase only if this cadence found no route.
+    if (!heap.length) {
+      heap.push({ c: START.col, r: START.row, t: startTick++, mask: 0, wait: 0, f: START.row * actionTicks, prev: null });
+    }
     const cur = popHeap(heap);
     if (cur.r === 0) {
       const moves = [];
       for (let p = cur; p.prev; p = p.prev) moves.push({ tick: p.prev.t, dc: p.move[0], dr: p.move[1] });
       moves.reverse();
-      return replayAndVerify(day, seed, moves);
+      const result = replayAndVerify(day, seed, moves);
+      if (!result.won) {
+        failure = result.failure;
+        continue;
+      }
+      if (!verifyMargin) return result;
+      failure = checkMargin(day, seed, moves);
+      if (!failure) return result;
+      continue;
     }
 
     const limitTicks = closesTicks + popcount(cur.mask) * chaiBonusTicks;
@@ -131,22 +156,27 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
       let nc = cur.c + dc;
       let nr = cur.r + dr;
       if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+      if (blocked[nr * COLS + nc]) continue;
       const waiting = dc === 0 && dr === 0;
       if (waiting && cur.wait >= MAX_WAIT) continue;
 
       let nt = cur.t + actionTicks;
-      let from = cur.t + 1;
+      const margin = cur.prev ? MARGIN_TICKS : 0;
+      let landing = cur.t;
+      if (!waiting && nr !== 0) {
+        if (!hopSafe(cur.c, cur.r, nc, nr, cur.t, margin)) continue;
+        landing += HOP_TICKS;
+      }
       // A puddle slides the student one tile on (always an open one), and the
       // next move waits for that: the step takes the time of two.
       if (isPuddle(lanes[nr], nc)) {
-        if (!isWindowSafe(nc, nr, from, cur.t + HOP_TICKS + MARGIN_TICKS)) continue;
-        from = cur.t + HOP_TICKS;
+        if (!hopSafe(nc, nr, nc + dc, nr + dr, landing, margin)) continue;
+        landing += HOP_TICKS;
         nt += actionTicks;
         nc += dc;
         nr += dr;
       }
-      // Check destination cell across the hop + safety margin.
-      if (!isWindowSafe(nc, nr, from, nt + MARGIN_TICKS)) continue;
+      if (!isWindowSafe(nc, nr, landing + 1, nt + MARGIN_TICKS)) continue;
 
       const ci = chaiIndex[nr * COLS + nc];
       const nMask = !waiting && ci >= 0 ? cur.mask | (1 << ci) : cur.mask;
@@ -169,7 +199,74 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS } = {}) {
     }
   }
 
-  return { won: false, time: null, moves: [] };
+  return { won: false, time: null, moves: [], failure };
+}
+
+// Each window starts at the earlier of the two presses and ends just before
+// the next window. Clean moves leave the seeded traffic on the same timeline.
+function marginWindow(day, seed, offset) {
+  const nominal = createGame({ day, seed });
+  const shifted = createGame({ day, seed });
+  let start = 0;
+
+  function play(game, move, press, end) {
+    const s = game.state;
+    for (let t = start; t < end; t++) {
+      if (t === press && (move.dc || move.dr)) {
+        if (game.move(move.dc, move.dr) !== 'moved') return false;
+        if (s.mode === 'won') return s.meal?.place === 'mess';
+      }
+      game.step(DT);
+      if (s.lives !== LIVES || s.level.closed) return false;
+    }
+    return true;
+  }
+
+  return (move, i, next) => {
+    const press = i === 0 ? move.tick : move.tick + offset;
+    const end = next ? next.tick + Math.min(0, offset) : Math.max(move.tick, press) + 1;
+    if (Math.min(move.tick, press) < start || Math.max(move.tick, press) >= end) return false;
+    if (!play(nominal, move, move.tick, end) || !play(shifted, move, press, end)) return false;
+    start = end;
+    const a = nominal.state;
+    const b = shifted.state;
+    if (!next) return a.mode === 'won' && b.mode === 'won';
+    // The verified suffix is shared only after both hops (including slides)
+    // have settled on the same tile with the same time left.
+    return a.mode === 'play' && b.mode === 'play' && a.clock === b.clock &&
+      a.level.closesAt === b.level.closesAt && !a.queued && !b.queued &&
+      a.player.hop === 1 && b.player.hop === 1 &&
+      a.player.col === b.player.col && a.player.row === b.player.row;
+  };
+}
+
+export function checkMargin(day, seed, moves) {
+  const windows = [];
+  for (let offset = -MARGIN_TICKS; offset <= MARGIN_TICKS; offset++) {
+    if (offset) windows.push(marginWindow(day, seed, offset));
+  }
+  for (let i = 0; i < moves.length; i++) {
+    for (const check of windows) {
+      if (!check(moves[i], i, moves[i + 1])) return checkFullReplays(day, seed, moves);
+    }
+  }
+}
+
+// Overlapping hops, a shifted first press after a wait, or a failed window
+// need independent replays to identify the first failing move and offset.
+function checkFullReplays(day, seed, moves) {
+  for (let i = 1; i < moves.length; i++) {
+    const move = moves[i];
+    if (!move.dc && !move.dr) continue;
+    for (let offset = -MARGIN_TICKS; offset <= MARGIN_TICKS; offset++) {
+      if (!offset) continue;
+      const shifted = moves.slice();
+      shifted[i] = { ...move, tick: move.tick + offset };
+      if (!replayAndVerify(day, seed, shifted).won) {
+        return `move ${i + 1} at tick ${move.tick}, offset ${offset}`;
+      }
+    }
+  }
 }
 
 // Replays the found moves on a clean `createGame` instance using only `move` and `step`.
@@ -184,9 +281,11 @@ export function replayAndVerify(day, seed, moves) {
     }
     if (game.state.mode !== 'ready' && game.state.mode !== 'play') break;
     game.step(DT);
+    if (game.state.lives < LIVES || game.state.level.closed) break;
     tick++;
     if (tick > 3000) break;
   }
   const won = game.state.mode === 'won' && game.state.meal?.place === 'mess' && game.state.lives === LIVES;
-  return { won, time: won ? game.state.clock : null, moves };
+  if (!won) return { won, time: null, moves, failure: `move ${idx} at tick ${tick}` };
+  return { won, time: game.state.clock, moves };
 }

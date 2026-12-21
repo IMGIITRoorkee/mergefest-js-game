@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 const scripts = new Map([
   ['/check.js', readFileSync(new URL('./check.js', import.meta.url))],
   ['/cross-to-the-mess.js', readFileSync(new URL('../../dist/cross-to-the-mess.js', import.meta.url))],
+  ['/lang/hi.js', readFileSync(new URL('../../dist/lang/hi.js', import.meta.url))],
 ]);
 
 createServer((req, res) => {
@@ -24,7 +25,7 @@ createServer((req, res) => {
 <output>Checking…</output>
 <script src="/check.js"></script>
 <cross-to-the-mess seed="42" theme="blue"></cross-to-the-mess>
-<cross-to-the-mess seed="42" theme="red"></cross-to-the-mess>
+<cross-to-the-mess seed="42" theme="red" lang="hi"></cross-to-the-mess>
 <script src="/cross-to-the-mess.js"></script>`);
 }).listen(8048, '127.0.0.1', () => {
   console.log('Open http://127.0.0.1:8048/strict and http://127.0.0.1:8048/control');
