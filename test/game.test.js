@@ -28,6 +28,27 @@ test('the first move starts the game', () => {
   assert.equal(game.state.player.row, ROWS - 2);
 });
 
+test('the first step of the first run shows the day banner, and the day is announced once', () => {
+  const days = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => type === 'day' && days.push(data) });
+  emptyBoard(game);
+  assert.equal(game.state.banner, null);
+
+  game.move(0, -1);
+  run(game, 0.1);
+  assert.equal(t(game.state.banner.says), `Day 1: ${game.state.level.bhawan} mess`);
+  assert.equal(days.length, 1);
+
+  // Like "Run again": a restart shows it straight away, and the first step
+  // after it doesn't show or announce it a second time.
+  game.restart();
+  const shown = game.state.banner;
+  assert.equal(days.length, 2);
+  game.move(0, -1);
+  assert.equal(game.state.banner, shown);
+  assert.equal(days.length, 2);
+});
+
 test('a tree blocks the way', () => {
   const game = createGame({ seed: 5 });
   emptyBoard(game);
