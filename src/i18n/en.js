@@ -7,6 +7,8 @@
 //            with 'lhc' becomes the text of 'place.lhc'
 //   [...]    one line is picked at random
 //   {when}   'am' in a breakfast run and 'pm' at dinner, for what hit the student
+//   {dish}   'Breakfast' or 'Dinner'. Like {when}, it's English already: other
+//            languages add 'dish.' and 'when.' messages
 export const practiceWords = {
   direction: '{side}',
   late: 'Mess closed. Head to the canteen.',
@@ -154,9 +156,9 @@ export default {
   'night.storm': "There's a thunderstorm.",
   'night.morning': 'Breakfast run!',
   'joke.morning': [
-    'Class is over. The poha is not.',
+    'Class is over. Now run.',
     'The prof finished early. Classic.',
-    'You slept in class. Now run.',
+    'You slept in class. Now eat.',
   ],
   'joke.storm': [
     'Your laundry is still on the roof.',
@@ -235,8 +237,6 @@ export default {
   'say.lives': '{lives} lives.',
   'say.mess': 'Mess reached. {dish}: {menu}.',
   'say.canteen': 'Canteen reached. {dish}: {menu}.',
-  'dish.am': 'Breakfast',
-  'dish.pm': 'Dinner',
   'say.day': 'Day {day}. {bhawan} mess.',
   'say.closes': '{closesAt} seconds.',
   'say.closesSooner': 'Now only {closesAt} seconds.',

@@ -122,7 +122,7 @@ const blanks = (line) => (line.match(/{\w+}/g) || []).sort();
 for (const [code, words] of Object.entries({ hi })) {
   test(`${code} has every message, with the same blanks and as many lines`, () => {
     const dishes = [...MENUS, ...BREAKFAST, ...CANTEEN].map(({ name }) => `menu.${name}`);
-    const own = [...dishes, 'when.am', 'when.pm']; // English already, as they are
+    const own = [...dishes, 'when.am', 'when.pm', 'dish.Breakfast', 'dish.Dinner']; // English already, as they are
     assert.deepEqual(Object.keys(words).sort(), [...Object.keys(en), ...own].sort());
     for (const id of Object.keys(en)) {
       const [ours, theirs] = [en[id], words[id]].map((w) => [w].flat());
@@ -150,7 +150,7 @@ test('a message is said in the chosen language, or in English if it is missing t
   assert.equal(setLang('hi'), true);
   assert.equal(t({ id: 'resume' }), 'Resume');
   assert.equal(t({ id: 'back', place: 'road' }), 'वापस मेन रोड से शुरू।');
-  assert.equal(t({ id: 'say.mess', menu: 'kheer', dish: 'pm' }), 'मेस आ गई। डिनर: खीर।');
+  assert.equal(t({ id: 'say.mess', menu: 'kheer', dish: 'Dinner' }), 'मेस आ गई। डिनर: खीर।');
   hi['hit.dog'].forEach((line, i) => assert.equal(t({ id: 'hit.dog', roll: (i + 0.5) / 3, when: 'pm' }), line.replace('{when}', 'रात')));
 });
 

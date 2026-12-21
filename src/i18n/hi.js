@@ -145,9 +145,9 @@ export default {
   'night.storm': 'आँधी-तूफ़ान आया है।',
   'night.morning': 'नाश्ते की दौड़!',
   'joke.morning': [
-    'क्लास ख़त्म हो गई। पोहा अभी बाक़ी है।',
+    'क्लास ख़त्म हो गई। अब दौड़ो।',
     'प्रोफ़ेसर ने क्लास जल्दी छोड़ दी। क्लासिक।',
-    'नींद क्लास में पूरी हो गई। अब दौड़ो।',
+    'नींद क्लास में पूरी हो गई। अब नाश्ता।',
   ],
   'joke.storm': [
     'और कपड़े अब भी छत पर सूख रहे हैं।',
@@ -237,8 +237,8 @@ export default {
   'say.lives': '{lives} जानें।',
   'say.mess': 'मेस आ गई। {dish}: {menu}।',
   'say.canteen': 'कैंटीन आ गई। {dish}: {menu}।',
-  'dish.am': 'नाश्ता',
-  'dish.pm': 'डिनर',
+  'dish.Breakfast': 'नाश्ता',
+  'dish.Dinner': 'डिनर',
   'say.day': 'दिन {day}। {bhawan} मेस।',
   'say.closes': '{closesAt} सेकंड।',
   'say.closesSooner': 'अब सिर्फ़ {closesAt} सेकंड।',

@@ -15,5 +15,5 @@ export const PRIVATE = `
   holding swiping langButton relabel age announce area capture closesIn destroy
   dpr draw handle hold hud len onEvent onHold onMove onPause pick resize roll
   says setAccent silence steps getUp prompt unlock soon storm morning nap range
-  int next wait seated big fade pass vehicle
+  int next wait seated big fade pass vehicle kind later most row col
 `.trim().split(/\s+/);
