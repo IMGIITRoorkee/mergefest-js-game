@@ -97,6 +97,9 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
         frame(Math.ceil(state.level.closesAt / STEP) + 1);
       } else if (moment === 'dinner') {
         game.move(0, -1);
+        // A real run can't reach the mess on its first step. Hide the first
+        // run's day banner so the plate and bonus stay in view.
+        state.banner = null;
       } else if (moment === 'phone') {
         frame();
         game.move(-1, 0);

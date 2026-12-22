@@ -29,7 +29,8 @@ export function startLoop({ step, draw, hz = 60 }) {
       step(dt);
       acc -= dt;
     }
-    draw();
+    // Blend the last two steps. A stopped loop draws its final state in full.
+    draw(raf === null ? 1 : acc / dt, elapsed);
   }
 
   start();

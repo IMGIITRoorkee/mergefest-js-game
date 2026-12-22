@@ -23,5 +23,5 @@ export const SPRITES = {
 
 export { drawStudent } from './student.js';
 export { drawGround, drawTree, drawLamp } from './scenery.js';
-export { glow } from './shapes.js';
+export { glow, inTiles } from './shapes.js';
 export { drawLandmark } from './places.js';
