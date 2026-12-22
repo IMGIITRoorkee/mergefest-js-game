@@ -262,6 +262,20 @@ export function createRenderer(canvas) {
       ctx.restore();
     }
 
+    for (let row = first; row <= last; row++) {
+      const guard = lanes[row].guard;
+      if (!guard) continue;
+      inTiles(ctx, T, guard.col + 0.5, row + 0.5, () => {
+        const end = guard.dir * 2;
+        const cone = ctx.createLinearGradient(0, 0, end, 0);
+        cone.addColorStop(0, 'rgba(255,235,145,0.4)');
+        cone.addColorStop(1, 'rgba(255,235,145,0)');
+        ctx.fillStyle = cone;
+        ctx.fillRect(guard.dir > 0 ? 0 : -2, -0.5, 2, 1);
+        drawStudent(ctx, guard.dir > 0 ? 1 : 3, 0, '#d85e52');
+      });
+    }
+
     // Night lighting: lamps, floodlights, headlights and buildings. A power cut
     // leaves only the floodlights and headlights, a storm the lamps as well.
     ctx.globalCompositeOperation = 'lighter';

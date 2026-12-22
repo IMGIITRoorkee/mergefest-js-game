@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, GUARD_ODDS, GUARD_SPEED, GUARD_PAUSE, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS } from '../data/menus.js';
@@ -65,6 +65,8 @@ export function generateDay(day, seed, morning = false) {
   const s = seed >>> 0;
   const nights = nightRng(day, s);
   const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
+  const guardRng = day >= 3 && !morning && createRng(mixSeed(dayKey(day, s) ^ 0x67756172));
+  if (guardRng && guardRng.next() < GUARD_ODDS) placeGuard(guardRng, lanes);
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   return {
@@ -81,6 +83,18 @@ export function generateDay(day, seed, morning = false) {
     ...(morning && { morning }), // true for a breakfast run
     ...(night === 'storm' && { storm: brewStorm(nights) }),
   };
+}
+
+function placeGuard(rng, lanes) {
+  let row;
+  do row = rng.int(0, lanes.length - 1); while (row === 23 || lanes[row].type !== 'grass');
+  const lane = lanes[row];
+  let col;
+  do col = rng.int(0, COLS - 1); while (isBlocked(lane, col));
+  let lo = col, hi = col;
+  while (lo && !isBlocked(lane, lo - 1)) lo--;
+  while (hi < COLS - 1 && !isBlocked(lane, hi + 1)) hi++;
+  lane.guard = { col, lo, hi, dir: rng.next() < 0.5 ? -1 : 1, wait: 0 };
 }
 
 // Lightning strikes after each of the `gaps`, in seconds, over and over. `age`
@@ -235,6 +249,18 @@ function fillLane(rng, k, guest, gap) {
 export function advanceLanes(lanes, dt, rng, onWake) {
   for (let r = 0; r < lanes.length; r++) {
     const lane = lanes[r];
+    const guard = lane.guard;
+    if (guard) {
+      if (guard.wait > 0) guard.wait = Math.max(0, guard.wait - dt);
+      else {
+        guard.col += guard.dir * GUARD_SPEED * dt;
+        if (guard.col < guard.lo || guard.col > guard.hi) {
+          guard.col = Math.max(guard.lo, Math.min(guard.hi, guard.col));
+          guard.dir = -guard.dir;
+          guard.wait = GUARD_PAUSE;
+        }
+      }
+    }
     if (!lane.ents) continue;
     let speed = lane.speed;
     if (lane.nap) {

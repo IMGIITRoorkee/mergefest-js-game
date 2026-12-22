@@ -13,6 +13,9 @@ export const COUNTDOWN = 3; // seconds counted down on the board before a paused
 export const HURT_TIME = 0.8; // seconds lying flat after a hit, before going back
 export const RUSH_GAP = 0.45; // forward steps this close together keep a rush going
 export const BUMP_GAP = 2; // the program waits this many seconds before showing another bump toast
+export const GUARD_ODDS = 0.4;
+export const GUARD_SPEED = 1.25;
+export const GUARD_PAUSE = 0.3;
 
 // Snacks lying on the grass. `odds` is how likely a grass lane is to have one.
 export const SNACKS = {

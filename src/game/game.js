@@ -462,6 +462,16 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const pos = playerPosition(p);
     const row = Math.round(pos.row);
     const lane = state.level.lanes[row];
+    const guard = lane.guard;
+    const col = Math.round(pos.col);
+    const ahead = guard && (col - Math.round(guard.col)) * guard.dir;
+    if (student.safe <= 0 && ahead > 0 && ahead <= 2) {
+      const back = row + 1 < ROWS && !blockerAt(state.level.lanes[row + 1], col) ? row + 1 : row;
+      Object.assign(p, { col, row: back, fromCol: col, fromRow: back, hop: 1, slide: false });
+      student.safe = SAFE_TIME;
+      emit('toast', [{ id: 'guard' }]);
+      return;
+    }
     const thing = student.safe <= 0 && hitAt(lane, pos.col);
     if (thing) {
       Object.assign(p, { col: pos.col, row, hop: 1 });

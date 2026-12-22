@@ -165,6 +165,7 @@ export default {
   points: '+{points}',
   samosa: 'Samosa! +{points}',
   chai: 'Chai! More time',
+  guard: 'Keep off the lawn!',
   chaiLate: 'Chai!',
   life: '+1 life',
   cardFound: 'ID!',
