@@ -27,7 +27,8 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .lives i.on{background:#fff;box-shadow:0 0 0 2px var(--accent)}
 .toast{position:absolute;left:50%;top:96px;width:max-content;max-width:95%;margin:0;padding:.7em 1em;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;font-size:14px;text-align:center;pointer-events:none;opacity:0;transform:translateX(-50%);transition:opacity .2s}
 .toast.on{opacity:1}
-.live{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.practice{position:absolute;z-index:1;top:45%;left:10%}
+.practice:not(:focus),.live{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:#0009}
 .result{white-space:pre-line}
 .count{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font:900 clamp(72px,24vmin,160px)/1 Lato,Arial,sans-serif;text-shadow:0 2px 8px #000;pointer-events:none}
@@ -46,6 +47,7 @@ h2{margin:0;line-height:1.2}
 
 const HTML = `
 <div class="board">
+  <button type="button" class="btn practice" data-el="practice"></button>
   <canvas data-el="canvas" tabindex="0" role="img" data-label="board"></canvas>
   <div class="chips">
     <div class="left">
@@ -103,6 +105,8 @@ export function createView(root) {
   const copy = $('copy');
   const result = $('result');
   const el = {
+    practice: $('practice'),
+    live: $('live'),
     canvas: $('canvas'),
     muteButton: $('mute'),
     pauseButton: $('pause'),
@@ -113,7 +117,7 @@ export function createView(root) {
   let toastTimer = 0;
   let showing = ''; // the name of the toast's first message
   
-  const said = {}; // the message each part shows, to say it again in another language
+  const said = { practice: { id: 'practice' } }; // the message each part shows, to say it again in another language
 
   function write(name, message) {
     said[name] = message;
@@ -153,7 +157,7 @@ export function createView(root) {
       const left = Math.max(0, Math.ceil(level.closesAt - state.clock));
       // Pausing only works mid-run, so the button is off before the first move,
       // on the game-over card and under the pause card.
-      const canPause = state.mode === 'play' && !state.paused;
+      const canPause = !state.practice && state.mode === 'play' && !state.paused;
       const key = [clock, state.lives, state.score, level.closed, left, canPause].join('|');
       if (key === lastHud) return;
       lastHud = key;

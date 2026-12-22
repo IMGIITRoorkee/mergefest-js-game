@@ -473,7 +473,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     }
   }
 
-  return { state, start, restart, pause, resume, move, hold, step };
+  return { state, getUp, start, restart, pause, resume, move, hold, step };
 }
 
 // What a run starts with, the first one and every "Run again".

@@ -28,9 +28,11 @@ window.addEventListener('load', () => {
   second.before(first);
   check(first, 'reconnected');
   check(second, 'remaining');
-  // The Hindi file comes from lang/, next to the game script.
+  // Both optional files must work with only default-src 'self'.
+  first.shadowRoot.querySelector('[data-el=practice]').click();
   setTimeout(() => {
     if (second.shadowRoot.querySelector('.board').lang !== 'hi') fail('Hindi did not load');
+    if (!first.shadowRoot.querySelector('[role=application]')) fail('Practice did not load');
     if (!failures.length) result.textContent = 'PASS';
   }, 1000);
 });

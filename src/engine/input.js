@@ -1,7 +1,7 @@
 // Keyboard, swipe, tap and on-screen buttons, all turned into one-step moves,
 // and a held key into "keep walking this way". How often to step is the
 // game's call, not this file's: key repeat is never counted.
-const KEYS = {
+export const KEYS = {
   ArrowUp: [0, -1],
   KeyW: [0, -1],
   ArrowDown: [0, 1],

@@ -13,7 +13,7 @@ const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
 export const SPAN = COLS + Math.max(4, LONGEST);
 const WRAP_LEFT = -LONGEST;
 const WRAP_RIGHT = WRAP_LEFT + SPAN;
-const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
+export const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 export const SPEED_RANGE = [0.85, 1.15]; // each lane's speed is its kind's, times something in here
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
@@ -240,7 +240,8 @@ export function advanceLanes(lanes, dt, rng, onWake) {
       lane.nap.timer -= dt;
       if (lane.nap.timer <= 0) {
         lane.nap.sleeping = !lane.nap.sleeping;
-        lane.nap.timer = lane.nap.sleeping ? rng.range(1.2, 2.8) : rng.range(1, 2.4);
+        // Without RNG a preview only knows the first transition.
+        lane.nap.timer = !rng ? Infinity : lane.nap.sleeping ? rng.range(1.2, 2.8) : rng.range(1, 2.4);
         if (!lane.nap.sleeping && onWake) onWake(lane, r);
       }
       if (lane.nap.sleeping) speed = 0;

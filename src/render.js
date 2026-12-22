@@ -155,7 +155,7 @@ export function createRenderer(canvas) {
     if (dinner) {
       for (const r of keepOut) ty = Math.min(ty, -(r.y + r.h + 6) / T);
     }
-    if (dinner || cam.player !== p) {
+    if (state.practice || dinner || cam.player !== p) {
       cam.player = p; // A new day, respawn or resize starts a fresh view.
       cam.x = tx;
       cam.y = ty;

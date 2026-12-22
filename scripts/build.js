@@ -1,4 +1,4 @@
-// Builds dist/cross-to-the-mess.js, the one file that goes on a page, and a file
+// Builds the game, the optional practice module and a file
 // in dist/lang/ for each language in src/lang/: esbuild puts the modules
 // together, then terser makes the result as small as it can.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,11 +20,14 @@ const squeezeMarkup = {
   },
 };
 
-async function bundle(from, to, mangle) {
+// Practice shares game state and UI objects with the main bundle.
+const nameCache = {};
+async function bundle(from, to, mangle, format = 'iife') {
   const { outputFiles } = await build({
     entryPoints: [from],
     bundle: true,
-    format: 'iife',
+    format,
+    external: ['./practice.js'],
     target: 'es2020',
     minifySyntax: true,
     write: false,
@@ -37,14 +40,19 @@ async function bundle(from, to, mangle) {
     // Object methods are called directly, never used as constructors.
     compress: { passes: 2, pure_getters: true, unsafe_methods: true },
     mangle,
+    nameCache,
     format: { ascii_only: true }, // Hindi reads right on a page that isn't in UTF-8 too
   });
   writeFileSync(to, code);
 }
 
 mkdirSync('dist/lang', { recursive: true });
-await bundle('src/index.js', 'dist/cross-to-the-mess.js', {
-  properties: { regex: new RegExp(`^(${PRIVATE.join('|')})$`), keep_quoted: 'strict' },
-});
+const mangle = {
+  // Some private names (level, speed) also occur in browser APIs.
+  // Only shorten the explicitly audited names in PRIVATE.
+  properties: { builtins: true, regex: new RegExp(`^(${PRIVATE.join('|')})$`), keep_quoted: 'strict' },
+};
+await bundle('src/index.js', 'dist/cross-to-the-mess.js', mangle);
+await bundle('src/practice.js', 'dist/practice.js', mangle, 'esm');
 // The names in a language file are message names, so they all stay as they are.
 for (const file of readdirSync('src/lang')) await bundle(`src/lang/${file}`, `dist/lang/${file}`, true);
