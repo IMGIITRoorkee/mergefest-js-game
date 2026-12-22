@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startLoop } from '../src/engine/loop.js';
-import { COLS, COUNTDOWN, HOP_TIME, START } from '../src/game/config.js';
+import { COLS, COUNTDOWN, HOP_TIME, START, WIN_PAUSE } from '../src/game/config.js';
 import { createGame } from '../src/game/game.js';
 import { KINDS } from '../src/game/kinds.js';
 import { SPAN } from '../src/game/level.js';
@@ -153,6 +153,7 @@ async function mountBoard(t, daily = false) {
   };
   canvas.children = [];
   canvas.dataset = {};
+  canvas.style = {};
   canvas.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
@@ -248,6 +249,38 @@ function countDown(frame, from) {
   for (const end = now + (COUNTDOWN + 0.1) * 1000; now <= end; now += 20) frame(now);
   return now;
 }
+
+test('the board takes over swipes only during a run and releases them on pause and restart', async (t) => {
+  const { board, canvas, intersect } = await mountBoard(t);
+  intersect(true);
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.game.move(1, 0);
+  assert.equal(canvas.style.touchAction, 'none');
+  board.game.pause();
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.game.resume();
+  assert.equal(canvas.style.touchAction, 'none');
+  board.game.restart();
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.disconnectedCallback();
+});
+
+test('the board keeps swipes through dinner and the start of day two', async (t) => {
+  const { board, canvas, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  board.game.start();
+  state.player.row = 1;
+  board.game.move(0, -1);
+  assert.equal(state.mode, 'won');
+  assert.equal(canvas.style.touchAction, 'none');
+
+  for (let i = 0; i <= WIN_PAUSE * 60; i++) board.game.step(1 / 60);
+  assert.equal(state.day, 2);
+  assert.equal(state.mode, 'ready');
+  assert.equal(canvas.style.touchAction, 'none');
+  board.disconnectedCallback();
+});
 
 test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
   const { board, canvas, frame, intersect } = await mountBoard(t);

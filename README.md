@@ -9,6 +9,8 @@ A tiny campus game for Channel i's 404 page. You're lost on campus and the mess 
 
 ## How to play
 
+On a phone, tap the board or swipe sideways to start. Until then you can scroll past it. Pause the game to scroll again during a run.
+
 | | Keyboard | Phone or mouse |
 | --- | --- | --- |
 | Step forward | `↑` or `W` | Tap the board, or swipe up |

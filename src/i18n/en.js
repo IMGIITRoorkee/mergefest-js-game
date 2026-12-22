@@ -179,7 +179,7 @@ export default {
   // Shown until the first move of a run. The board has the keys after a restart.
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
   'start.keys': 'Press an arrow key to start running',
-  'start.touch': 'Swipe or tap to start running',
+  'start.touch': 'Tap or swipe sideways',
 
   // Parts of campus, for screen readers, and landmarks, as on their signs.
   'place.mess': 'Mess',

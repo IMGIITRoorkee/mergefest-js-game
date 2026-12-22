@@ -92,15 +92,16 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   // and a quick drag is a swipe, both as before, and both are decided when
   // the finger lifts. Kept down and still, it walks forward until it lifts.
   // Once it has started, moving the finger does not turn it into a swipe.
-  let start = null;
+  let start, timer, holding, scrolling;
   function onDown(e) {
     surface.focus({ preventScroll: true });
     if (start && e.isPrimary === false) return; // a second finger
     endTouch(); // the lift of an earlier press never came
-    start = { x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType, swiping: false, holding: false };
-    start.timer = setTimeout(() => {
-      if (!start || start.swiping) return;
-      start.holding = true;
+    start = e;
+    // A finger resting before a scroll must not start a walk.
+    scrolling = e.pointerType === 'touch' && surface.style.touchAction === 'pan-y';
+    timer = setTimeout(scrolling ? endTouch : () => {
+      holding = true;
       onMove(0, -1);
       onHold(0, -1);
     }, HOLD_MS);
@@ -111,36 +112,36 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
       // not every pointer can be captured; the cancel and blur still end the hold
     }
   }
-  function onPointerMove(e) {
-    if (!start || start.id !== e.pointerId || start.holding || start.swiping) return;
-    if (Math.max(Math.abs(e.clientX - start.x), Math.abs(e.clientY - start.y)) >= SWIPE_MIN) {
-      start.swiping = true;
-      clearTimeout(start.timer);
+  function onDrag(e) {
+    if (!start || start.pointerId !== e.pointerId) return;
+    const dx = e.clientX - start.clientX;
+    const dy = e.clientY - start.clientY;
+    const tap = Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN;
+    const sideways = Math.abs(dx) > Math.abs(dy);
+    if (!tap) {
+      // A sideways first step can be necessary when the path ahead is blocked.
+      if (scrolling && !sideways) return endTouch();
+      clearTimeout(timer);
     }
-  }
-  function onUp(e) {
-    if (!start || start.id !== e.pointerId) return;
-    const { x, y, holding } = start;
+    if (e.type !== 'pointerup') return;
+    if (holding) return endTouch();
     endTouch();
-    if (holding) return; // the walk is over; lifting is not another step
-    const dx = e.clientX - x;
-    const dy = e.clientY - y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) onMove(0, -1);
-    else if (Math.abs(dx) > Math.abs(dy)) onMove(Math.sign(dx), 0);
+    if (tap) onMove(0, -1);
+    else if (sideways) onMove(Math.sign(dx), 0);
     else onMove(0, Math.sign(dy));
   }
   // Safe to call at any time, and as often as you like: the lift, a cancel,
   // a lost capture, a blur and an unbind can all arrive for the same press.
   function endTouch() {
     if (!start) return;
-    const { timer, holding } = start;
     start = null;
     clearTimeout(timer);
     if (holding) onHold(null);
+    holding = false;
   }
   // A long press can open the browser's menu on a phone, which would cancel the walk.
   function onContextMenu(e) {
-    if (start && start.type !== 'mouse') e.preventDefault();
+    if (start && start.pointerType !== 'mouse') e.preventDefault();
   }
 
   const { on, off } = listeners();
@@ -152,8 +153,8 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   };
   on(window, 'blur', blur);
   on(surface, 'pointerdown', onDown);
-  on(surface, 'pointermove', onPointerMove);
-  on(surface, 'pointerup', onUp);
+  on(surface, 'pointermove', onDrag);
+  on(surface, 'pointerup', onDrag);
   on(surface, 'pointercancel', endTouch);
   on(surface, 'lostpointercapture', endTouch);
   on(surface, 'contextmenu', onContextMenu);
