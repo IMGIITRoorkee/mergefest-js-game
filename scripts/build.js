@@ -1,4 +1,4 @@
-// Builds the game, the practice and game-over modules and a file
+// Builds the game, the demo, practice and game-over modules and a file
 // in dist/lang/ for each language in src/lang/: esbuild puts the modules
 // together, then terser makes the result as small as it can.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ const squeezeText = {
   name: 'squeeze-text',
   setup({ onLoad }) {
     onLoad({ filter: /src[\\/]ui[\\/]view\.js$/ }, ({ path }) => ({
-      contents: readFileSync(path, 'utf8')
+      contents: readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
         .replace(/const CSS = `[^`]*`/, (css) => css.replace(/\n\s*/g, ''))
         .replace(/const HTML = `[^`]*`/, (html) => html.replace(/\n\s*/g, '\n').replace(/="([\w-]+)"(?=[ >])/g, '=$1')),
     }));
@@ -31,7 +31,7 @@ async function bundle(from, to, mangle, format = 'iife') {
     entryPoints: [from],
     bundle: true,
     format,
-    external: ['./practice.js', './runs.js'],
+    external: ['./practice.js', './runs.js', './demo.js'],
     target: 'es2020',
     minifySyntax: true,
     write: false,
@@ -60,5 +60,6 @@ const mangle = {
 await bundle('src/index.js', 'dist/cross-to-the-mess.js', mangle);
 await bundle('src/practice.js', 'dist/practice.js', mangle, 'esm');
 await bundle('src/runs.js', 'dist/runs.js', mangle, 'esm');
+await bundle('src/demo.js', 'dist/demo.js', mangle, 'esm');
 // The names in a language file are message names, so they all stay as they are.
 for (const file of readdirSync('src/lang')) await bundle(`src/lang/${file}`, `dist/lang/${file}`, true);

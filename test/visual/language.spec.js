@@ -3,6 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { startFixtureServer } from './serve.js';
 
+// The demo can start while the language file is loading.
+const englishPrompt = /^(?:Demo · )?Click the board, or Tab to it and press an arrow key, to start running$/;
+
 // The language button on the built game, with the Hindi file in dist/lang/.
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -44,7 +47,7 @@ test('the button switches a paused run to Hindi and back, and the choice is reme
   await expect(board).toHaveAttribute('lang', 'hi');
   await el('lang').click();
   await expect(board).toHaveAttribute('lang', 'en');
-  await expect(el('toast')).toHaveText(/^Click the board/);
+  await expect(el('toast')).toHaveText(englishPrompt);
 });
 
 test('clicking again before the language has loaded asks for its file only once', async ({ page }) => {
@@ -72,7 +75,7 @@ test('the game stays in English if the file fails, and the next click tries agai
   await el('lang').click();
   await failed;
   await expect(board).toHaveAttribute('lang', 'en');
-  await expect(el('toast')).toHaveText(/^Click the board/);
+  await expect(el('toast')).toHaveText(englishPrompt);
   fail = false;
   await expect(async () => {
     await el('lang').click();

@@ -112,7 +112,7 @@ class CrossToTheMess extends HTMLElement {
       focusGame();
     });
 
-    let practice;
+    let practice, demo;
     const game = createGame({
       seed,
       best: loadBest(storage),
@@ -126,10 +126,13 @@ class CrossToTheMess extends HTMLElement {
         const cue = cues.pick(type, data, state, document.hidden || !visible);
         if (cue) synth.play(cue, data?.dir);
 
+        // A blocked move takes over too. A touch that becomes a scroll does not.
+        if (type === 'start' || type === 'bump') stopDemo();
         if (type === 'start') {
           view.practice.hidden = true;
           view.hidePrompt();
         } else if (type === 'restart') {
+          stopDemo();
           view.practice.hidden = false;
           view.hideOverlay();
           view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
@@ -176,8 +179,16 @@ class CrossToTheMess extends HTMLElement {
     const renderer = createRenderer(canvas);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
+    let eligible = !this.game && !still && this.getAttribute('demo') !== 'off';
+    let idle = 60;
+    function stopDemo() {
+      eligible = false;
+      demo?.stop();
+      demo = null;
+    }
     if (motion?.addEventListener) on(motion, 'change', event => {
       still = event.matches;
+      if (still) stopDemo();
       draw();
     });
 
@@ -229,8 +240,15 @@ class CrossToTheMess extends HTMLElement {
 
     const loop = startLoop({
       step(dt) {
-        renderer.capture(state);
+        renderer.capture(demo?.state || state);
         game.step(dt);
+        // Give the board a second on screen before fetching an optional walk.
+        if (eligible && --idle === 0) {
+          import('./demo.js').then(module => {
+            if (eligible) demo = module.startDemo(state, view, prompt, stopDemo);
+          }, () => {});
+        }
+        demo?.step(dt);
         if (finalFrameReached()) loop.stop();
       },
       draw,
@@ -245,6 +263,7 @@ class CrossToTheMess extends HTMLElement {
         (state.mode === 'ready' && state.day < 2) ? 'pan-y' : 'none';
       if (inView && !unbind) unbind = bindBoard(input);
       if (!inView && unbind) {
+        stopDemo();
         unbind();
         unbind = null;
         synth.silence();
@@ -258,13 +277,14 @@ class CrossToTheMess extends HTMLElement {
 
     // Direct repaints and practice turns have no interpolation interval.
     function draw(alpha, elapsed) {
-      const board = practice?.state || state;
+      const board = practice?.state || demo?.state || state;
       // Refresh the camera bounds on HUD changes and direct repaints (e.g. resize).
       if (view.hud(board) || alpha == null || board.banner) renderer.setKeepOut(view.keepOutRects());
       renderer.draw(board, still, alpha, elapsed);
     }
 
     on(view.practice, 'click', async () => {
+      stopDemo();
       const module = await import('./practice.js').catch(() => null);
       if (view.practice.hidden || !view.practice.isConnected) return;
       if (!module) return announcer.handle('toast', [{ id: 'retryPractice' }]);
@@ -328,6 +348,7 @@ class CrossToTheMess extends HTMLElement {
 
     this.game = game;
     this.teardown = () => {
+      stopDemo();
       off();
       this.updateTheme = null;
       observer.disconnect();
