@@ -6,7 +6,7 @@ const CSS = `
 :host{--accent:#6435c9;--accent-text:#fff;display:block;color:#000d;font:15px/1.43 Lato,Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
 .board{position:relative;height:var(--board-height,clamp(360px,calc(100svh - 260px),900px));border-radius:.285rem;overflow:hidden;background:#233d3c;box-shadow:0 2px 10px #2224}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
 .chips{position:absolute;inset:10px 10px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .left{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
@@ -55,6 +55,7 @@ const HTML = `
       <button class="chip mute" type="button" data-el="pause" data-label="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
       <button class="chip mute" type="button" data-el="mute" data-label="mute" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
       <button class="chip mute" type="button" data-el="lang"></button>
+      <span class="chip" data-el="id"></span>
     </div>
     <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score">0</b></span>
@@ -116,7 +117,6 @@ export function createView(root) {
   };
   let lastHud = '';
   let toastTimer = 0;
-  let showing = ''; // the name of the toast's first message
   
   const said = { practice: { id: 'practice' } }; // the message each part shows, to say it again in another language
 
@@ -145,10 +145,14 @@ export function createView(root) {
       // Pausing only works mid-run, so the button is off before the first move,
       // on the game-over card and under the pause card.
       const canPause = !state.practice && state.mode === 'play' && !state.paused;
-      const key = [clock, state.lives, state.score, level.closed, left, canPause].join('|');
+      const card = state.card;
+      const diff = card ? state.player.row - card.row : '';
+      const key = [clock, state.lives, state.score, level.closed, left, canPause, diff].join('|');
       if (key === lastHud) return;
       lastHud = key;
       el.pauseButton.disabled = !canPause;
+      write('id', { id: 'id', mark: card ? (diff ? `${Math.abs(diff)}${diff > 0 ? '↑' : '↓'}` : '*') : '✓' });
+      $('id').classList.toggle('late', Boolean(card));
       $('clock').textContent = clock;
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');

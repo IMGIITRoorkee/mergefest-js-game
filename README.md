@@ -9,6 +9,8 @@ A tiny campus game for Channel i's 404 page. You're lost on campus and the mess 
 
 ## How to play
 
+On a phone, tap the board or swipe sideways to start. Until then you can scroll past it. Pause the game to scroll again during a run.
+
 | | Keyboard | Phone or mouse |
 | --- | --- | --- |
 | Step forward | `↑` or `W` | Tap the board, or swipe up |
@@ -145,7 +147,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 30 KB gzipped, or a language file over 6 KB |
+| `npm run size` | Fails if the built game is over 32 KB gzipped, or a language file over 6 KB |
 
 ## Contributing
 

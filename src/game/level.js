@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, STORM, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS } from '../data/menus.js';
@@ -22,7 +22,7 @@ const MOVING = { road: true, track: true, lawn: true, path: true, ground: true }
 // how fast, where the trees are and where each landmark stands. With `morning`,
 // builds the breakfast run that follows that day's dinner, at the same bhawan.
 export function generateDay(day, seed, morning = false) {
-  const rng = createRng(morning ? morningSeed(day, seed) : (Math.imul(seed >>> 0, 31) + day * 7919) >>> 0);
+  const rng = createRng(morning ? morningSeed(day, seed) : dayKey(day, seed));
   const diff = dayDifficulty(day);
   let dir = rng.next() < 0.5 ? 1 : -1;
 
@@ -97,15 +97,16 @@ function brewStorm(rng) {
 // the same as if events didn't exist. The seed is mixed well first: the
 // generator's first number moves only a little from one day to the next, and
 // events would come in runs.
+const dayKey = (day, seed) => (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) >>> 0;
+
 function nightRng(day, seed) {
-  const h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
-  return createRng(mixSeed(h));
+  return createRng(mixSeed(dayKey(day, seed) ^ 0x6e696768));
 }
 
 // A morning has its own random numbers too, for its layout and for what happens
 // in it, so every dinner comes out the same as if there were no mornings.
 export function morningSeed(day, seed) {
-  return mixSeed((Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6d6f726e);
+  return mixSeed(dayKey(day, seed) ^ 0x6d6f726e);
 }
 
 export function mixSeed(h) {
@@ -305,23 +306,55 @@ export function isPuddle(lane, col) {
   return !!(lane && lane.puddles && lane.puddles.includes(col));
 }
 
-// True if trees, landmarks and puddles leave some way from the start to the
-// mess. Nobody can stop on a puddle, so a step onto one ends a tile further on.
-export function hasRoute(lanes) {
-  const seen = new Set([`${START.col},${START.row}`]);
-  const queue = [[START.col, START.row]];
-  while (queue.length) {
-    const [c, r] = queue.shift();
-    if (r === 0) return true;
+// Shortest step count from `from` to any tile matching `goal(c, r)`, or -1.
+// Nobody can stop on a puddle, so a step onto one ends a tile further on.
+function bfsDistances(lanes, startPos, toTop) {
+  const dist = [];
+  dist[startPos] = 0;
+  const queue = [startPos];
+  for (let i = 0; i < queue.length; i++) {
+    const pos = queue[i];
+    const r = (pos / COLS) | 0;
+    const c = pos % COLS;
+    const d = dist[pos];
+    if (toTop && r === 0) return d;
     for (const [dc, dr] of SIDES) {
-      const slide = isPuddle(lanes[r + dr], c + dc) ? 2 : 1;
-      const nc = c + dc * slide;
-      const nr = r + dr * slide;
-      const key = `${nc},${nr}`;
-      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(key) || isBlocked(lanes[nr], nc)) continue;
-      seen.add(key);
-      queue.push([nc, nr]);
+      const s = isPuddle(lanes[r + dr], c + dc) ? 2 : 1;
+      const nc = c + dc * s;
+      const nr = r + dr * s;
+      const idx = nr * COLS + nc;
+      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || dist[idx] >= 0 || isBlocked(lanes[nr], nc)) continue;
+      dist[idx] = d + 1;
+      queue.push(idx);
     }
   }
-  return false;
+  return toTop ? -1 : dist;
+}
+
+const START_POS = START.row * COLS + START.col;
+
+export function hasRoute(lanes) {
+  return bfsDistances(lanes, START_POS, true) >= 0;
+}
+
+// Picks the nearest safe, puddle-free grass tile for a stolen ID card where
+// start -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
+export function dropCard(lanes, hitCol, hitRow, timeLeft) {
+  const fromStart = bfsDistances(lanes, START_POS);
+  const picks = [];
+  for (let r = 1; r < ROWS - 1; r++) {
+    if (lanes[r].type !== 'grass') continue;
+    for (let c = 0; c < COLS; c++) {
+      if (fromStart[r * COLS + c] >= 0) {
+        picks.push([c, r, Math.abs(r - hitRow) * COLS + Math.abs(c - hitCol)]);
+      }
+    }
+  }
+  picks.sort((a, b) => a[2] - b[2]);
+  for (const [col, row] of picks) {
+    const pos = row * COLS + col;
+    const d2 = bfsDistances(lanes, pos, true);
+    if (d2 >= 0 && (fromStart[pos] + d2) * HOLD_STEP * 1.5 + HURT_TIME <= timeLeft) return { col, row };
+  }
+  return null;
 }
