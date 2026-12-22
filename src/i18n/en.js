@@ -6,6 +6,11 @@
 //            message called 'blank.value', its words go in instead: {place}
 //            with 'lhc' becomes the text of 'place.lhc'
 //   [...]    one line is picked at random
+export const runWords = {
+  topRuns: 'Top 5 runs',
+  runEntry: '{score} pts · Day {day} · {date}',
+};
+
 export const practiceWords = {
   direction: '{side}',
   late: 'Mess closed. Head to the canteen.',

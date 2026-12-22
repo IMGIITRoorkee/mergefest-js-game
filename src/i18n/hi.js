@@ -7,6 +7,8 @@
 //   of line 3 there: the same joke, not the same words.
 // - Names of bhawans and buildings, MGCL and digits stay as they are.
 export default {
+  topRuns: 'सर्वश्रेष्ठ 5 खेल',
+  runEntry: '{score} अंक · दिन {day} · {date}',
   practice: 'स्क्रीन रीडर के साथ अभ्यास',
   retryPractice: 'अभ्यास लोड नहीं हुआ।',
   direction: '{side}',

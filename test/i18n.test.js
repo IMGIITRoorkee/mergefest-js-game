@@ -13,11 +13,11 @@ import { phrase } from '../src/ui/announcer.js';
 import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
 import { MENUS, CANTEEN } from '../src/data/menus.js';
-import english, { practiceWords } from '../src/i18n/en.js';
+import english, { practiceWords, runWords } from '../src/i18n/en.js';
 import hi from '../src/i18n/hi.js';
 import { addWords, setLang, t } from '../src/i18n/t.js';
 
-const en = { ...english, ...practiceWords };
+const en = { ...english, ...practiceWords, ...runWords };
 
 // Plays the same clumsy runs every time, and returns everything they say: the
 // toasts, the end of a run, the banner, the words that float up, and what
