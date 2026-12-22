@@ -367,7 +367,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     student.rush = noRush();
     addFx('bonk', p.col + 0.5, p.row + 0.5);
     if (drop) {
-      state.card = drop;
+      student.card = drop;
       emit('card', drop);
     }
     emit('hit', kind);
