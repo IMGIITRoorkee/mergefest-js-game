@@ -1,15 +1,36 @@
 import en from './en.js';
 
+// Only English is in the main bundle. Other languages are files of their own in
+// src/lang/, loaded by src/index.js when someone wants one.
+const words = { en };
+export let lang = 'en'; // shared by every game on the page
+
+const placements = {};
+export let placeText;
+export function addWords(code, list, place) {
+  placements[code] = place;
+  words[code] = list;
+}
+
+// False if that language hasn't loaded yet.
+export function setLang(code) {
+  if (words[code]) lang = code;
+  placeText = placements[lang];
+  return lang === code;
+}
+
+const find = (id) => words[lang][id] ?? en[id]; // a missing message is said in English
+
 // The words for a message: { id, ...values }, or a list of them, which become
 // sentences one after another. The rules in src/game/ send messages and never
 // see the words.
 //
 // `roll`, from 0 to 1, picks the line when a message has several. It's drawn
-// by the rules, so the same seed gives the same line.
+// by the rules, so the same seed gives the same line in every language.
 export function t(message) {
   if (Array.isArray(message)) return message.map((m) => t(m)).join(' ');
   const { id, roll } = message;
-  const words = en[id] ?? id;
-  const line = Array.isArray(words) ? words[Math.floor(roll * words.length)] : words;
-  return line.replace(/{(\w+)}/g, (_, blank) => en[`${blank}.${message[blank]}`] ?? message[blank]);
+  const found = find(id) ?? id;
+  const line = Array.isArray(found) ? found[Math.floor(roll * found.length)] : found;
+  return line.replace(/{(\w+)}/g, (_, blank) => find(`${blank}.${message[blank]}`) ?? message[blank]);
 }

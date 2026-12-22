@@ -1,4 +1,4 @@
-import { box, circle, ellipse, glow, line } from './shapes.js';
+import { box, circle, ellipse, glow, line, oval } from './shapes.js';
 import { COLS, HOP_TIME, STORM, dayDifficulty } from '../game/config.js';
 import { KINDS } from '../game/kinds.js';
 import { SPEED_RANGE, isBlocked } from '../game/level.js';
@@ -12,11 +12,7 @@ export function drawPuddle(ctx, t) {
   ellipse(ctx, 0.04, 0.03, 0.34, 0.18, '#456894');
   ellipse(ctx, -0.15, -0.09, 0.14, 0.045, 'rgba(225,240,255,0.65)');
   const k = t % 1;
-  ctx.strokeStyle = `rgba(225,240,255,${0.5 * (1 - k)})`;
-  ctx.lineWidth = 0.02;
-  ctx.beginPath();
-  ctx.ellipse(0.1, 0.05, 0.05 + 0.16 * k, 0.03 + 0.08 * k, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  oval(ctx, 0.1, 0.05, 0.05 + 0.16 * k, 0.03 + 0.08 * k, `rgba(225,240,255,${0.5 * (1 - k)})`, 0.02);
 }
 
 // Rain over the whole view, in pixels. The drops are spread by their number,
@@ -94,14 +90,15 @@ export function lampsAt(lane) {
 // tiles: everything that can hit you, snacks, headlights and the floodlights
 // at LBS. The renderer adds the student. A storm has puddles too, and its
 // street lamps still work (`lamps`).
-export function litSpots(lanes, rows, lamps) {
+export function litSpots(lanes, rows, lamps, entityX = (e) => e.x) {
   const spots = [];
   for (const r of rows) {
     const lane = lanes[r];
     const y = r + 0.5;
     for (const e of lane.ents || []) {
-      spots.push([e.x + e.len / 2, y, e.len / 2 + 0.5, 0.7]);
-      if (hasHeadlight(lane)) spots.push([(lane.dir > 0 ? e.x + e.len : e.x) + lane.dir * 0.7, y, 1, 0.6]);
+      const x = entityX(e);
+      spots.push([x + e.len / 2, y, e.len / 2 + 0.5, 0.7]);
+      if (hasHeadlight(lane)) spots.push([x + (lane.dir > 0 ? e.len : 0) + lane.dir * 0.7, y, 1, 0.6]);
     }
     for (const s of lane.snacks || []) spots.push([s.col + 0.5, y, 0.7, 0.7]);
     for (const c of lane.puddles || []) spots.push([c + 0.5, y, 0.7, 0.5]);

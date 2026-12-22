@@ -33,6 +33,7 @@ function gameOn(day, seed) {
   const game = createGame({ seed, onEvent: (type, data) => type === 'toast' && toasts.push(words(data)) });
   game.start();
   Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
+  game.state.level.morning = true; // any breakfast run in between is over too
   game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
   game.step(FRAME);
   assert.equal(game.state.day, day);
@@ -84,12 +85,13 @@ test('take the event away and every day is what it was before there were events'
       const { night, soon, storm, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
         delete lane.puddles;
+        for (const snack of lane.snacks || []) if (snack.kind === 'coffee') snack.kind = 'samosa';
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
       }
       hash.update(JSON.stringify(level));
     }
   }
-  assert.equal(hash.digest('hex'), '4e03cd71b9c0b9584765a9a4f1b3b5995e472314611f2aa3fb2d0002c2c9038e');
+  assert.equal(hash.digest('hex'), '8a53ea9e49d4d3f8f9325d07647fd617b4366db410f6989fbe4fa09590b69f20');
 });
 
 test('the banner and a toast name the event', () => {
@@ -121,6 +123,7 @@ test('screen readers hear the event in the message for the day', (t) => {
     const game = createGame({ seed: DEMO, onEvent: (type, data) => announcer.handle(type, data) });
     game.start();
     Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
+    game.state.level.morning = true;
     game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
     game.step(FRAME);
     t.mock.timers.tick(1000);

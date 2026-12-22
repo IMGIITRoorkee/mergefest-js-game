@@ -9,6 +9,7 @@ class FakeSurface extends EventTarget {
   constructor() {
     super();
     this.activeElement = null;
+    this.style = { touchAction: 'none' };
   }
 
   getRootNode() {
@@ -319,6 +320,28 @@ function touchSetup(t, extra) {
   }
   return setup(t, extra);
 }
+
+test('a scrollable board ignores vertical drags and resting fingers but accepts a tap or sideways start', (t) => {
+  const { log, surface } = touchSetup(t);
+  surface.style.touchAction = 'pan-y';
+  for (const clientY of [40, 160]) {
+    pointer(surface, 'pointerdown');
+    pointer(surface, 'pointermove', { clientY });
+    pointer(surface, 'pointerup');
+  }
+  pointer(surface, 'pointerdown');
+  t.mock.timers.tick(500);
+  pointer(surface, 'pointerup');
+  pointer(surface, 'pointerdown');
+  pointer(surface, 'pointerup', { clientY: 40 });
+  assert.deepEqual(log, []);
+
+  pointer(surface, 'pointerdown');
+  pointer(surface, 'pointerup');
+  pointer(surface, 'pointerdown');
+  pointer(surface, 'pointerup', { clientX: 160 });
+  assert.deepEqual(log, [['move', 0, -1], ['move', 1, 0]]);
+});
 
 test('a tap is one step forward and nothing is held', (t) => {
   const { log, surface } = touchSetup(t);

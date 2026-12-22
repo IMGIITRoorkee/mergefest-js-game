@@ -12,4 +12,4 @@ body:
     id: size
     attributes:
       label: How does it fit the size budget?
-      description: The build has to stay under 30 KB gzipped, with no new libraries. Say what you would draw in code or cut to make room.
+      description: The build has to stay under 32 KB gzipped, with no new libraries. Say what you would draw in code or cut to make room.

@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startLoop } from '../src/engine/loop.js';
-import { COUNTDOWN, START } from '../src/game/config.js';
+import { COLS, COUNTDOWN, HOP_TIME, START, WIN_PAUSE } from '../src/game/config.js';
+import { createGame } from '../src/game/game.js';
+import { KINDS } from '../src/game/kinds.js';
+import { SPAN } from '../src/game/level.js';
+import { createRenderer } from '../src/render.js';
 
 function fakeFrames(t) {
   const frames = new Map();
@@ -55,16 +59,82 @@ test('stopping during a step draws the final state without queuing another frame
       steps++;
       loop.stop();
     },
-    draw: () => draws.push(steps),
+    draw: (alpha) => draws.push([steps, alpha]),
   });
   frame(10);
   frame(110);
-  assert.deepEqual(draws, [0, 1]);
+  assert.deepEqual(draws, [[0, 0], [1, 1]]);
   assert.equal(frame(130), 0);
   loop.start();
   frame(500);
-  assert.deepEqual(draws, [0, 1, 1]);
+  assert.deepEqual(draws, [[0, 0], [1, 1], [1, 0]]);
   loop.stop();
+});
+
+test('traffic and the student draw between ticks at 60, 90 and 120 Hz, including a lane wrap', (t) => {
+  const frame = fakeFrames(t);
+  const tile = 40;
+  const road = START.row - 2;
+  const drawn = new Map();
+  const ctx = new Proxy({
+    translate(x, y) {
+      if (!drawn.has(y)) drawn.set(y, []);
+      drawn.get(y).push(x / tile);
+    },
+  }, {
+    get: (target, key) => target[key] ?? (() => ({ addColorStop() {}, width: 10 })),
+  });
+  t.mock.method(Math, 'random', () => 0.5);
+  globalThis.window = {};
+  globalThis.document = { fonts: { status: 'loading' } };
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  const xAt = (row) => drawn.get((row + 0.5) * tile) ?? [];
+
+  for (const hz of [60, 90, 120]) {
+    const game = createGame({ seed: 40 });
+    const { state } = game;
+    const { len } = KINDS.cycle;
+    const left = -Math.max(...Object.values(KINDS).map((kind) => kind.len));
+    state.level.lanes[road] = {
+      type: 'road', kind: 'cycle', dir: 1, speed: 3,
+      ents: [
+        { x: 5, len, phase: 0 },
+        { x: left + SPAN - 0.01, len, phase: 0 },
+        { x: left + 0.01, len, phase: 0, dir: -1 },
+      ],
+    };
+    const renderer = createRenderer({ getContext: () => ctx });
+    // The first move shows a banner. Supply the theme for this DOM-free fixture.
+    renderer.setAccent('#6435c9');
+    renderer.resize({ width: COLS * tile, height: 240, dpr: 1 });
+    const loop = startLoop({
+      step(dt) {
+        renderer.capture(state);
+        game.step(dt);
+      },
+      draw: (alpha, elapsed) => renderer.draw(state, false, alpha, elapsed),
+    });
+    frame(0);
+    game.move(1, 0);
+    frame(1000 / hz);
+    let playerX = START.col + 0.5;
+    for (let i = Math.floor(hz / 60) + 1; i / hz < HOP_TIME; i++) {
+      const time = i / hz;
+      drawn.clear();
+      frame(time * 1000);
+
+      const [car] = xAt(road);
+      assert.equal(xAt(road).length, 1, `${hz} Hz: wrapping cars stay outside the board`);
+      assert.ok(Math.abs(car - (5 + len / 2 + 3 * (time - 1 / 60))) < 1e-9, `${hz} Hz: steady traffic speed`);
+      const [student] = xAt(START.row);
+      assert.ok(student > playerX && student < START.col + 1.5, `${hz} Hz: student advances each frame`);
+      playerX = student;
+    }
+    loop.stop();
+  }
 });
 
 // Importing index.js registers the element once. Each test mounts a fresh board.
@@ -82,7 +152,9 @@ async function mountBoard(t, daily = false) {
     root.activeElement = canvas;
   };
   canvas.children = [];
-  canvas.classList = { add() {}, remove() {}, toggle() {} };
+  canvas.dataset = {};
+  canvas.style = {};
+  canvas.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
   globalThis.HTMLElement = class {
@@ -111,13 +183,11 @@ async function mountBoard(t, daily = false) {
   await import('../src/index.js');
   const board = new Board();
   const elements = new Map();
-  if (daily) {
-    board.getAttribute = name => name === 'daily' ? '' : null;
-    for (const key of ['result', 'overlay-btn', 'copy']) {
-      elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {} }));
-    }
+  if (daily) board.getAttribute = name => name === 'daily' ? '' : null;
+  for (const key of ['result', 'overlay-btn', 'copy', 'overlay-text', 'overlay-title', 'overlay']) {
+    elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {}, textContent: '', hidden: true }));
   }
-  board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas };
+  board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas, querySelectorAll: () => [] };
   board.connectedCallback();
   return { board, canvas, frame, intersect };
 }
@@ -163,6 +233,36 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   board.disconnectedCallback();
 });
 
+test('the game-over card shows the campus seed and updates it after Run again', async (t) => {
+  const { board } = await mountBoard(t);
+  const { state } = board.game;
+  const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
+  const lose = () => {
+    board.game.move(1, 0);
+    assert.equal(state.mode, 'play');
+    state.lives = 1;
+    state.level.lanes[state.player.fromRow] = {
+      type: 'road', kind: 'cycle', dir: 1, speed: 0,
+      ents: [{ x: state.player.fromCol, len: 1, phase: 0 }],
+    };
+    board.game.step(1 / 60);
+    assert.equal(state.mode, 'over');
+  };
+
+  const firstSeed = state.level.seed;
+  assert.equal(firstSeed, 40);
+  lose();
+  assert.match(get('overlay-text').textContent, /Campus #40\./);
+
+  get('overlay-btn').dispatchEvent(new Event('click'));
+  assert.equal(state.mode, 'ready');
+  const secondSeed = state.level.seed;
+  assert.notEqual(secondSeed, firstSeed);
+  lose();
+  assert.match(get('overlay-text').textContent, new RegExp(`Campus #${secondSeed}\\.`));
+  board.disconnectedCallback();
+});
+
 function press(code) {
   const key = new Event('keydown', { cancelable: true });
   key.code = code;
@@ -177,6 +277,38 @@ function countDown(frame, from) {
   for (const end = now + (COUNTDOWN + 0.1) * 1000; now <= end; now += 20) frame(now);
   return now;
 }
+
+test('the board takes over swipes only during a run and releases them on pause and restart', async (t) => {
+  const { board, canvas, intersect } = await mountBoard(t);
+  intersect(true);
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.game.move(1, 0);
+  assert.equal(canvas.style.touchAction, 'none');
+  board.game.pause();
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.game.resume();
+  assert.equal(canvas.style.touchAction, 'none');
+  board.game.restart();
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.disconnectedCallback();
+});
+
+test('the board keeps swipes through dinner and the start of day two', async (t) => {
+  const { board, canvas, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  board.game.start();
+  state.player.row = 1;
+  board.game.move(0, -1);
+  assert.equal(state.mode, 'won');
+  assert.equal(canvas.style.touchAction, 'none');
+
+  for (let i = 0; i <= WIN_PAUSE * 60; i++) board.game.step(1 / 60);
+  assert.equal(state.day, 2);
+  assert.equal(state.mode, 'ready');
+  assert.equal(canvas.style.touchAction, 'none');
+  board.disconnectedCallback();
+});
 
 test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
   const { board, canvas, frame, intersect } = await mountBoard(t);

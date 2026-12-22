@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, timeText, rushMeter } from '../src/game/game.js';
-import { COLS, ROWS, LIVES, START, WIN_PAUSE, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
+import { COLS, ROWS, LIVES, START, WIN_PAUSE, HURT_TIME, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import en from '../src/i18n/en.js';
 import { t } from '../src/i18n/t.js';
@@ -26,6 +26,27 @@ test('the first move starts the game', () => {
   game.move(0, -1);
   assert.equal(game.state.mode, 'play');
   assert.equal(game.state.player.row, ROWS - 2);
+});
+
+test('the first step of the first run shows the day banner, and the day is announced once', () => {
+  const days = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => type === 'day' && days.push(data) });
+  emptyBoard(game);
+  assert.equal(game.state.banner, null);
+
+  game.move(0, -1);
+  run(game, 0.1);
+  assert.equal(t(game.state.banner.says), `Day 1: ${game.state.level.bhawan} mess`);
+  assert.equal(days.length, 1);
+
+  // Like "Run again": a restart shows it straight away, and the first step
+  // after it doesn't show or announce it a second time.
+  game.restart();
+  const shown = game.state.banner;
+  assert.equal(days.length, 2);
+  game.move(0, -1);
+  assert.equal(game.state.banner, shown);
+  assert.equal(days.length, 2);
 });
 
 test('a tree blocks the way', () => {
@@ -617,8 +638,13 @@ test('a rush ends the moment its time runs out, not on the next step', () => {
   assert.equal(game.state.rush.streak, 0);
 });
 
-test('cold coffee protects a rush until its effect expires', () => {
-  const game = snackGame('coffee');
+test('cold coffee protects a rush through breakfast hops until its effect expires', () => {
+  const game = createGame({ seed: 5, day: 3 });
+  Object.assign(game.state, { mode: 'won', wait: 0 });
+  game.step(1 / 60);
+  assert.equal(game.state.level.morning, true);
+  emptyBoard(game);
+  game.state.level.lanes[ROWS - 2] = { type: 'grass', trees: [], blocks: [], tufts: [], snacks: [{ col: START.col, kind: 'coffee' }] };
   game.state.rush = { streak: 5, mult: 2, at: 0 };
   game.start();
   game.move(0, -1);
@@ -627,7 +653,10 @@ test('cold coffee protects a rush until its effect expires', () => {
   run(game, RUSH_GAP + 0.2);
   assert.equal(game.state.rush.mult, 2);
   assert.equal(rushMeter(game.state.rush, game.state.clock).coffee > 0, true);
-  run(game, SNACKS.coffee.seconds);
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(rushMeter(game.state.rush, game.state.clock).coffee > 0, true, 'an interpolated hop keeps the original coffee deadline');
+  run(game, game.state.rush.at + RUSH_GAP - game.state.clock + 0.1);
   assert.equal(game.state.rush.mult, 1, 'rush ends once the coffee effect and gap have both passed');
 });
 
@@ -645,14 +674,19 @@ test('cold coffee does not preserve a rush that did not exist when it was collec
 
 test('a hit ends a rush while cold coffee is active', () => {
   const game = snackGame('coffee');
-  game.state.rush = { streak: 5, mult: 2, at: 10 - RUSH_GAP };
-  const row = game.state.player.row - 1;
-  game.state.level.lanes[row] = { type: 'road', kind: 'cycle', dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0, look: 0 }], tufts: [] };
+  game.state.rush = { streak: 5, mult: 2, at: 0 };
   game.start();
   game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(rushMeter(game.state.rush, game.state.clock).coffee > 0, true);
+  const row = game.state.player.row - 1;
+  game.state.level.lanes[row] = { type: 'path', kind: 'monkey', dir: 1, speed: 0, ents: [{ x: START.col, len: 0.8, phase: 0 }], tufts: [] };
+  game.move(0, -1);
   run(game, 0.2);
+  assert.ok(game.state.card, 'the monkey still steals the card');
+  assert.equal(game.state.lives, LIVES - 1);
   assert.equal(game.state.rush.mult, 1);
-  assert.ok(game.state.rush.at <= game.state.clock);
+  assert.equal(game.state.rush.streak, 0);
 });
 
 test('a hit ends a rush straight away', () => {
@@ -795,4 +829,116 @@ test('every day starts with an event, the first one and a new run too', () => {
   ]);
   game.restart();
   assert.deepEqual(of('day').at(-1), { day: 1, bhawan: game.state.level.bhawan, closesAt: CLOSES_IN.early, sooner: false });
+});
+
+test('a monkey steals the ID card, stepping on it picks it up, and without it the mess sends you to the canteen', () => {
+  const { game, of } = listen(7);
+  emptyBoard(game);
+  const pathRow = game.state.level.lanes.findIndex((l) => l.type === 'path');
+  for (let i = 0; i < START.row - pathRow; i++) {
+    game.move(0, -1);
+    run(game, 0.2);
+  }
+  const lane = game.state.level.lanes[pathRow];
+  Object.assign(lane, { kind: 'monkey', dir: 1, speed: 0, ents: [{ x: START.col, len: 0.8, phase: 0 }] });
+  game.step(1 / 60);
+
+  assert.equal(game.state.lives, LIVES - 1);
+  assert.ok(game.state.card, 'card was dropped');
+  assert.equal(of('card').length, 1);
+
+  // Wait out hurt time, then walk to the dropped card and pick it up.
+  run(game, HURT_TIME + 0.1);
+  emptyBoard(game);
+  for (const l of game.state.level.lanes) if (l.blocks) l.blocks = [];
+  const { col, row } = game.state.card;
+  for (let i = 0; i < COLS && game.state.player.col !== col; i++) {
+    game.move(Math.sign(col - game.state.player.col), 0);
+    run(game, 0.2);
+  }
+  for (let i = 0; i < ROWS && game.state.player.row !== row; i++) {
+    game.move(0, Math.sign(row - game.state.player.row));
+    run(game, 0.2);
+  }
+  assert.equal(game.state.card, null, 'card picked up');
+  assert.equal(of('card').at(-1), null);
+});
+
+test('arriving at the mess without the ID card falls back to the canteen, unless already closed', () => {
+  const { game } = listen(7);
+  emptyBoard(game);
+  game.state.card = { col: 1, row: 10 };
+  walkToTheTop(game);
+  assert.equal(game.state.meal.place, 'canteen');
+  assert.equal(game.state.meal.noId, true);
+
+  // If the mess already closed, the reason is 'late' (closing comes first).
+  const late = listen(7).game;
+  emptyBoard(late);
+  late.state.card = { col: 1, row: 10 };
+  late.state.level.closed = true;
+  walkToTheTop(late);
+  assert.equal(late.state.meal.place, 'canteen');
+  assert.equal(late.state.meal.noId, undefined);
+});
+
+test('second monkey, closed mess, too little time, and non-monkey hits do not steal; new day and restart restore card', () => {
+  const { game } = listen(7);
+  const clearAll = () => {
+    emptyBoard(game);
+    for (const l of game.state.level.lanes) if (l.blocks) l.blocks = [];
+  };
+  clearAll();
+  const pathRow = game.state.level.lanes.findIndex((l) => l.type === 'path');
+  const hitByMonkey = () => {
+    const lane = game.state.level.lanes[pathRow];
+    for (let i = 0; i < ROWS && game.state.player.row > pathRow; i++) {
+      game.move(0, -1);
+      run(game, 0.2);
+    }
+    Object.assign(lane, { kind: 'monkey', dir: 1, speed: 0, ents: [{ x: game.state.player.col, len: 0.8, phase: 0 }] });
+    game.step(1 / 60);
+    run(game, HURT_TIME + 0.1);
+    clearAll();
+  };
+
+  // First hit steals card; second hit with card already gone keeps existing drop.
+  hitByMonkey();
+  const first = { ...game.state.card };
+  assert.ok(first);
+  hitByMonkey();
+  assert.deepEqual(game.state.card, first);
+
+  // Next day restores the card.
+  walkToTheTop(game);
+  run(game, WIN_PAUSE + 0.2);
+  assert.equal(game.state.card, null);
+
+  // Too little time left: monkey does not steal.
+  clearAll();
+  game.move(0, -1);
+  game.state.clock = game.state.level.closesAt - 0.5;
+  hitByMonkey();
+  assert.equal(game.state.card, null);
+
+  // Restart restores the card even if it was missing.
+  game.state.card = { col: 2, row: 6 };
+  game.restart();
+  assert.equal(game.state.card, null);
+});
+
+test('ID card drop is deterministic for the same seed and moves', () => {
+  const play = () => {
+    const { game } = listen(19);
+    emptyBoard(game);
+    const pathRow = game.state.level.lanes.findIndex((l) => l.type === 'path');
+    for (let i = 0; i < START.row - pathRow; i++) {
+      game.move(0, -1);
+      run(game, 0.2);
+    }
+    Object.assign(game.state.level.lanes[pathRow], { kind: 'monkey', dir: 1, speed: 0, ents: [{ x: START.col, len: 0.8, phase: 0 }] });
+    game.step(1 / 60);
+    return game.state.card;
+  };
+  assert.deepEqual(play(), play());
 });
