@@ -128,6 +128,7 @@ export default {
   reached: 'सफ़र दिन {day} तक चला, {score} पॉइंट के साथ।',
   best: 'बेस्ट: {best}।',
   newBest: 'नया बेस्ट!',
+  campus: 'कैंपस #{seed}।',
   again: 'फिर से दौड़ो',
   stopped: 'खेल रुका है',
   stoppedText: 'मेस की घड़ी भी रुकी है।',

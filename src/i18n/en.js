@@ -137,6 +137,7 @@ export default {
   reached: 'You reached day {day} with {score} points.',
   best: 'Best: {best}.',
   newBest: 'New best!',
+  campus: 'Campus #{seed}.',
   again: 'Run again',
   stopped: 'Paused',
   stoppedText: 'The mess clock is paused too.',
