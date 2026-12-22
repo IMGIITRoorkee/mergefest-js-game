@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startLoop } from '../src/engine/loop.js';
-import { COLS, COUNTDOWN, HOP_TIME, START } from '../src/game/config.js';
+import { COLS, COUNTDOWN, HOP_TIME, START, WIN_PAUSE } from '../src/game/config.js';
 import { createGame } from '../src/game/game.js';
 import { KINDS } from '../src/game/kinds.js';
 import { SPAN } from '../src/game/level.js';
@@ -153,6 +153,7 @@ async function mountBoard(t, daily = false) {
   };
   canvas.children = [];
   canvas.dataset = {};
+  canvas.style = {};
   canvas.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
@@ -182,11 +183,9 @@ async function mountBoard(t, daily = false) {
   await import('../src/index.js');
   const board = new Board();
   const elements = new Map();
-  if (daily) {
-    board.getAttribute = name => name === 'daily' ? '' : null;
-    for (const key of ['result', 'overlay-btn', 'copy']) {
-      elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {} }));
-    }
+  if (daily) board.getAttribute = name => name === 'daily' ? '' : null;
+  for (const key of ['result', 'overlay-btn', 'copy', 'overlay-text', 'overlay-title', 'overlay']) {
+    elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {}, textContent: '', hidden: true }));
   }
   board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas, querySelectorAll: () => [] };
   board.connectedCallback();
@@ -234,6 +233,36 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   board.disconnectedCallback();
 });
 
+test('the game-over card shows the campus seed and updates it after Run again', async (t) => {
+  const { board } = await mountBoard(t);
+  const { state } = board.game;
+  const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
+  const lose = () => {
+    board.game.move(1, 0);
+    assert.equal(state.mode, 'play');
+    state.lives = 1;
+    state.level.lanes[state.player.fromRow] = {
+      type: 'road', kind: 'cycle', dir: 1, speed: 0,
+      ents: [{ x: state.player.fromCol, len: 1, phase: 0 }],
+    };
+    board.game.step(1 / 60);
+    assert.equal(state.mode, 'over');
+  };
+
+  const firstSeed = state.level.seed;
+  assert.equal(firstSeed, 40);
+  lose();
+  assert.match(get('overlay-text').textContent, /Campus #40\./);
+
+  get('overlay-btn').dispatchEvent(new Event('click'));
+  assert.equal(state.mode, 'ready');
+  const secondSeed = state.level.seed;
+  assert.notEqual(secondSeed, firstSeed);
+  lose();
+  assert.match(get('overlay-text').textContent, new RegExp(`Campus #${secondSeed}\\.`));
+  board.disconnectedCallback();
+});
+
 function press(code) {
   const key = new Event('keydown', { cancelable: true });
   key.code = code;
@@ -248,6 +277,38 @@ function countDown(frame, from) {
   for (const end = now + (COUNTDOWN + 0.1) * 1000; now <= end; now += 20) frame(now);
   return now;
 }
+
+test('the board takes over swipes only during a run and releases them on pause and restart', async (t) => {
+  const { board, canvas, intersect } = await mountBoard(t);
+  intersect(true);
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.game.move(1, 0);
+  assert.equal(canvas.style.touchAction, 'none');
+  board.game.pause();
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.game.resume();
+  assert.equal(canvas.style.touchAction, 'none');
+  board.game.restart();
+  assert.equal(canvas.style.touchAction, 'pan-y');
+  board.disconnectedCallback();
+});
+
+test('the board keeps swipes through dinner and the start of day two', async (t) => {
+  const { board, canvas, intersect } = await mountBoard(t);
+  const { state } = board.game;
+  intersect(true);
+  board.game.start();
+  state.player.row = 1;
+  board.game.move(0, -1);
+  assert.equal(state.mode, 'won');
+  assert.equal(canvas.style.touchAction, 'none');
+
+  for (let i = 0; i <= WIN_PAUSE * 60; i++) board.game.step(1 / 60);
+  assert.equal(state.day, 2);
+  assert.equal(state.mode, 'ready');
+  assert.equal(canvas.style.touchAction, 'none');
+  board.disconnectedCallback();
+});
 
 test('scrolling off screen prevents moves and queued input until the board returns', async (t) => {
   const { board, canvas, frame, intersect } = await mountBoard(t);

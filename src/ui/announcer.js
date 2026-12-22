@@ -1,4 +1,4 @@
-import { COUNTDOWN } from '../game/config.js';
+import { COUNTDOWN, START } from '../game/config.js';
 import { t } from '../i18n/t.js';
 
 // What screen readers hear. They queue polite messages and read them one by
@@ -123,7 +123,8 @@ export function phrase(type, data) {
   if (type === 'resume') return t({ id: 'say.resume' });
   if (type === 'soon') return t({ id: 'say.soon', seconds: data });
   if (type === 'snack') return snackPhrase(data);
-  if (type === 'arrive') return t({ id: `say.${data.place}`, menu: data.menu });
+  if (type === 'arrive') return t(data.noId ? [{ id: 'noId' }, { id: 'say.canteen', menu: data.menu }] : { id: `say.${data.place}`, menu: data.menu });
+  if (type === 'card') return t({ id: data ? 'say.cardLost' : 'cardFound', dir: data && cardDir(data) });
   if (type === 'day') {
     const says = ['say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
     return t(says.filter(Boolean).map((id) => ({ ...data, id })));
@@ -134,4 +135,9 @@ export function phrase(type, data) {
 function snackPhrase(got) {
   const gave = ['points', 'seconds', 'lives'].filter((what) => got[what]);
   return t([got.kind, ...gave].map((what) => ({ ...got, id: `say.${what}` })));
+}
+
+function cardDir({ col, row }) {
+  const dc = col - START.col;
+  return t({ id: 'dir.up', n: START.row - row }) + (dc ? `, ${t({ id: dc < 0 ? 'dir.left' : 'dir.right', n: Math.abs(dc) })}` : '');
 }

@@ -1,4 +1,4 @@
-import { FONT, circle, ellipse, box, heart, line, oval, ring, shape, write, writeOutlined } from './shapes.js';
+import { FONT, circle, ellipse, rect, box, heart, line, oval, ring, shape, write, writeOutlined } from './shapes.js';
 import { drawStudent } from './student.js';
 import { themeTextColor } from '../ui/theme.js';
 import { t } from '../i18n/t.js';
@@ -45,6 +45,10 @@ export function drawSnack(ctx, kind, t) {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+  } else if (kind === 'card') {
+    box(ctx, -0.18, -0.12, 0.36, 0.24, 0.03, '#fff');
+    rect(ctx, -0.18, -0.12, 0.36, 0.06, '#5b7fae');
+    rect(ctx, -0.13, -0.03, 0.09, 0.1, '#c9c2b4');
   } else {
     // A spare life: a heart.
     const beat = 1 + Math.max(0, Math.sin(t * 6)) * 0.08;

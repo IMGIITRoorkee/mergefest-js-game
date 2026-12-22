@@ -1,4 +1,4 @@
-import { lang } from '../i18n/t.js';
+import { placeText } from '../i18n/t.js';
 
 // Small drawing helpers. Sprites draw in tile units: one tile is 1 x 1.
 
@@ -78,19 +78,10 @@ export function heart(ctx, fill) {
   ctx.fill();
 }
 
-// Where fillText and strokeText should put `text`, so that it looks centred on y
-// and is aligned on x. The browser does that well for English. In Hindi:
-// - Safari 26 draws centred text half its width too far right, so it's always
-//   drawn from its left edge.
-// - The marks above the letters make it look too high, so it goes halfway to the
-//   middle of everything drawn, marks and all.
 function place(ctx, text, x, y, align) {
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
-  if (lang === 'en') return [x, y];
-  ctx.textAlign = 'left';
-  const { width, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(text);
-  return [x - width * { left: 0, center: 0.5, right: 1 }[align], y + (up - down) / 4];
+  return placeText ? placeText(ctx, text, x, y, align) : [x, y];
 }
 
 // Words on one line, with their middle at y, in the font set on `ctx`.

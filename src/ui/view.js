@@ -6,7 +6,7 @@ const CSS = `
 :host{--accent:#6435c9;--accent-text:#fff;display:block;color:#000d;font:15px/1.43 Lato,Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
 .board{position:relative;height:var(--board-height,clamp(360px,calc(100svh - 260px),900px));border-radius:.285rem;overflow:hidden;background:#233d3c;box-shadow:0 2px 10px #2224}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
 .chips{position:absolute;inset:10px 10px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .left{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
@@ -27,7 +27,8 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .lives i.on{background:#fff;box-shadow:0 0 0 2px var(--accent)}
 .toast{position:absolute;left:50%;top:96px;width:max-content;max-width:95%;margin:0;padding:.7em 1em;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;font-size:14px;text-align:center;pointer-events:none;opacity:0;transform:translateX(-50%);transition:opacity .2s}
 .toast.on{opacity:1}
-.live{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.practice{position:absolute;z-index:1;top:45%;left:10%}
+.practice:not(:focus),.live{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:#0009}
 .result{white-space:pre-line}
 .count{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font:900 clamp(72px,24vmin,160px)/1 Lato,Arial,sans-serif;text-shadow:0 2px 8px #000;pointer-events:none}
@@ -46,6 +47,7 @@ h2{margin:0;line-height:1.2}
 
 const HTML = `
 <div class="board">
+  <button type="button" class="btn practice" data-el="practice"></button>
   <canvas data-el="canvas" tabindex="0" role="img" data-label="board"></canvas>
   <div class="chips">
     <div class="left">
@@ -53,6 +55,7 @@ const HTML = `
       <button class="chip mute" type="button" data-el="pause" data-label="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
       <button class="chip mute" type="button" data-el="mute" data-label="mute" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
       <button class="chip mute" type="button" data-el="lang"></button>
+      <span class="chip" data-el="id"></span>
     </div>
     <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score">0</b></span>
@@ -103,6 +106,8 @@ export function createView(root) {
   const copy = $('copy');
   const result = $('result');
   const el = {
+    practice: $('practice'),
+    live: $('live'),
     canvas: $('canvas'),
     muteButton: $('mute'),
     pauseButton: $('pause'),
@@ -111,9 +116,8 @@ export function createView(root) {
   };
   let lastHud = '';
   let toastTimer = 0;
-  let showing = ''; // the name of the toast's first message
   
-  const said = {}; // the message each part shows, to say it again in another language
+  const said = { practice: { id: 'practice' } }; // the message each part shows, to say it again in another language
 
   function write(name, message) {
     said[name] = message;
@@ -153,11 +157,15 @@ export function createView(root) {
       const left = Math.max(0, Math.ceil(level.closesAt - state.clock));
       // Pausing only works mid-run, so the button is off before the first move,
       // on the game-over card and under the pause card.
-      const canPause = state.mode === 'play' && !state.paused;
-      const key = [clock, state.lives, state.score, level.closed, left, canPause].join('|');
+      const canPause = !state.practice && state.mode === 'play' && !state.paused;
+      const card = state.card;
+      const diff = card ? state.player.row - card.row : '';
+      const key = [clock, state.lives, state.score, level.closed, left, canPause, diff].join('|');
       if (key === lastHud) return;
       lastHud = key;
       el.pauseButton.disabled = !canPause;
+      write('id', { id: 'id', mark: card ? (diff ? `${Math.abs(diff)}${diff > 0 ? '↑' : '↓'}` : '*') : '✓' });
+      $('id').classList.toggle('late', Boolean(card));
       $('clock').textContent = clock;
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');

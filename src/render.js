@@ -155,7 +155,7 @@ export function createRenderer(canvas) {
     if (dinner) {
       for (const r of keepOut) ty = Math.min(ty, -(r.y + r.h + 6) / T);
     }
-    if (dinner || cam.player !== p) {
+    if (state.practice || dinner || cam.player !== p) {
       cam.player = p; // A new day, respawn or resize starts a fresh view.
       cam.x = tx;
       cam.y = ty;
@@ -329,6 +329,9 @@ export function createRenderer(canvas) {
     }
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, W, H);
+
+    // Draw dropped ID card above dark, rain, and fog layers so it stays visible.
+    if (state.card) inTiles(ctx, T, state.card.col + 0.5 - ox, state.card.row + 0.5 - oy, () => drawSnack(ctx, 'card', still ? 0 : now));
 
     if (state.banner) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';

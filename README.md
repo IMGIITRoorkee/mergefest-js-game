@@ -9,6 +9,8 @@ A tiny campus game for Channel i's 404 page. You're lost on campus and the mess 
 
 ## How to play
 
+On a phone, tap the board or swipe sideways to start. Until then you can scroll past it. Pause the game to scroll again during a run.
+
 | | Keyboard | Phone or mouse |
 | --- | --- | --- |
 | Step forward | `↑` or `W` | Tap the board, or swipe up |
@@ -55,12 +57,20 @@ Build it once:
 npm run build
 ```
 
-Copy `dist/cross-to-the-mess.js` and the `dist/lang/` folder next to it to the site, and add two lines to its 404 page:
+Copy the contents of `dist/` together, including `practice.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
 <script src="/cross-to-the-mess.js"></script>
 ```
+
+The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
+Serve it as JavaScript next to the game. When hosting on another origin, allow cross-origin
+module requests. Deploy both files from the same build because they share minified property names.
+
+Tab to the practice button and press Enter. Arrows move and Space waits one turn (0.2 seconds).
+Shift + Arrow checks a direction. I gives status, R repeats, H lists keys and Q returns to the
+practice button. Tab leaves the board. The clock stops between turns and the best score stays unchanged.
 
 If your site uses a Content Security Policy, allow the game script to load from your site.
 Language files load as ordinary scripts from `lang/`, next to the game script. If you serve
@@ -132,7 +142,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 30 KB gzipped, or a language file over 6 KB |
+| `npm run size` | Fails if the built game is over 32 KB gzipped, or a language file over 6 KB |
 
 ## Contributing
 

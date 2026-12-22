@@ -13,9 +13,11 @@ import { phrase } from '../src/ui/announcer.js';
 import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
 import { MENUS, CANTEEN } from '../src/data/menus.js';
-import en from '../src/i18n/en.js';
+import english, { practiceWords } from '../src/i18n/en.js';
 import hi from '../src/i18n/hi.js';
 import { addWords, setLang, t } from '../src/i18n/t.js';
+
+const en = { ...english, ...practiceWords };
 
 // Plays the same clumsy runs every time, and returns everything they say: the
 // toasts, the end of a run, the banner, the words that float up, and what
@@ -63,7 +65,7 @@ test('English reads exactly as it did before the words moved out of the rules', 
   for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), '10183f739d08dcafe1cf81259061322c34ca4fddf24c749cd11d336e358ea7c6');
+  assert.equal(createHash('sha256').update(all).digest('hex'), 'e71a2a5a43e2262ff6e11e3015904e6f74e3688328e32b93cd32d702649d9446');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {

@@ -6,7 +6,43 @@
 //            message called 'blank.value', its words go in instead: {place}
 //            with 'lhc' becomes the text of 'place.lhc'
 //   [...]    one line is picked at random
+export const practiceWords = {
+  direction: '{side}',
+  late: 'Mess closed. Head to the canteen.',
+  intro: 'Day 1. Start at LHC. Arrows move, Space waits, I for status, H for help, Q to exit.',
+  help: 'Arrows move, Space waits. Shift plus arrow checks a step. I for status, R repeats, Q exits. Tab leaves the board.',
+  location: '{place}. Column {col}, row {row}.',
+  position: '{place}. Column {col}. Dinner {row} rows north.',
+  remaining: 'Lives left, {lives}. {seconds} seconds to closing.',
+  protection: 'Protected turns remaining, {turns}.',
+  crash: 'Hit by {kind}.',
+  finish: 'Practice over. Q to exit.',
+  'place.tree': 'Tree',
+  'place.edge': 'Edge',
+  obstruction: '{place} blocked.',
+  'side.0': 'North.',
+  'side.1': 'East.',
+  'side.2': 'West.',
+  'side.3': 'South.',
+  'side.4': 'Here.',
+  'kind.rickshaw': 'e-rickshaw',
+  'kind.buggy': 'e-buggy',
+  'kind.jogger': 'jogger',
+  'kind.cycle': 'cycle',
+  'kind.monkey': 'monkey',
+  'kind.dog': 'dog',
+  'dir.1': 'left',
+  'dir.-1': 'right',
+  incoming: '{kind} from the {dir}, {turns} turns away.',
+  danger: '{kind} from the {dir} hits this turn.',
+  clear: 'Clear.',
+  road: 'Road.',
+  safeStep: 'Safe this turn.',
+};
+
 export default {
+  practice: 'Practice with a screen reader',
+  retryPractice: 'Could not load practice.',
   // What the game says when something goes wrong, by what hit the student (see
   // src/game/kinds.js).
   'hit.cycle': [
@@ -53,10 +89,10 @@ export default {
     'Knocked over by someone training for the inter-bhawan run.',
   ],
   'hit.monkey': [
-    'A monkey ran off with your ID card.',
     'A monkey took your chips and your dignity.',
     'A monkey grabbed your phone. It is on the MGCL roof now.',
   ],
+  'hit.monkeyCard': 'A monkey took your ID.',
   'hit.crowd': [
     'Swept away by the Thomso crowd.',
     'You walked into a group dancing to the soundcheck.',
@@ -101,6 +137,7 @@ export default {
   reached: 'You reached day {day} with {score} points.',
   best: 'Best: {best}.',
   newBest: 'New best!',
+  campus: 'Campus #{seed}.',
   again: 'Run again',
   stopped: 'Paused',
   stoppedText: 'The mess clock is paused too.',
@@ -130,6 +167,8 @@ export default {
   chai: 'Chai! More time',
   chaiLate: 'Chai!',
   life: '+1 life',
+  cardFound: 'ID!',
+  noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.
   dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
@@ -143,7 +182,7 @@ export default {
   // Shown until the first move of a run. The board has the keys after a restart.
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
   'start.keys': 'Press an arrow key to start running',
-  'start.touch': 'Swipe or tap to start running',
+  'start.touch': 'Tap or swipe sideways',
 
   // Parts of campus, for screen readers, and landmarks, as on their signs.
   'place.mess': 'Mess',
@@ -193,6 +232,11 @@ export default {
   'say.lives': '{lives} lives.',
   'say.mess': 'Mess reached. Dinner: {menu}.',
   'say.canteen': 'Canteen reached. Dinner: {menu}.',
+  'say.cardLost': 'ID {dir}.',
+  id: 'ID {mark}',
+  'dir.up': '{n} up',
+  'dir.left': '{n} left',
+  'dir.right': '{n} right',
   'say.day': 'Day {day}. {bhawan} mess.',
   'say.closes': '{closesAt} seconds.',
   'say.closesSooner': 'Now only {closesAt} seconds.',
