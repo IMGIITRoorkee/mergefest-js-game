@@ -235,15 +235,15 @@ class CrossToTheMess extends HTMLElement {
     function syncLoop() {
       const inView = !practice && visible && !document.hidden;
       // Browsers decide who owns a swipe before pointerdown.
-      const { mode, paused, day } = state;
-      canvas.style.touchAction = paused || mode === 'over' || (mode === 'ready' && day < 2) ? 'pan-y' : 'none';
+      canvas.style.touchAction = state.paused || state.mode === 'over' ||
+        (state.mode === 'ready' && state.day < 2) ? 'pan-y' : 'none';
       if (inView && !unbind) unbind = bindBoard(input);
       if (!inView && unbind) {
         unbind();
         unbind = null;
         synth.silence();
       }
-      if (inView && !paused && !finalFrameReached()) loop.start();
+      if (inView && !state.paused && !finalFrameReached()) loop.start();
       else {
         loop.stop();
         renderer.capture(state);

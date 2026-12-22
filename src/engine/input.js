@@ -35,19 +35,23 @@ export function listeners() {
 }
 
 export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
-  // The direction keys that are down, oldest first. Keys are kept by their
+  // The direction keys that are down, newest first. Keys are kept by their
   // code, so ArrowUp and W together are two keys that mean the same way.
-  const down = [];
-  let walking = ''; // the way the newest key points, as "dc,dr"; '' if none
+  let down = [];
+  let walking; // the direction as "dc,dr", or undefined when no key is held
+
+  function forget(code) {
+    down = down.filter(key => key !== code);
+  }
 
   // Tells the game which way is held, only when that changes. The newest key
   // wins, and when it is let go the one before it takes over again.
   function report() {
-    const move = KEYS[down[down.length - 1]];
-    const now = move ? String(move) : '';
+    const move = KEYS[down[0]];
+    const now = move?.join();
     if (now === walking) return;
     walking = now;
-    if (move) onHold(move[0], move[1]);
+    if (move) onHold(...move);
     else onHold(null);
   }
 
@@ -68,11 +72,9 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
       e.preventDefault();
       if (e.repeat) return;
 
-      const was = down.indexOf(e.code);
-      if (was >= 0) down.splice(was, 1); // its keyup was missed: a fresh press
-
-      down.push(e.code);
-      onMove(move[0], move[1]);
+      forget(e.code); // a fresh press after a missed keyup
+      down.unshift(e.code);
+      onMove(...move);
       report();
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       onPause();
@@ -82,9 +84,7 @@ export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
   // A key is let go whatever else is going on: with a modifier down, or
   // while typing somewhere else, so it can never stay stuck.
   function onKeyUp(e) {
-    const was = down.indexOf(e.code);
-    if (was < 0) return;
-    down.splice(was, 1);
+    forget(e.code);
     report();
   }
 
