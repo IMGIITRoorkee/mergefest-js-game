@@ -638,6 +638,57 @@ test('a rush ends the moment its time runs out, not on the next step', () => {
   assert.equal(game.state.rush.streak, 0);
 });
 
+test('cold coffee protects a rush through breakfast hops until its effect expires', () => {
+  const game = createGame({ seed: 5, day: 3 });
+  Object.assign(game.state, { mode: 'won', wait: 0 });
+  game.step(1 / 60);
+  assert.equal(game.state.level.morning, true);
+  emptyBoard(game);
+  game.state.level.lanes[ROWS - 2] = { type: 'grass', trees: [], blocks: [], tufts: [], snacks: [{ col: START.col, kind: 'coffee' }] };
+  game.state.rush = { streak: 5, mult: 2, at: 0 };
+  game.start();
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(game.state.rush.at + RUSH_GAP, game.state.clock + SNACKS.coffee.seconds);
+  run(game, RUSH_GAP + 0.2);
+  assert.equal(game.state.rush.mult, 2);
+  assert.equal(rushMeter(game.state.rush, game.state.clock).coffee > 0, true);
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(rushMeter(game.state.rush, game.state.clock).coffee > 0, true, 'an interpolated hop keeps the original coffee deadline');
+  run(game, game.state.rush.at + RUSH_GAP - game.state.clock + 0.1);
+  assert.equal(game.state.rush.mult, 1, 'rush ends once the coffee effect and gap have both passed');
+});
+
+test('cold coffee does not preserve a rush that did not exist when it was collected', () => {
+  const game = snackGame('coffee');
+  game.state.furthest = START.row - 1;
+  game.start();
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(game.state.rush.streak, 0);
+  run(game, RUSH_GAP + 0.1);
+  assert.equal(game.state.rush.streak, 0, 'waiting does not start a rush');
+  assert.equal(rushMeter(game.state.rush, game.state.clock), null);
+});
+
+test('a hit ends a rush while cold coffee is active', () => {
+  const game = snackGame('coffee');
+  game.state.rush = { streak: 5, mult: 2, at: 0 };
+  game.start();
+  game.move(0, -1);
+  stepFrames(game, 7);
+  assert.equal(rushMeter(game.state.rush, game.state.clock).coffee > 0, true);
+  const row = game.state.player.row - 1;
+  game.state.level.lanes[row] = { type: 'path', kind: 'monkey', dir: 1, speed: 0, ents: [{ x: START.col, len: 0.8, phase: 0 }], tufts: [] };
+  game.move(0, -1);
+  run(game, 0.2);
+  assert.ok(game.state.card, 'the monkey still steals the card');
+  assert.equal(game.state.lives, LIVES - 1);
+  assert.equal(game.state.rush.mult, 1);
+  assert.equal(game.state.rush.streak, 0);
+});
+
 test('a hit ends a rush straight away', () => {
   const game = rushGame(5);
   const row = game.state.player.row - 1;

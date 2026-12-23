@@ -167,7 +167,7 @@ test('snacks lie on open grass or LBS field, never under a tree or building', ()
         assert.ok(lane.type === 'grass' || lane.type === 'field');
         assert.ok(r > 0 && r < ROWS - 1);
         assert.ok(!isBlocked(lane, s.col));
-        assert.ok(['samosa', 'chai', 'life'].includes(s.kind));
+        assert.ok(['samosa', 'chai', 'coffee', 'life'].includes(s.kind));
       }
     });
   }
