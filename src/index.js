@@ -137,7 +137,6 @@ class CrossToTheMess extends HTMLElement {
           if (run.date) crossings.push(data);
           view.hideToast();
           if (data.noId) view.toast([{ id: 'noId' }]);
-          renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
           view.toast(data);
         } else if (type === 'pause') {
@@ -260,8 +259,8 @@ class CrossToTheMess extends HTMLElement {
     // Direct repaints and practice turns have no interpolation interval.
     function draw(alpha, elapsed) {
       const board = practice?.state || state;
-      view.hud(board);
-      if (alpha == null ? board.meal : board.banner) renderer.setKeepOut(view.keepOutRects());
+      // Refresh the camera bounds on HUD changes and direct repaints (e.g. resize).
+      if (view.hud(board) || alpha == null || board.banner) renderer.setKeepOut(view.keepOutRects());
       renderer.draw(board, still, alpha, elapsed);
     }
 
