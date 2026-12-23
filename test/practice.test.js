@@ -91,3 +91,14 @@ test('arrival ends practice on day one even after closing', () => {
     assert.deepEqual(state, done);
   }
 });
+
+test('a monkey takes the ID card in a run but never in practice', () => {
+  for (const practice of [false, true]) {
+    const { state, turn } = start();
+    state.practice = practice;
+    Object.assign(state.level.lanes[START.row], { kind: 'monkey', dir: 1, speed: 0, ents: [{ x: START.col, len: 1, phase: 0 }] });
+    turn(0, 0);
+    assert.equal(state.lives, 2);
+    assert.equal(state.card === null, practice);
+  }
+});

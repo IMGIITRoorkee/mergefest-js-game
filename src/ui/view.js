@@ -6,7 +6,7 @@ const CSS = `
 :host{--accent:#6435c9;--accent-text:#fff;display:block;color:#000d;font:15px/1.43 Lato,Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
 .board{position:relative;height:var(--board-height,clamp(360px,calc(100svh - 260px),900px));border-radius:.285rem;overflow:hidden;background:#233d3c;box-shadow:0 2px 10px #2224}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;outline:none}
 .chips{position:absolute;inset:10px 10px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .left{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
@@ -36,7 +36,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .count.b{animation:pb .9s ease-out both}
 @keyframes pa{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
 @keyframes pb{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
-.card{max-width:320px;padding:1.25rem 1.5rem;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
+.card{max-width:320px;padding:10px 16px;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
 h2{margin:0;line-height:1.2}
 .card p{margin:.6em 0}
 .btn{min-height:44px;padding:0 12px;margin:3px;border-radius:.285rem;background:var(--accent);color:var(--accent-text);font-weight:700}
@@ -55,6 +55,7 @@ const HTML = `
       <button class="chip mute" type="button" data-el="pause" data-label="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
       <button class="chip mute" type="button" data-el="mute" data-label="mute" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
       <button class="chip mute" type="button" data-el="lang"></button>
+      <span class="chip" data-el="id"></span>
     </div>
     <div class="side">
       <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score"></b></span>
@@ -67,6 +68,7 @@ const HTML = `
   <div class="overlay" data-el="overlay" hidden>
     <div class="card">
       <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
+      <div data-el="runs"></div>
       <p class="result" data-el="result" hidden></p>
       <button class="btn" type="button" data-el="copy" hidden></button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
@@ -115,7 +117,6 @@ export function createView(root) {
   };
   let lastHud = '';
   let toastTimer = 0;
-  let showing = ''; // the name of the toast's first message
   
   const said = { practice: { id: 'practice' } }; // the message each part shows, to say it again in another language
 
@@ -131,24 +132,10 @@ export function createView(root) {
 
   return {
     ...el,
-    result(text, announcer) {
-      result.hidden = copy.hidden = false;
+    $, write, t,
+    result(text) {
+      result.hidden = false;
       result.textContent = text;
-      write('copy', { id: 'copy' });
-      copy.onclick = async function send() {
-        let copied = false;
-        try {
-          await navigator.clipboard.writeText(text);
-          copied = true;
-        } catch {
-          // Insecure contexts and denied permission both need manual copy.
-        }
-        if (copy.onclick !== send) return;
-        if (!copied) window.getSelection()?.selectAllChildren(result);
-        const message = [{ id: copied ? 'copied' : 'copyFailed' }];
-        write('overlay-text', message);
-        announcer.handle('toast', message);
-      };
     },
 
     hud(state) {
@@ -158,10 +145,14 @@ export function createView(root) {
       // Pausing only works mid-run, so the button is off before the first move,
       // on the game-over card and under the pause card.
       const canPause = !state.practice && state.mode === 'play' && !state.paused;
-      const key = [clock, state.lives, state.score, level.closed, left, canPause].join('|');
+      const card = state.card;
+      const diff = card ? state.player.row - card.row : '';
+      const key = [clock, state.lives, state.score, level.closed, left, canPause, diff].join('|');
       if (key === lastHud) return;
       lastHud = key;
       el.pauseButton.disabled = !canPause;
+      write('id', { id: 'id', mark: card ? (diff ? `${Math.abs(diff)}${diff > 0 ? '↑' : '↓'}` : '*') : '✓' });
+      $('id').classList.toggle('late', Boolean(card));
       $('clock').textContent = clock;
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
@@ -220,6 +211,8 @@ export function createView(root) {
     },
 
     hideOverlay() {
+      this.scores = null;
+      $('runs').textContent = '';
       copy.onclick = null;
       copy.hidden = result.hidden = true;
       $('overlay').hidden = true;
@@ -262,6 +255,7 @@ export function createView(root) {
       root.querySelector('.board').lang = lang; // picks the screen reader's voice
       for (const part of root.querySelectorAll('[data-label]')) label(part, part.dataset.label);
       for (const part in said) write(part, said[part]);
+      this.scores?.(lang);
       $('live').textContent = '';
       lastHud = '';
       el.langButton.lang = code;

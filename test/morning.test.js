@@ -199,7 +199,8 @@ test('nothing that hits you in the morning talks about the night', () => {
       Object.assign(lane, { kind, speed: 0, dir: 1, blocks: [], trees: [], ents: [{ x: 0, len: 15, phase: 0, look: 0 }] });
       game.move(0, -1);
       run(game, 0.2);
-      const hit = toasts.map((news) => news[0]).find(({ id }) => id === `hit.${kind}`);
+      // A monkey may take the ID card instead: 'hit.monkeyCard'.
+      const hit = toasts.map((news) => news[0]).find(({ id }) => id.startsWith(`hit.${kind}`));
       assert.ok(hit, `${kind} never hit`);
       lines.push(t(hit));
     }

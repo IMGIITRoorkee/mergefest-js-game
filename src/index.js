@@ -79,6 +79,7 @@ class CrossToTheMess extends HTMLElement {
     if (this.teardown) return;
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
+    const { canvas } = view;
     const announcer = createAnnouncer(view.announce);
 
     let run = runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now());
@@ -90,7 +91,7 @@ class CrossToTheMess extends HTMLElement {
     view.setMuted(cues.isMuted());
 
     const showResult = () => {
-      if (run.date) view.result(resultText(run.date, state, crossings), announcer);
+      if (run.date) view.result(resultText(run.date, state, crossings));
     };
 
     const { on, off } = listeners();
@@ -98,8 +99,8 @@ class CrossToTheMess extends HTMLElement {
       if (!cues.isMuted()) synth.unlock();
     };
     on(window, 'keydown', unlockAudio);
-    on(view.canvas, 'pointerdown', unlockAudio);
-    on(view.canvas, 'touchstart', unlockAudio, { passive: true });
+    on(canvas, 'pointerdown', unlockAudio);
+    on(canvas, 'touchstart', unlockAudio, { passive: true });
 
     on(view.muteButton, 'click', () => {
       const next = !cues.isMuted();
@@ -135,6 +136,7 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'arrive') {
           if (run.date) crossings.push(data);
           view.hideToast();
+          if (data.noId) view.toast([{ id: 'noId' }]);
           renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
           view.toast(data);
@@ -149,14 +151,20 @@ class CrossToTheMess extends HTMLElement {
             // which browsers need before they play sound again.
             unlockAudio();
             view.hideOverlay();
-            view.canvas.focus();
+            canvas.focus();
           }
           view.count(data);
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
           showResult();
-          view.showOverlay(data.title, [...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }], { id: 'again' });
+          const { score, day } = state;
+          const now = Date.now();
+          // Record the finish even if the player restarts while the card loads.
+          import('./runs.js').then(({ finish }) => {
+            finish(score, day, now, state.mode === 'over' && view, announcer, lang, en);
+          }, () => {});
+          view.showOverlay(data.title, [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...game.state.level, id: 'campus' }], { id: 'again' });
         }
         syncLoop();
       },
@@ -165,8 +173,8 @@ class CrossToTheMess extends HTMLElement {
     const { state } = game;
     on(view.pauseButton, 'click', game.pause);
 
-    const focusGame = () => (practice?.walk || view.canvas).focus();
-    const renderer = createRenderer(view.canvas);
+    const focusGame = () => (practice?.walk || canvas).focus();
+    const renderer = createRenderer(canvas);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
     if (motion?.addEventListener) on(motion, 'change', event => {
@@ -189,13 +197,13 @@ class CrossToTheMess extends HTMLElement {
         this.updateTheme();
       }
     });
-    const unfit = fitCanvas(view.canvas, (size) => {
+    const unfit = fitCanvas(canvas, (size) => {
       renderer.resize(size);
       draw();
     });
 
     const input = {
-      surface: view.canvas,
+      surface: canvas,
       onMove: game.move,
       onHold: game.hold,
       onPause: () => (state.paused ? game.resume() : game.pause()),
@@ -213,7 +221,7 @@ class CrossToTheMess extends HTMLElement {
         crossings.length = 0;
         game.restart(run.date && run.seed);
       } else game.resume();
-      view.canvas.focus();
+      canvas.focus();
     });
 
     function finalFrameReached() {
@@ -233,6 +241,9 @@ class CrossToTheMess extends HTMLElement {
     let unbind;
     function syncLoop() {
       const inView = !practice && visible && !document.hidden;
+      // Browsers decide who owns a swipe before pointerdown.
+      canvas.style.touchAction = state.paused || state.mode === 'over' ||
+        (state.mode === 'ready' && state.day < 2) ? 'pan-y' : 'none';
       if (inView && !unbind) unbind = bindBoard(input);
       if (!inView && unbind) {
         unbind();
@@ -279,7 +290,7 @@ class CrossToTheMess extends HTMLElement {
       if (!visible) game.pause();
       syncLoop();
     }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
-    observer.observe(view.canvas);
+    observer.observe(canvas);
 
     on(document, 'visibilitychange', () => {
       if (document.hidden) {

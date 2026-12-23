@@ -9,6 +9,12 @@
 //   {when}   'am' in a breakfast run and 'pm' at dinner, for what hit the student
 //   {dish}   'Breakfast' or 'Dinner'. Like {when}, it's English already: other
 //            languages add 'dish.' and 'when.' messages
+
+export const runWords = {
+  topRuns: 'Top 5 runs',
+  runEntry: '{score} pts · Day {day} · {date}',
+};
+
 export const practiceWords = {
   direction: '{side}',
   late: 'Mess closed. Head to the canteen.',
@@ -92,10 +98,10 @@ export default {
     'Knocked over by someone training for the inter-bhawan run.',
   ],
   'hit.monkey': [
-    'A monkey ran off with your ID card.',
     'A monkey took your chips and your dignity.',
     'A monkey grabbed your phone. It is on the MGCL roof now.',
   ],
+  'hit.monkeyCard': 'A monkey took your ID.',
   'hit.crowd': [
     'Swept away by the Thomso crowd.',
     'You walked into a group dancing to the soundcheck.',
@@ -140,6 +146,7 @@ export default {
   reached: 'You reached day {day} with {score} points.',
   best: 'Best: {best}.',
   newBest: 'New best!',
+  campus: 'Campus #{seed}.',
   again: 'Run again',
   stopped: 'Paused',
   stoppedText: 'The mess clock is paused too.',
@@ -172,8 +179,11 @@ export default {
   points: '+{points}',
   samosa: 'Samosa! +{points}',
   chai: 'Chai! More time',
+  coffee: 'Cold coffee! Rush protected',
   chaiLate: 'Chai!',
   life: '+1 life',
+  cardFound: 'ID!',
+  noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.
   dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
@@ -187,7 +197,7 @@ export default {
   // Shown until the first move of a run. The board has the keys after a restart.
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
   'start.keys': 'Press an arrow key to start running',
-  'start.touch': 'Swipe or tap to start running',
+  'start.touch': 'Tap or swipe sideways',
 
   // Parts of campus, for screen readers, and landmarks, as on their signs.
   'place.mess': 'Mess',
@@ -231,12 +241,18 @@ export default {
   'say.soon': '{seconds} seconds left.',
   'say.samosa': 'Samosa.',
   'say.chai': 'Chai.',
+  'say.coffee': 'Cold coffee protects your rush.',
   'say.life': 'Extra life.',
   'say.points': '{points} points.',
   'say.seconds': '{seconds} more seconds.',
   'say.lives': '{lives} lives.',
   'say.mess': 'Mess reached. {dish}: {menu}.',
   'say.canteen': 'Canteen reached. {dish}: {menu}.',
+  'say.cardLost': 'ID {dir}.',
+  id: 'ID {mark}',
+  'dir.up': '{n} up',
+  'dir.left': '{n} left',
+  'dir.right': '{n} right',
   'say.day': 'Day {day}. {bhawan} mess.',
   'say.closes': '{closesAt} seconds.',
   'say.closesSooner': 'Now only {closesAt} seconds.',

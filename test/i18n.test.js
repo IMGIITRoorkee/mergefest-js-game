@@ -13,11 +13,11 @@ import { phrase } from '../src/ui/announcer.js';
 import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
 import { MENUS, BREAKFAST, CANTEEN } from '../src/data/menus.js';
-import english, { practiceWords } from '../src/i18n/en.js';
+import english, { practiceWords, runWords } from '../src/i18n/en.js';
 import hi from '../src/i18n/hi.js';
 import { addWords, setLang, t } from '../src/i18n/t.js';
 
-const en = { ...english, ...practiceWords };
+const en = { ...english, ...practiceWords, ...runWords };
 
 // Plays the same clumsy runs every time, and returns everything they say: the
 // toasts, the end of a run, the banner, the words that float up, and what
@@ -62,10 +62,10 @@ test('English reads exactly as it did before the words moved out of the rules', 
   const said = playRuns();
   const all = said.join('\n');
   assert.doesNotMatch(all, /[{}]|undefined|null|NaN/);
-  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.']) {
+  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), 'cfffae2130fd7ea3b3a4a8d558d75711fcfe6ccf13d17267aa36692bbc978202');
+  assert.equal(createHash('sha256').update(all).digest('hex'), '94e05216cf06c532c0a81317f5e4eb2dfb1644d3fb9b6be7c73a9c5b00f6c94b');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {
