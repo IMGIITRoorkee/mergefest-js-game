@@ -1,4 +1,4 @@
-// Builds the game, the optional practice module and a file
+// Builds the game, the practice and game-over modules and a file
 // in dist/lang/ for each language in src/lang/: esbuild puts the modules
 // together, then terser makes the result as small as it can.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,14 +20,14 @@ const squeezeMarkup = {
   },
 };
 
-// Practice shares game state and UI objects with the main bundle.
+// The deferred modules share game state and UI objects with the main bundle.
 const nameCache = {};
 async function bundle(from, to, mangle, format = 'iife') {
   const { outputFiles } = await build({
     entryPoints: [from],
     bundle: true,
     format,
-    external: ['./practice.js'],
+    external: ['./practice.js', './runs.js'],
     target: 'es2020',
     minifySyntax: true,
     write: false,
@@ -54,5 +54,6 @@ const mangle = {
 };
 await bundle('src/index.js', 'dist/cross-to-the-mess.js', mangle);
 await bundle('src/practice.js', 'dist/practice.js', mangle, 'esm');
+await bundle('src/runs.js', 'dist/runs.js', mangle, 'esm');
 // The names in a language file are message names, so they all stay as they are.
 for (const file of readdirSync('src/lang')) await bundle(`src/lang/${file}`, `dist/lang/${file}`, true);

@@ -91,7 +91,7 @@ class CrossToTheMess extends HTMLElement {
     view.setMuted(cues.isMuted());
 
     const showResult = () => {
-      if (run.date) view.result(resultText(run.date, state, crossings), announcer);
+      if (run.date) view.result(resultText(run.date, state, crossings));
     };
 
     const { on, off } = listeners();
@@ -157,6 +157,12 @@ class CrossToTheMess extends HTMLElement {
           view.count(0);
         } else if (type === 'over') {
           showResult();
+          const { score, day } = state;
+          const now = Date.now();
+          // Record the finish even if the player restarts while the card loads.
+          import('./runs.js').then(({ finish }) => {
+            finish(score, day, now, state.mode === 'over' && view, announcer, lang, en);
+          }, () => {});
           view.showOverlay(data.title, [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...game.state.level, id: 'campus' }], { id: 'again' });
         }
         syncLoop();

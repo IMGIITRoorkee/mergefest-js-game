@@ -36,7 +36,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .count.b{animation:pb .9s ease-out both}
 @keyframes pa{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
 @keyframes pb{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
-.card{max-width:320px;padding:1.25rem 1.5rem;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
+.card{max-width:320px;padding:10px 16px;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
 h2{margin:0;line-height:1.2}
 .card p{margin:.6em 0}
 .btn{min-height:44px;padding:0 12px;margin:3px;border-radius:.285rem;background:var(--accent);color:var(--accent-text);font-weight:700}
@@ -68,6 +68,7 @@ const HTML = `
   <div class="overlay" data-el="overlay" hidden>
     <div class="card">
       <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
+      <div data-el="runs"></div>
       <p class="result" data-el="result" hidden></p>
       <button class="btn" type="button" data-el="copy" hidden></button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
@@ -131,24 +132,10 @@ export function createView(root) {
 
   return {
     ...el,
-    result(text, announcer) {
-      result.hidden = copy.hidden = false;
+    $, write, t,
+    result(text) {
+      result.hidden = false;
       result.textContent = text;
-      write('copy', { id: 'copy' });
-      copy.onclick = async function send() {
-        let copied = false;
-        try {
-          await navigator.clipboard.writeText(text);
-          copied = true;
-        } catch {
-          // Insecure contexts and denied permission both need manual copy.
-        }
-        if (copy.onclick !== send) return;
-        if (!copied) window.getSelection()?.selectAllChildren(result);
-        const message = [{ id: copied ? 'copied' : 'copyFailed' }];
-        write('overlay-text', message);
-        announcer.handle('toast', message);
-      };
     },
 
     hud(state) {
@@ -227,6 +214,8 @@ export function createView(root) {
     },
 
     hideOverlay() {
+      this.scores = null;
+      $('runs').textContent = '';
       copy.onclick = null;
       copy.hidden = result.hidden = true;
       $('overlay').hidden = true;
@@ -268,6 +257,7 @@ export function createView(root) {
       root.querySelector('.board').lang = lang; // picks the screen reader's voice
       for (const part of root.querySelectorAll('[data-label]')) label(part, part.dataset.label);
       for (const part in said) write(part, said[part]);
+      this.scores?.(lang);
       $('live').textContent = '';
       lastHud = '';
       el.langButton.lang = code;

@@ -57,7 +57,7 @@ Build it once:
 npm run build
 ```
 
-Copy the contents of `dist/` together, including `practice.js` and the `lang/` folder, and add two lines to the 404 page:
+Copy the contents of `dist/` together, including `runs.js`, `practice.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
@@ -66,7 +66,12 @@ Copy the contents of `dist/` together, including `practice.js` and the `lang/` f
 
 The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
 Serve it as JavaScript next to the game. When hosting on another origin, allow cross-origin
-module requests. Deploy both files from the same build because they share minified property names.
+module requests. Deploy all files from the same build because they share minified property names.
+
+At game over, `runs.js` shows the five highest scores on this device and handles copying daily results.
+Each entry includes the day reached and finish date in India. Newer runs win ties. The previous
+best stays separate because it has no recorded day or date. If storage is blocked, the list lasts
+until the page closes or reloads.
 
 Tab to the practice button and press Enter. Arrows move and Space waits one turn (0.2 seconds).
 Shift + Arrow checks a direction. I gives status, R repeats, H lists keys and Q returns to the

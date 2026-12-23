@@ -45,6 +45,10 @@ export function drawSnack(ctx, kind, t) {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+  } else if (kind === 'coffee') {
+    // A cold cup with a blue sleeve and ice.
+    ellipse(ctx, 0, 0.02, 0.15, 0.16, '#8bd9ee');
+    ellipse(ctx, 0, -0.12, 0.15, 0.045, '#d9f8ff');
   } else if (kind === 'card') {
     box(ctx, -0.18, -0.12, 0.36, 0.24, 0.03, '#fff');
     rect(ctx, -0.18, -0.12, 0.36, 0.06, '#5b7fae');
@@ -176,9 +180,9 @@ export function drawBanner(ctx, W, banner, accent, keepOut = []) {
 // 0 with reduced motion, and everything else stays the same.
 const RUSH_INK = ['#fff', '#fff', '#ffd36b', '#ff9b5e'];
 export function drawRush(ctx, x, y, x0, x1, T, meter, pop) {
-  const { mult, steps, max, left } = meter;
+  const { mult, steps, max, left, coffee = 0 } = meter;
   const size = Math.max(12, Math.min(16, T * 0.34));
-  const label = max ? t({ id: 'rushMax', mult }) : `x${mult}`;
+  const label = `${max ? t({ id: 'rushMax', mult }) : `x${mult}`}${coffee > 0 ? ` ☕${Math.ceil(coffee)}s` : ''}`;
   ctx.save();
   ctx.font = `900 ${size}px ${FONT}`;
   const pip = size * 0.36;

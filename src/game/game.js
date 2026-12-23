@@ -236,7 +236,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (row >= student.furthest) return;
     const rush = student.rush;
     rush.streak = state.clock - rush.at < RUSH_GAP ? rush.streak + 1 : 1;
-    rush.at = state.clock;
+    // A future `at` is the end of an active coffee protection window.
+    rush.at = Math.max(rush.at, state.clock);
     const mult = rush.streak >= 8 ? 3 : rush.streak >= 4 ? 2 : 1;
     if (mult > rush.mult) {
       addFx('text', col + 0.5, row - 0.2, { says: { id: 'rush', mult }, big: true });
@@ -268,6 +269,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
         if (state.level.closesAt - state.clock > SOON) state.level.soon = false;
       }
       if (state.level.closed) id = 'chaiLate';
+    } else if (kind === 'coffee') {
+      if (student.rush.streak) student.rush.at = state.clock + SNACKS.coffee.seconds - RUSH_GAP;
+      got.seconds = SNACKS.coffee.seconds;
     } else if (student.lives < LIVES) {
       student.lives += 1;
       got.lives = student.lives;
@@ -563,9 +567,10 @@ export function playerPosition(p, snap = false) {
 // Nothing for a single step, which is every ordinary walk.
 export function rushMeter(rush, clock) {
   if (rush.streak < 2) return null;
-  const left = Math.max(0, 1 - (clock - rush.at) / RUSH_GAP);
   const steps = rush.mult === 3 ? 4 : rush.streak - (rush.mult === 2 ? 4 : 0);
-  return { mult: rush.mult, steps, max: rush.mult === 3, left };
+  const coffee = rush.at > clock && rush.at + RUSH_GAP - clock;
+  const left = Math.min(1, Math.max(0, 1 - (clock - rush.at) / RUSH_GAP));
+  return { mult: rush.mult, steps, max: rush.mult === 3, left, ...(coffee > 0 && { coffee }) };
 }
 
 // The stopwatch: "0:07", "1:02".

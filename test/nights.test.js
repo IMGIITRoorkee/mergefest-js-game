@@ -85,6 +85,7 @@ test('take the event away and every day is what it was before there were events'
       const { night, soon, storm, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
         delete lane.puddles;
+        for (const snack of lane.snacks || []) if (snack.kind === 'coffee') snack.kind = 'samosa';
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
       }
       hash.update(JSON.stringify(level));

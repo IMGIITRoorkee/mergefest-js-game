@@ -7,6 +7,8 @@
 //   of line 3 there: the same joke, not the same words.
 // - Names of bhawans and buildings, MGCL and digits stay as they are.
 export default {
+  topRuns: 'सर्वश्रेष्ठ 5 खेल',
+  runEntry: '{score} अंक · दिन {day} · {date}',
   practice: 'स्क्रीन रीडर के साथ अभ्यास',
   retryPractice: 'अभ्यास लोड नहीं हुआ।',
   direction: '{side}',
@@ -154,6 +156,7 @@ export default {
   points: '+{points}',
   samosa: 'समोसा! +{points}',
   chai: 'चाय! थोड़ा और समय',
+  coffee: 'ठंडी कॉफ़ी! रफ़्तार जारी',
   chaiLate: 'चाय!',
   life: '+1 जान',
   cardFound: 'ID!',
@@ -224,6 +227,7 @@ export default {
   'say.soon': '{seconds} सेकंड बाक़ी।',
   'say.samosa': 'समोसा।',
   'say.chai': 'चाय।',
+  'say.coffee': 'ठंडी कॉफ़ी। तुम्हारी रफ़्तार जारी।',
   'say.life': 'एक और जान।',
   'say.points': '{points} पॉइंट।',
   'say.seconds': '{seconds} सेकंड और।',

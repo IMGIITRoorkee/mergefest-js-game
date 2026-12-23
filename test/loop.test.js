@@ -157,6 +157,12 @@ async function mountBoard(t, daily = false) {
   canvas.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
+  document.createElement = tag => ({
+    tag, style: {}, children: [],
+    setAttribute(name, value) { this[name] = value; },
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
+  });
   globalThis.HTMLElement = class {
     style = { setProperty() {} };
     getAttribute(name) { return name === 'seed' ? '40' : null; }
@@ -187,6 +193,7 @@ async function mountBoard(t, daily = false) {
   for (const key of ['result', 'overlay-btn', 'copy', 'overlay-text', 'overlay-title', 'overlay']) {
     elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {}, textContent: '', hidden: true }));
   }
+  elements.set('[data-el="runs"]', document.createElement('div'));
   board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas, querySelectorAll: () => [] };
   board.connectedCallback();
   return { board, canvas, frame, intersect };
@@ -252,6 +259,10 @@ test('the game-over card shows the campus seed and updates it after Run again', 
   const firstSeed = state.level.seed;
   assert.equal(firstSeed, 40);
   lose();
+  // Let the lazy game-over card render while the fake document is mounted.
+  await import('../src/runs.js');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(get('runs').children[1].tag, 'ol');
   assert.match(get('overlay-text').textContent, /Campus #40\./);
 
   get('overlay-btn').dispatchEvent(new Event('click'));
