@@ -249,6 +249,7 @@ test('dropCard always picks a reachable, puddle-free grass tile within remaining
       });
     }
   }
+});
 test('study groups do not appear on day 1 and show up on path lanes from day 2', () => {
   for (const seed of SEEDS) {
     for (const lane of generateDay(1, seed).lanes) {

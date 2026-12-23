@@ -103,6 +103,11 @@ export default {
     'You walked into a group dancing to the soundcheck.',
     'The Thomso crowd was going the other way. So are you now.',
   ],
+  'hit.studyGroup': [
+    'Swept into a late-night study group.',
+    'A study group blocked your shortcut.',
+    'Caught in a study group debate.',
+  ],
   back: 'Back to {place}.',
 
   // What shows up when the student walks into a landmark (by its id in
