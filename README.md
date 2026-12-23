@@ -9,6 +9,8 @@ A tiny campus game for Channel i's 404 page. You're lost on campus and the mess 
 
 ## How to play
 
+On a phone, tap the board or swipe sideways to start. Until then you can scroll past it. Pause the game to scroll again during a run.
+
 | | Keyboard | Phone or mouse |
 | --- | --- | --- |
 | Step forward | `↑` or `W` | Tap the board, or swipe up |
@@ -26,6 +28,7 @@ You have three lives. Getting hit costs one, and the run ends when you're out of
 - Pick up snacks on the way: a samosa for points, chai to keep the mess open a few seconds longer, and now and then a spare life.
 - Keep stepping forward without stopping to build a rush: double points after four quick steps, triple after eight. While it lasts, a badge beside the student shows the multiplier, the steps to the next one and the time left before it runs out.
 - Every day is a different bhawan's mess, and the traffic gets 5% faster.
+- After the dinner of every third day there's an extra run to breakfast at the same mess, before the next day starts. The clock, points and lives work as they do at dinner.
 
 ## What it's made of
 
@@ -55,12 +58,25 @@ Build it once:
 npm run build
 ```
 
-Copy `dist/cross-to-the-mess.js` and the `dist/lang/` folder next to it to the site, and add two lines to its 404 page:
+Copy the contents of `dist/` together, including `runs.js`, `practice.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
 <script src="/cross-to-the-mess.js"></script>
 ```
+
+The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
+Serve it as JavaScript next to the game. When hosting on another origin, allow cross-origin
+module requests. Deploy all files from the same build because they share minified property names.
+
+At game over, `runs.js` shows the five highest scores on this device and handles copying daily results.
+Each entry includes the day reached and finish date in India. Newer runs win ties. The previous
+best stays separate because it has no recorded day or date. If storage is blocked, the list lasts
+until the page closes or reloads.
+
+Tab to the practice button and press Enter. Arrows move and Space waits one turn (0.2 seconds).
+Shift + Arrow checks a direction. I gives status, R repeats, H lists keys and Q returns to the
+practice button. Tab leaves the board. The clock stops between turns and the best score stays unchanged.
 
 If your site uses a Content Security Policy, allow the game script to load from your site.
 Language files load as ordinary scripts from `lang/`, next to the game script. If you serve
@@ -132,7 +148,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 30 KB gzipped, or a language file over 6 KB |
+| `npm run size` | Fails if the built game is over 32 KB gzipped, or a language file over 6 KB |
 
 ## Contributing
 

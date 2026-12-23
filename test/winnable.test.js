@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { availableParallelism } from 'node:os';
 import { isMainThread, Worker, workerData } from 'node:worker_threads';
 import { checkMargin, replayAndVerify, solveDay } from './solver.js';
+import { MORNING_EVERY } from '../src/game/config.js';
 
 const SEEDS = 100;
 const DAYS = 15;
@@ -29,7 +30,7 @@ if (isMainThread) {
     }
   });
 
-  test(`every day 1..${DAYS} survives a single early or late move across ${SEEDS} seeds`, async () => {
+  test(`every day 1..${DAYS}, and every morning, survives a single early or late move across ${SEEDS} seeds`, async () => {
     await Promise.all(Array.from({ length: WORKERS }, async (_, i) => {
       const worker = new Worker(new URL(import.meta.url), { workerData: i });
       const [code] = await once(worker, 'exit');
@@ -41,6 +42,9 @@ if (isMainThread) {
     for (let seed = workerData + 1; seed <= SEEDS; seed += WORKERS) {
       const result = solveDay(day, seed, { verifyMargin: true });
       assert.ok(result.won, `day ${day} seed ${seed}: ${result.failure ?? 'no route'}`);
+      if (day % MORNING_EVERY) continue;
+      const morning = solveDay(day, seed, { verifyMargin: true, morning: true });
+      assert.ok(morning.won, `morning ${day} seed ${seed}: ${morning.failure ?? 'no route'}`);
     }
   }
 }

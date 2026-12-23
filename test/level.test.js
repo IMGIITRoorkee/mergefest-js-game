@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateDay, advanceLanes, hasRoute, isBlocked, hitAt, SPAN } from '../src/game/level.js';
-import { ROWS, COLS, dayDifficulty } from '../src/game/config.js';
+import { generateDay, advanceLanes, hasRoute, isBlocked, isPuddle, hitAt, dropCard, SPAN } from '../src/game/level.js';
+import { ROWS, COLS, START, HOLD_STEP, HURT_TIME, dayDifficulty } from '../src/game/config.js';
 import { createRng } from '../src/engine/rng.js';
 import { KINDS } from '../src/game/kinds.js';
 import { ROUTE } from '../src/data/route.js';
@@ -167,7 +167,7 @@ test('snacks lie on open grass or LBS field, never under a tree or building', ()
         assert.ok(lane.type === 'grass' || lane.type === 'field');
         assert.ok(r > 0 && r < ROWS - 1);
         assert.ok(!isBlocked(lane, s.col));
-        assert.ok(['samosa', 'chai', 'life'].includes(s.kind));
+        assert.ok(['samosa', 'chai', 'coffee', 'life'].includes(s.kind));
       }
     });
   }
@@ -206,4 +206,47 @@ test('isBlocked covers the first and last tile of a landmark, not its neighbours
   assert.equal(isBlocked(lane, 7), false);
   assert.equal(isBlocked(lane, 1), true);
   assert.equal(isBlocked(lane, 0), false);
+});
+
+test('dropCard always picks a reachable, puddle-free grass tile within remaining time across 100 seeds', () => {
+  const seeds100 = Array.from({ length: 100 }, (_, i) => i + 1);
+  for (const seed of seeds100) {
+    for (let day = 1; day <= 15; day++) {
+      const { lanes, closesAt } = generateDay(day, seed);
+      lanes.forEach((lane, r) => {
+        if (lane.kind !== 'monkey') return;
+        const spot = dropCard(lanes, START.col, r, closesAt);
+        if (!spot) return;
+        const target = lanes[spot.row];
+        assert.equal(target.type, 'grass');
+        assert.ok(!isBlocked(target, spot.col));
+        assert.ok(!isPuddle(target, spot.col));
+        // Verify start -> card -> mess is reachable without puddle-sliding onto the card.
+        const bfs = (from, goal) => {
+          const seen = new Map([[`${from.col},${from.row}`, 0]]);
+          const q = [[from.col, from.row]];
+          for (let i = 0; i < q.length; i++) {
+            const [c, row] = q[i];
+            const d = seen.get(`${c},${row}`);
+            if (goal(c, row)) return d;
+            for (const [dc, dr] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
+              const nr0 = row + dr, nc0 = c + dc;
+              if (nr0 < 0 || nr0 >= ROWS || nc0 < 0 || nc0 >= COLS) continue;
+              const s = isPuddle(lanes[nr0], nc0) ? 2 : 1;
+              const nc = c + dc * s, nr = row + dr * s;
+              const key = `${nc},${nr}`;
+              if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(key) || isBlocked(lanes[nr], nc)) continue;
+              seen.set(key, d + 1);
+              q.push([nc, nr]);
+            }
+          }
+          return -1;
+        };
+        const d1 = bfs(START, (c, row) => c === spot.col && row === spot.row);
+        const d2 = bfs(spot, (_c, row) => row === 0);
+        assert.ok(d1 >= 0 && d2 >= 0, `unreachable card on seed ${seed} day ${day}`);
+        assert.ok((d1 + d2) * HOLD_STEP * 1.5 + HURT_TIME <= closesAt, `not enough time on seed ${seed} day ${day}`);
+      });
+    }
+  }
 });

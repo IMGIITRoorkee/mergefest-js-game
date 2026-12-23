@@ -39,6 +39,7 @@ export function createCuePicker({ now = () => Date.now(), muted = false } = {}) 
     else if (type === 'wake') cue = 'bark';
     else if (type === 'hungry') cue = 'closed';
     else if (type === 'snack') cue = data.kind === 'samosa' ? 'crunch' : data.kind === 'chai' ? 'chai' : 'life';
+    else if (type === 'card' && !data) cue = 'life';
     else if (type === 'arrive') cue = data && data.place === 'canteen' ? 'canteenSizzle' : 'messBell';
     else if (type === 'hit') cue = HIT_CUE[data] || 'hit';
 

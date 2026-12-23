@@ -14,8 +14,11 @@ function board(t, reduced) {
   });
   const canvas = { getContext: () => ctx };
   globalThis.document = { createElement: () => canvas };
+  // The first step shows the day banner, which reads --accent from the page.
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
   t.after(() => {
     delete globalThis.document;
+    delete globalThis.getComputedStyle;
   });
 
   const renderer = createRenderer(canvas);

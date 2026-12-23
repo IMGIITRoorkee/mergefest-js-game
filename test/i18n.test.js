@@ -13,9 +13,11 @@ import { phrase } from '../src/ui/announcer.js';
 import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
 import { MENUS, CANTEEN } from '../src/data/menus.js';
-import en from '../src/i18n/en.js';
+import english, { practiceWords, runWords } from '../src/i18n/en.js';
 import hi from '../src/i18n/hi.js';
 import { addWords, setLang, t } from '../src/i18n/t.js';
+
+const en = { ...english, ...practiceWords, ...runWords };
 
 // Plays the same clumsy runs every time, and returns everything they say: the
 // toasts, the end of a run, the banner, the words that float up, and what
@@ -37,6 +39,7 @@ function playRuns() {
     for (let frame = 0; frame < 6000 && state.mode !== 'over'; frame++) {
       if (frame < 4000 && state.lives === 1) state.lives = LIVES - 1; // keep it going for a while
       if (state.day === 2) state.safe = 1; // nothing hits, so some runs see the mess shut sooner on day 3
+      if (state.mode === 'won') state.level.morning = true; // dinners only: test/morning.test.js has the mornings
       if (frame % 9 === 0) {
         const roll = rng.next();
         game.move(...(roll < 0.7 ? [0, -1] : roll < 0.85 ? [1, 0] : [-1, 0]));
@@ -59,10 +62,10 @@ test('English reads exactly as it did before the words moved out of the rules', 
   const said = playRuns();
   const all = said.join('\n');
   assert.doesNotMatch(all, /[{}]|undefined|null|NaN/);
-  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'You went to bed hungry', 'Mess reached', 'Fog has rolled in.']) {
+  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'You went to bed hungry', 'Mess reached', 'Fog has rolled in.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), 'fb8502395b4ddd5f5e7a9469cb01c35293eacfc514cd23440155c0a3448adaa6');
+  assert.equal(createHash('sha256').update(all).digest('hex'), 'f76bfac084606ff195f27f4e35c528b7bada3c1b99032e22ad97dc0ac6b5d201');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {

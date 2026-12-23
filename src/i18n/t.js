@@ -5,13 +5,17 @@ import en from './en.js';
 const words = { en };
 export let lang = 'en'; // shared by every game on the page
 
-export function addWords(code, list) {
+const placements = {};
+export let placeText;
+export function addWords(code, list, place) {
+  placements[code] = place;
   words[code] = list;
 }
 
 // False if that language hasn't loaded yet.
 export function setLang(code) {
   if (words[code]) lang = code;
+  placeText = placements[lang];
   return lang === code;
 }
 
