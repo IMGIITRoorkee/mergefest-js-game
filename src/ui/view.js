@@ -176,6 +176,7 @@ export function createView(root) {
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
       lives.setAttribute('aria-label', t({ id: 'label.lives', lives: state.lives }));
       $('score').textContent = state.score;
+      return true;
     },
 
     // The HUD isn't redrawn while the game is paused, so the pause card turns
@@ -197,6 +198,7 @@ export function createView(root) {
       clearTimeout(toastTimer);
       write('toast', message);
       toast.classList.add('on');
+      lastHud = '';
     },
 
     // Hides the prompt on the first step. Any other toast stays for its time.
@@ -221,6 +223,7 @@ export function createView(root) {
     hideToast() {
       clearTimeout(toastTimer);
       toast.classList.remove('on');
+      lastHud = '';
     },
 
     hideOverlay() {
@@ -229,8 +232,7 @@ export function createView(root) {
       $('overlay').hidden = true;
     },
 
-    // Boxes on the board (px, the same units the canvas draws in) that the day
-    // banner must stay clear of: every chip, plus the toast while it shows.
+    // Boxes the camera and day banner must keep clear of, in board pixels.
     keepOutRects() {
       if (!root.querySelectorAll) return [];
       const box = root.querySelector('.chips');

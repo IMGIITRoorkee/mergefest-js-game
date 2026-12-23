@@ -40,6 +40,7 @@ export function createRenderer(canvas) {
   const vehicles = new Map();
   let accent = null;
   let keepOut = [];
+  let hudBottom = 0;
   let drawDark = null;
   let drawFog = null;
   const previousX = new WeakMap();
@@ -151,10 +152,12 @@ export function createRenderer(canvas) {
     const { x: px, y: py } = student;
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
-    let ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
-    if (dinner) {
-      for (const r of keepOut) ty = Math.min(ty, -(r.y + r.h + 6) / T);
-    }
+    // Follow within the area below the controls, including on short boards.
+    // Shift back to canvas coordinates so row 0 can sit below the HUD.
+    const inset = hudBottom / T;
+    const usable = viewRows - inset;
+    let ty = target(py - usable * FOLLOW, usable, ROWS) - inset;
+    if (dinner) ty = Math.min(ty, -inset);
     if (state.practice || dinner || cam.player !== p) {
       cam.player = p; // A new day, respawn or resize starts a fresh view.
       cam.x = tx;
@@ -163,6 +166,14 @@ export function createRenderer(canvas) {
       const follow = 1 - 0.85 ** (elapsed * 60);
       cam.x = blend(cam.x, tx, follow);
       cam.y = blend(cam.y, ty, follow);
+    }
+    // On a short board the camera can still be catching up when an arrow
+    // appears. Its top is 0.55 tiles above the lane centre. Keep the student
+    // on screen too if there isn't room for both.
+    if (inset && !dinner) {
+      for (const f of state.fx) {
+        if (f.type === 'traffic') cam.y = Math.max(py + 0.5 - viewRows, Math.min(cam.y, f.y - 0.55 - inset));
+      }
     }
     cam.clock = state.clock;
 
@@ -354,6 +365,8 @@ export function createRenderer(canvas) {
     draw,
     setKeepOut(rects) {
       keepOut = rects;
+      hudBottom = 0;
+      for (const r of rects) hudBottom = Math.max(hudBottom, r.y + r.h + 6);
     },
   };
 }
