@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, timeText, rushMeter } from '../src/game/game.js';
+import { createGame, timeText, rushMeter, cgpa } from '../src/game/game.js';
 import { COLS, ROWS, LIVES, START, WIN_PAUSE, HURT_TIME, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import en from '../src/i18n/en.js';
@@ -238,6 +238,15 @@ test('running out of lives ends the run', () => {
   }
   assert.equal(game.state.mode, 'over');
   assert.equal(t(over.title), 'Out of lives');
+  assert.match(t(over.text), /You reached day 1 with 0 points\. CGPA: 4\.0\.$/);
+});
+
+test('the game-over card turns the score into a CGPA, never past 10.0', () => {
+  assert.equal(cgpa(0), '4.0');
+  assert.equal(cgpa(2350), '6.4');
+  assert.equal(cgpa(4000), '8.0');
+  assert.equal(cgpa(6000), '10.0');
+  assert.equal(cgpa(25000), '10.0');
 });
 
 test('a new day waits for the first step', () => {

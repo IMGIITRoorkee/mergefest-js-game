@@ -393,7 +393,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.best = Math.max(state.best, student.score);
     emit('over', {
       title: { id: 'outOfLives' },
-      text: [says, { id: 'reached', day: state.day, score: student.score }],
+      text: [says, { id: 'reached', day: state.day, score: student.score }, { id: 'cgpa', cgpa: cgpa(student.score) }],
       best: state.best,
       newBest,
     });
@@ -577,4 +577,10 @@ export function rushMeter(rush, clock) {
 export function timeText(seconds) {
   const s = Math.floor(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// The score as a CGPA for the game-over card: 4.0 to start, 1 more for every
+// 1000 points, and never past 10.0. Counted in tenths so 2350 gives "6.4".
+export function cgpa(score) {
+  return (Math.min(100, 40 + Math.round(score / 100)) / 10).toFixed(1);
 }

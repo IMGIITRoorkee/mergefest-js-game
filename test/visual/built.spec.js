@@ -122,6 +122,7 @@ test('five runs fit a small phone and restarting clears the highlights', async (
   await expect(top.locator('[aria-current=true]')).toContainText('250 pts');
   const overlay = board.locator('[data-el=overlay]');
   await expect(overlay).toContainText('Best: 900');
+  await expect(overlay).toContainText('CGPA: 4.3.');
   expect(await overlay.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
   await board.locator('[data-el=lang]').dispatchEvent('click');
   await expect(board.getByRole('list', { name: 'सर्वश्रेष्ठ 5 खेल' })).toBeVisible();

@@ -140,6 +140,7 @@ export default {
   // The end of a run.
   outOfLives: 'Out of lives',
   reached: 'You reached day {day} with {score} points.',
+  cgpa: 'CGPA: {cgpa}.',
   best: 'Best: {best}.',
   newBest: 'New best!',
   campus: 'Campus #{seed}.',

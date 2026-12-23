@@ -128,6 +128,7 @@ export default {
 
   outOfLives: 'सारी जानें ख़त्म',
   reached: 'सफ़र दिन {day} तक चला, {score} पॉइंट के साथ।',
+  cgpa: 'CGPA: {cgpa}।',
   best: 'बेस्ट: {best}।',
   newBest: 'नया बेस्ट!',
   campus: 'कैंपस #{seed}।',
