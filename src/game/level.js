@@ -339,9 +339,9 @@ export function hasRoute(lanes) {
 }
 
 // Picks the nearest safe, puddle-free grass tile for a stolen ID card where
-// start -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
-export function dropCard(lanes, hitCol, hitRow, timeLeft) {
-  const fromStart = bfsDistances(lanes, START_POS);
+// start (or the LBS checkpoint) -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
+export function dropCard(lanes, hitCol, hitRow, timeLeft, from = START) {
+  const fromStart = bfsDistances(lanes, from.row * COLS + from.col);
   const picks = [];
   for (let r = 1; r < ROWS - 1; r++) {
     if (lanes[r].type !== 'grass') continue;

@@ -176,6 +176,7 @@ export default {
   chaiLate: 'चाय!',
   life: '+1 जान',
   cardFound: 'ID!',
+  checkpoint: 'चेकपॉइंट!',
   noId: 'ID नहीं, तो एंट्री नहीं।',
 
   dailyResult: 'Cross to the Mess · {date}\nदिन {day} · {score} पॉइंट\n{meals}',

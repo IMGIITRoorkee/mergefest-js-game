@@ -194,6 +194,7 @@ export default {
   chaiLate: 'Chai!',
   life: '+1 life',
   cardFound: 'ID!',
+  checkpoint: 'Checkpoint!',
   noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.
