@@ -15,7 +15,7 @@ if (isMainThread) {
   test('a nominal win can still fail on an early departure, a late one or a late finish', () => {
     for (const [day, seed, route, failure, lastTick] of [
       [1, 2, 'UUUUURUUUUUULLLUURUUUUUULUUUUU', 'move 5 at tick 40, offset -2'],
-      [3, 4, 'UUUULR-UURUURRUURURRRUUUUUUUUUU-ULUU', undefined],
+      [3, 32, 'UUUUULUUUU-U-L-UL-ULUUUUULUU-ULUULLURUULRRUUU', 'move 25 at tick 240, offset 2'],
       // After collecting chai, the mess closes at tick 1140.
       [1, 1, 'UUURUUUUURUUUUUULULLLUUUULUUUUU', 'move 31 at tick 1139, offset 1', 1139],
     ]) {
@@ -26,7 +26,7 @@ if (isMainThread) {
       }));
       if (lastTick !== undefined) moves.at(-1).tick = lastTick;
       assert.ok(replayAndVerify(day, seed, moves).won);
-      assert.equal(checkMargin(day, seed, moves) ?? undefined, failure);
+      assert.equal(checkMargin(day, seed, moves), failure);
     }
   });
 
