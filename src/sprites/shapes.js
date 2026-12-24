@@ -22,11 +22,7 @@ export function ellipse(ctx, x, y, rx, ry, fill) {
 
 // The outline of a circle.
 export function ring(ctx, x, y, r, stroke, width) {
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.stroke();
+  oval(ctx, x, y, r, r, stroke, width);
 }
 
 // The outline of an ellipse.

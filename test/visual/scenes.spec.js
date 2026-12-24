@@ -6,18 +6,22 @@ import { startFixtureServer } from './serve.js';
 const desktop = { width: 720, height: 432 };
 const scenes = [
   { name: 'lecture-hall-blocks', seed: 3, day: 4, row: 24, ticks: 12, landmarks: ['apj', 'gargi', 'mgcl'] },
-  { name: 'main-building', seed: 1, day: 4, row: 15, ticks: 15, landmarks: ['thomason'], kinds: ['cycle'] },
-  { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['monkey', 'scooter', 'jogger'] },
+  { name: 'main-building', seed: 1, day: 2, row: 16, ticks: 6, landmarks: ['thomason'], kinds: ['jogger', 'cycle', 'dog', 'scooter'] },
+  { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['dog', 'studyGroup', 'cycle', 'jogger'] },
   { name: 'thomso-crowd', seed: 6, day: 3, row: 13, ticks: 15, kinds: ['crowd'] },
   { name: 'fog-night', seed: 35982, day: 6, row: 20, ticks: 15, kinds: ['rickshaw', 'delivery'], night: 'fog' },
   { name: 'storm-dark', seed: 12, day: 4, row: 20, ticks: 30, kinds: ['scooter'], night: 'storm' },
   { name: 'storm-flash', seed: 12, day: 4, row: 20, ticks: 66, kinds: ['scooter'], night: 'storm' },
-  { name: 'mixed-rickshaw-lane', seed: 6, day: 4, row: 18, ticks: 16, kinds: ['rickshaw', 'buggy'], bothDirections: true },
+  { name: 'mixed-rickshaw-lane', seed: 6, day: 1, row: 18, ticks: 16, kinds: ['rickshaw', 'buggy'], bothDirections: true },
   { name: 'delivery-rider', seed: 1, day: 3, row: 15, ticks: 12, kinds: ['delivery'] },
+  { name: 'monkey-lane', seed: 1, day: 1, row: 7, ticks: 14, kinds: ['monkey'] },
   { name: 'mess-open', seed: 3, day: 4, row: 1, ticks: 14, kinds: ['dog'], closed: false },
   { name: 'mess-closed', seed: 3, day: 4, row: 1, ticks: 10, moment: 'closed', closed: true },
   { name: 'mess-dinner', seed: 3, day: 4, row: 1, ticks: 50, moment: 'dinner', meal: 'mess' },
   { name: 'knock-down', seed: 40, day: 1, ticks: 7, moment: 'knock-down', knocked: true },
+  { name: 'morning-lecture-halls', seed: 3, day: 3, row: 24, ticks: 12, morning: true, landmarks: ['apj', 'gargi'], kinds: ['cycle', 'rickshaw'] },
+  { name: 'morning-field', seed: 3, day: 3, row: 11, ticks: 15, morning: true, kinds: ['jogger'] },
+  { name: 'morning-breakfast', seed: 1, day: 3, row: 1, ticks: 50, morning: true, moment: 'dinner', meal: 'mess' },
   { name: 'phone-board', seed: 99, day: 4, row: 24, col: 13, ticks: 14, moment: 'phone', size: { width: 390, height: 680 } },
 ];
 
@@ -39,7 +43,7 @@ for (const scene of scenes) {
     for (const landmark of scene.landmarks ?? []) expect(coverage.landmarks).toContain(landmark);
     for (const kind of scene.kinds ?? []) expect(coverage.kinds).toContain(kind);
     if (scene.bothDirections) expect(new Set(coverage.directions)).toEqual(new Set([-1, 1]));
-    for (const property of ['closed', 'meal', 'knocked', 'night']) {
+    for (const property of ['closed', 'meal', 'knocked', 'night', 'morning']) {
       if (property in scene) expect(coverage[property]).toBe(scene[property]);
     }
     if (scene.moment === 'phone') expect(coverage.columns).toBeLessThan(coverage.totalColumns);

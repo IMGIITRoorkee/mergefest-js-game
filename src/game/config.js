@@ -13,15 +13,18 @@ export const COUNTDOWN = 3; // seconds counted down on the board before a paused
 export const HURT_TIME = 0.8; // seconds lying flat after a hit, before going back
 export const RUSH_GAP = 0.45; // forward steps this close together keep a rush going
 export const BUMP_GAP = 2; // the program waits this many seconds before showing another bump toast
-export const GUARD_ODDS = 0.4;
-export const GUARD_SPEED = 1.25;
-export const GUARD_PAUSE = 0.3;
+
+// The lawn guard walks one grass row on some dinner runs. His torch lights the
+// `cone` tiles in front of him. `odds` is how likely he is on a day.
+export const GUARD = { from: 3, odds: 0.4, speed: 1.25, pause: 0.3, cone: 2 }; // tiles per second, seconds at each turn
 
 // Snacks lying on the grass. `odds` is how likely a grass lane is to have one.
 export const SNACKS = {
   odds: 0.45,
   samosa: { points: 50 },
   chai: { seconds: 4 }, // keeps the mess open a little longer
+  coffee: { seconds: 5 }, // keeps a rush alive through a pause
+  coffeeOdds: 0.08,
   life: { points: 100 }, // a spare life, or points when you have all three
 };
 
@@ -40,8 +43,13 @@ export const MORNING_EVERY = 3;
 export const STORM = { gap: [3, 5], thunder: 0.7, fade: 2.4 };
 
 // Points for dinner. In the mess: `mess`, plus `perSecond` for every second
-// to spare. Too late for the mess: the canteen, for `canteen` points.
-export const DINNER = { mess: 100, perSecond: 5, canteen: 30 };
+// to spare.
+export const DINNER = { mess: 100, perSecond: 5 };
+
+// Too late for the mess, dinner at the canteen costs points: `bill`, plus
+// `perSecond` for every second since the mess shut. The canteen shuts
+// `opensFor` seconds after the mess. Miss that too and a life is gone.
+export const CANTEEN = { bill: 40, perSecond: 4, opensFor: 20 };
 
 // How hard a day is. Day 1 is gentle; it gets faster and busier from there.
 export function dayDifficulty(day) {

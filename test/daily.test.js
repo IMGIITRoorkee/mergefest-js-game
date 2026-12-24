@@ -11,6 +11,12 @@ test('the share text pairs the meal order with completed stopwatch times only', 
     'Cross to the Mess · 2026-12-16\nDay 4 · 1,230 pts\n🍛 Mess 0:09\n🍛 Mess 0:11\n🍜 Canteen 0:16');
 });
 
+test('a hungry night is listed, so the nights add up to the days', () => {
+  const nights = [{ place: 'mess', time: 9 }, { place: 'hungry', time: 35 }];
+  assert.equal(resultText('2026-12-16', { day: 3, score: 400 }, nights),
+    'Cross to the Mess · 2026-12-16\nDay 3 · 400 pts\n🍛 Mess 0:09\n🌙 Hungry 0:35');
+});
+
 test('a first-day loss has no invented meals or times', () => {
   assert.equal(resultText('2027-01-01', { day: 1, score: 0 }, []),
     'Cross to the Mess · 2027-01-01\nDay 1 · 0 pts\nNo completed crossings.');

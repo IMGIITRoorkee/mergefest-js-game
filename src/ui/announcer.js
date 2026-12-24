@@ -1,5 +1,6 @@
 import { COUNTDOWN, START } from '../game/config.js';
 import { t } from '../i18n/t.js';
+import { arrival } from './arrival.js';
 
 // What screen readers hear. They queue polite messages and read them one by
 // one, and a message can't be taken back once it's on the page. So messages
@@ -104,9 +105,9 @@ export function createAnnouncer(write) {
       // What a toast is about is in the name of its first message.
       const about = type === 'toast' && data[0].id;
       if (/^hit/.test(about)) sayHit(text);
-      // Walking into a tree or a building is the least important: it's only
-      // read if nothing else is about to be.
-      else if (/^bump/.test(about)) {
+      // Walking into a tree or a building, or a guard close by, is the least
+      // important: it's only read if nothing else is about to be.
+      else if (type === 'guard' || /^bump/.test(about)) {
         if (!hitTimer && (!unwritten || unwritten.type === 'bump')) say('bump', text);
       } else if (hitTimer) hold(type, text);
       else say(type, text);
@@ -117,16 +118,17 @@ export function createAnnouncer(write) {
 
 // The words for an event, or '' if it isn't read out.
 export function phrase(type, data) {
-  if (type === 'toast') return t(data);
+  if (type === 'toast') return t(data.flatMap((m) => (m.back ? [m, { id: 'say.back' }] : m)));
+  if (type === 'guard') return t(data);
   if (type === 'area') return t({ id: `place.${data}` });
   if (type === 'countdown') return data === COUNTDOWN ? t({ id: 'say.countdown', seconds: data }) : '';
   if (type === 'resume') return t({ id: 'say.resume' });
   if (type === 'soon') return t({ id: 'say.soon', seconds: data });
   if (type === 'snack') return snackPhrase(data);
-  if (type === 'arrive') return t(data.noId ? [{ id: 'noId' }, { id: 'say.canteen', menu: data.menu }] : { id: `say.${data.place}`, menu: data.menu });
+  if (type === 'arrive') return t(arrival(data));
   if (type === 'card') return t({ id: data ? 'say.cardLost' : 'cardFound', dir: data && cardDir(data) });
   if (type === 'day') {
-    const says = ['say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
+    const says = [data.hungry, data.hungry && 'say.lives', 'say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
     return t(says.filter(Boolean).map((id) => ({ ...data, id })));
   }
   return '';

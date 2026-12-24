@@ -91,7 +91,7 @@ class CrossToTheMess extends HTMLElement {
     view.setMuted(cues.isMuted());
 
     const showResult = () => {
-      if (run.date) view.result(resultText(run.date, state, crossings), announcer);
+      if (run.date) view.result(resultText(run.date, state, crossings));
     };
 
     const { on, off } = listeners();
@@ -133,11 +133,10 @@ class CrossToTheMess extends HTMLElement {
           view.practice.hidden = false;
           view.hideOverlay();
           view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
-        } else if (type === 'arrive') {
+        } else if (type === 'arrive' || type === 'hungry') {
           if (run.date) crossings.push(data);
           view.hideToast();
           if (data.noId) view.toast([{ id: 'noId' }]);
-          renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
           view.toast(data);
         } else if (type === 'pause') {
@@ -158,6 +157,12 @@ class CrossToTheMess extends HTMLElement {
           view.count(0);
         } else if (type === 'over') {
           showResult();
+          const { score, day } = state;
+          const now = Date.now();
+          // Record the finish even if the player restarts while the card loads.
+          import('./runs.js').then(({ finish }) => {
+            finish(score, day, now, state.mode === 'over' && view, announcer, lang, en);
+          }, () => {});
           view.showOverlay(data.title, [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...game.state.level, id: 'campus' }], { id: 'again' });
         }
         syncLoop();
@@ -254,8 +259,8 @@ class CrossToTheMess extends HTMLElement {
     // Direct repaints and practice turns have no interpolation interval.
     function draw(alpha, elapsed) {
       const board = practice?.state || state;
-      view.hud(board);
-      if (alpha == null ? board.meal : board.banner) renderer.setKeepOut(view.keepOutRects());
+      // Refresh the camera bounds on HUD changes and direct repaints (e.g. resize).
+      if (view.hud(board) || alpha == null || board.banner) renderer.setKeepOut(view.keepOutRects());
       renderer.draw(board, still, alpha, elapsed);
     }
 
@@ -332,8 +337,8 @@ class CrossToTheMess extends HTMLElement {
       unbind?.();
       unfit();
       announcer.stop();
-      view.destroy();
-      synth.suspend();
+      view.hideToast();
+      synth.close();
     };
   }
 

@@ -6,7 +6,8 @@
 //   ['katori', colour, topping, toppingColour]   a small bowl of curry, dal, raita or a sweet.
 //                                                Toppings: beans, chana, cubes, balls, eggs,
 //                                                pakora, cream, nuts, specks, butter
-//   rice, biryani, roti, paratha, bhatura, pav, papad, onion, pickle,
+//   ['biryani', colour?]                         rice with peas and carrot, or poha
+//   rice, roti, paratha, bhatura, pav, papad, onion, pickle,
 //   bread, omelette, sandwich, ['noodles', 'cheese'?]   things on the plate
 //   kulhad, ['glass', colour]                    drinks, served next to it
 //
@@ -29,6 +30,14 @@ export const MENUS = [
   { name: 'malai kofta', on: 'thali', food: [['katori', '#efb36a', 'balls', '#a5642b'], DAL, 'roti', 'rice'] },
   { name: 'gulab jamun', on: 'thali', food: [DAL, ['katori', '#d9a441', 'balls', '#4f1e0c'], 'rice', 'roti'] },
   { name: 'kheer', on: 'thali', food: [DAL, ['katori', '#f4ead2', 'nuts', '#7cb342'], 'rice', 'roti'] },
+];
+
+// What the mess has on a breakfast run.
+const MILK = ['glass', '#fdfbf4'];
+export const BREAKFAST = [
+  { name: 'poha jalebi', on: 'thali', food: [['katori', '#e8a23a', 'cream', '#d9560b'], ['biryani', '#f7d64e'], MILK] },
+  { name: 'aloo paratha and milk', on: 'thali', food: [CURD, 'paratha', 'pickle', MILK], hands: true },
+  { name: 'bread butter', on: 'thali', food: [['katori', '#f6efd8', 'butter', '#ffe58a'], 'bread', MILK], hands: true },
 ];
 
 // What the canteen has once the mess has shut.
