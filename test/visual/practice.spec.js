@@ -92,6 +92,22 @@ test('practice loads once and stays separate from the normal game', async ({ pag
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
 });
 
+test('practice can start on a later day, and keeps it when the language changes', async ({ page }) => {
+  await open(page);
+  const live = page.getByRole('status');
+  const board = page.locator('cross-to-the-mess');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(live).toContainText('Day 1.');
+  await page.keyboard.press('5');
+  await expect(live).toContainText('Day 5.');
+  await expect(live).toContainText('shuts in 10 seconds');
+  await page.locator('[data-el=lang]').click();
+  await expect(live).toContainText('दिन 5।');
+  expect(await board.evaluate(el => [el.game.state.day, el.game.state.mode])).toEqual([1, 'ready']);
+  expect(await page.evaluate(key => localStorage.getItem(key), BEST_KEY)).toBe('1');
+});
+
 test('switching languages keeps the practice position and focus', async ({ page }) => {
   await open(page);
   const walk = page.getByRole('application');

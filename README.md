@@ -76,7 +76,8 @@ until the page closes or reloads.
 
 Tab to the practice button and press Enter. Arrows move and Space waits one turn (0.2 seconds).
 Shift + Arrow checks a direction. I gives status, R repeats, H lists keys and Q returns to the
-practice button. Tab leaves the board. The clock stops between turns and the best score stays unchanged.
+practice button. 1 to 9 pick the day before the first move, and N starts the next day after dinner.
+Tab leaves the board. The clock stops between turns and the best score stays unchanged.
 
 If your site uses a Content Security Policy, allow the game script to load from your site.
 Language files load as ordinary scripts from `lang/`, next to the game script. If you serve
