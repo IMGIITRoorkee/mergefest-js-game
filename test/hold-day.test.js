@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
-import { LIVES, HOLD_STEP, CYCLE_TIME, START } from '../src/game/config.js';
+import { LIVES, HOLD_STEP } from '../src/game/config.js';
 import { solveDay, replayAndVerify, DT } from './solver.js';
 
 const HOLD_TICKS = Math.round(HOLD_STEP / DT); // 12 ticks per held step at 60 Hz
@@ -19,25 +19,15 @@ function replayHeld(day, seed, moves) {
   let presses = 0;
   let taps = 0; // presses let go of before the hold took a step of its own
   let forwardTaps = 0; // and of those, the ones that went forward
-  let col = START.col, row = START.row, rideUntil = -1;
-  const riding = moves.map((m) => {
-    const stand = game.state.level.cycleStand;
-    const pickedUp = stand && col + m.dc === stand.col && row + m.dr === stand.row;
-    if (pickedUp) rideUntil = m.tick + CYCLE_TIME / DT;
-    const bike = m.tick < rideUntil;
-    col += m.dc;
-    row += m.dr;
-    return bike;
-  });
   moves.forEach((m, i) => {
     const prev = moves[i - 1];
     const next = moves[i + 1];
-    const continues = prev && !riding[i] && !riding[i - 1] && m.tick === prev.tick + HOLD_TICKS && m.dc === prev.dc && m.dr === prev.dr;
+    const continues = prev && m.tick === prev.tick + HOLD_TICKS && m.dc === prev.dc && m.dr === prev.dr;
     if (!continues) {
       presses++;
       add(m.tick, ['press', m.dc, m.dr]);
     }
-    const goesOn = next && !riding[i] && !riding[i + 1] && next.tick === m.tick + HOLD_TICKS && next.dc === m.dc && next.dr === m.dr;
+    const goesOn = next && next.tick === m.tick + HOLD_TICKS && next.dc === m.dc && next.dr === m.dr;
     if (!goesOn) {
       add(m.tick + 1, ['release']);
       if (!continues) {

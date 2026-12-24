@@ -6,6 +6,15 @@
 //            message called 'blank.value', its words go in instead: {place}
 //            with 'lhc' becomes the text of 'place.lhc'
 //   [...]    one line is picked at random
+//   {when}   'am' in a breakfast run and 'pm' at dinner, for what hit the student
+//   {dish}   'Breakfast' or 'Dinner'. Like {when}, it's English already: other
+//            languages add 'dish.' and 'when.' messages
+
+export const runWords = {
+  topRuns: 'Top 5 runs',
+  runEntry: '{score} pts · Day {day} · {date}',
+};
+
 export const practiceWords = {
   direction: '{side}',
   late: 'Mess closed. Head to the canteen.',
@@ -76,7 +85,7 @@ export default {
   'hit.dog': [
     'The dogs were chasing a cycle. You were in the way.',
     'A dog pack on patrol. You lost.',
-    'The dogs decided this road is theirs after 9 pm.',
+    'The dogs decided this road is theirs after 9 {when}.',
   ],
   'hit.dogAsleep': [
     'You stepped on a sleeping dog. Bad idea.',
@@ -84,8 +93,8 @@ export default {
     'That dog was asleep. Now the whole pack is awake.',
   ],
   'hit.jogger': [
-    'An evening jogger at LBS. They did not break stride.',
-    'You walked into the 9 pm walking group at LBS.',
+    'A jogger at LBS. They did not break stride.',
+    'You walked into the 9 {when} walking group at LBS.',
     'Knocked over by someone training for the inter-bhawan run.',
   ],
   'hit.monkey': [
@@ -97,6 +106,11 @@ export default {
     'Swept away by the Thomso crowd.',
     'You walked into a group dancing to the soundcheck.',
     'The Thomso crowd was going the other way. So are you now.',
+  ],
+  'hit.studyGroup': [
+    'Swept into a late-night study group.',
+    'A study group blocked your shortcut.',
+    'Caught in a study group debate.',
   ],
   back: 'Back to {place}.',
 
@@ -131,10 +145,16 @@ export default {
     'Mess doors closed. Canteen Maggi it is, if you get there.',
     'Too late for the mess. The canteen next door is still frying.',
   ],
+  // Follows it. True whenever it's read out, even if a hit is read out first.
+  canteenCloses: 'The canteen shuts {seconds} seconds after the mess.',
+  // The canteen shut as well. Opens the news of the next run, or ends the run.
+  hungry: 'The canteen shut. You went to bed hungry.',
+  hungryMorning: 'The canteen shut. No breakfast today.',
 
   // The end of a run.
   outOfLives: 'Out of lives',
   reached: 'You reached day {day} with {score} points.',
+  cgpa: 'CGPA: {cgpa}.',
   best: 'Best: {best}.',
   newBest: 'New best!',
   campus: 'Campus #{seed}.',
@@ -153,6 +173,11 @@ export default {
   'night.fog': 'Fog has rolled in.',
   'night.storm': "There's a thunderstorm.",
   'night.morning': 'Breakfast run!',
+  'joke.morning': [
+    'Class is over. Now run.',
+    'The prof finished early. Classic.',
+    'You slept in class. Now eat.',
+  ],
   'joke.storm': [
     'Your laundry is still on the roof.',
     'The umbrella is safe and dry in your room.',
@@ -165,16 +190,18 @@ export default {
   points: '+{points}',
   samosa: 'Samosa! +{points}',
   chai: 'Chai! More time',
+  coffee: 'Cold coffee! Rush protected',
   chaiLate: 'Chai!',
   life: '+1 life',
   cardFound: 'ID!',
-  cycleReturned: 'Cycle returned',
+  cycleReturned: 'Cycle returned.',
   noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.
   dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
   'meal.mess': '🍛 Mess',
   'meal.canteen': '🍜 Canteen',
+  'meal.hungry': '🌙 Hungry',
   noCrossings: 'No completed crossings.',
   copy: 'Copy result',
   copied: 'Copied',
@@ -203,7 +230,7 @@ export default {
 
   // The chip that counts down to closing time.
   closes: 'Mess closes in {left}s',
-  shut: 'Mess closed: canteen',
+  shut: 'Canteen closes in {left}s',
 
   // Said over dinner. Dishes go by the names in src/data/menus.js, which are
   // English already; other languages add 'menu.' and the name.
@@ -227,12 +254,13 @@ export default {
   'say.soon': '{seconds} seconds left.',
   'say.samosa': 'Samosa.',
   'say.chai': 'Chai.',
+  'say.coffee': 'Cold coffee protects your rush.',
   'say.life': 'Extra life.',
   'say.points': '{points} points.',
   'say.seconds': '{seconds} more seconds.',
   'say.lives': '{lives} lives.',
-  'say.mess': 'Mess reached. Dinner: {menu}.',
-  'say.canteen': 'Canteen reached. Dinner: {menu}.',
+  'say.mess': 'Mess reached. {dish}: {menu}.',
+  'say.canteen': 'Canteen reached. {dish}: {menu}. Bill: {bill} points.',
   'say.cardLost': 'ID {dir}.',
   id: 'ID {mark}',
   'dir.up': '{n} up',

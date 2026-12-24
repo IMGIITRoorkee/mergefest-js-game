@@ -1,7 +1,9 @@
-import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles } from './sprites/index.js';
-import { COLS, ROWS, SAFE_TIME, WIN_PAUSE } from './game/config.js';
+import { SPRITES, drawBike, drawStand, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles, rect } from './sprites/index.js';
+import { COLS, ROWS, SAFE_TIME, WIN_PAUSE, HOP_TIME } from './game/config.js';
+import { CUE_TIME, KINDS } from './game/kinds.js';
 import { lang } from './i18n/t.js';
 import { playerPosition, rushMeter } from './game/game.js';
+import { drawTrafficCue } from './sprites/traffic-cue.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { drawPuddle, drawRain, drawNotes, createDark, createFog, lampsAt, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
 import { isBlocked } from './game/level.js';
@@ -14,6 +16,7 @@ const FOG_HEADLIGHT = 'rgba(255,236,180,0.3)';
 const WET = 'rgba(255,236,180,0.5)';
 const FAINT = 'rgba(190,205,255,0.14)'; // round things without a headlight, in a power cut
 const FLOOD = 'rgba(210,225,255,0.16)';
+const DAY = '#3c4a20'; // the light a morning adds to the ground
 const MIN_TILE = 34; // px; on narrow screens the camera pans sideways instead
 const FOLLOW = 0.62; // keep the student this far down the view
 
@@ -40,6 +43,7 @@ export function createRenderer(canvas) {
   const vehicles = new Map();
   let accent = null;
   let keepOut = [];
+  let hudBottom = 0;
   let drawDark = null;
   let drawFog = null;
   const previousX = new WeakMap();
@@ -61,9 +65,15 @@ export function createRenderer(canvas) {
   }
 
   function drawCampus(ctx, T, level, rows) {
-    const { lanes } = level;
-    const dark = level.night === 'powercut';
+    const { lanes, morning } = level;
+    const dark = morning || level.night === 'powercut';
     for (const r of rows) drawGround(ctx, T, lanes, r, level);
+    if (morning) {
+      // Daylight, on all the ground but the mess, before anything stands on it.
+      ctx.globalCompositeOperation = 'lighter';
+      rect(ctx, 0, T, COLS * T, ROWS * T, DAY);
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     for (const r of rows) {
       const lane = lanes[r];
@@ -122,7 +132,7 @@ export function createRenderer(canvas) {
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
     const viewRows = size.height / T;
-    const { lanes, night, storm } = state.level;
+    const { lanes, night, storm, morning, cycleStand } = state.level;
     const dark = night === 'powercut' || Boolean(storm);
     const wet = night === 'rain' || Boolean(storm);
     const fog = night === 'fog';
@@ -151,10 +161,12 @@ export function createRenderer(canvas) {
     const { x: px, y: py } = student;
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
-    let ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
-    if (dinner) {
-      for (const r of keepOut) ty = Math.min(ty, -(r.y + r.h + 6) / T);
-    }
+    // Follow within the area below the controls, including on short boards.
+    // Shift back to canvas coordinates so row 0 can sit below the HUD.
+    const inset = hudBottom / T;
+    const usable = viewRows - inset;
+    let ty = target(py - usable * FOLLOW, usable, ROWS) - inset;
+    if (dinner) ty = Math.min(ty, -inset);
     if (state.practice || dinner || cam.player !== p) {
       cam.player = p; // A new day, respawn or resize starts a fresh view.
       cam.x = tx;
@@ -164,11 +176,18 @@ export function createRenderer(canvas) {
       cam.x = blend(cam.x, tx, follow);
       cam.y = blend(cam.y, ty, follow);
     }
+    // On a short board the camera can still be catching up when an arrow
+    // appears. Its top is 0.55 tiles above the lane centre. Keep the student
+    // on screen too if there isn't room for both.
+    if (inset && !dinner) {
+      for (const f of state.fx) {
+        if (f.type === 'traffic') cam.y = Math.max(py + 0.5 - viewRows, Math.min(cam.y, f.y - 0.55 - inset));
+      }
+    }
     cam.clock = state.clock;
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    ctx.fillStyle = '#1b1838';
-    ctx.fillRect(0, 0, size.width, size.height);
+    rect(ctx, 0, 0, size.width, size.height, '#1b1838');
     const now = performance.now() / 1000;
     const shake = still ? 0 : state.shake * 0.5;
     const ox = cam.x + (Math.random() - 0.5) * shake;
@@ -197,24 +216,20 @@ export function createRenderer(canvas) {
       // Allow for sprites extending beyond their lane and for camera shake.
       if (r + 1.5 < oy || r - 0.5 > oy + viewRows) continue;
       const lane = lanes[r];
-      if (state.level.cycleStand?.row === r) inTiles(ctx, T, state.level.cycleStand.col + 0.5, r + 0.5, () => {
-        ctx.strokeStyle = '#7d8790';
-        ctx.lineWidth = 0.07;
-        ctx.beginPath();
-        ctx.moveTo(-0.4, 0.42); ctx.lineTo(0.4, 0.42);
-        ctx.moveTo(-0.3, 0.42); ctx.lineTo(-0.3, 0.18);
-        ctx.moveTo(0.3, 0.42); ctx.lineTo(0.3, 0.18);
-        ctx.stroke();
-        SPRITES.cycle(ctx, { look: 0, phase: 0 });
-      });
+      if (cycleStand?.row === r) inTiles(ctx, T, cycleStand.col + 0.5, r + 0.5, () => drawStand(ctx));
       for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, () => drawPuddle(ctx, still ? 0 : now + c));
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
+      // Class is over: students stand about outside the LHC. Nothing here can hit.
+      if (morning && lane.type === 'start') for (const x of [3, 12]) inTiles(ctx, T, x, r + 0.4, () => SPRITES.crowd(ctx, { phase: 0, look: x }));
       if (!lane.ents) continue;
       for (const e of lane.ents) {
         const x = entityX(e);
         if (x > COLS + 0.2 || x + e.len < -0.2) continue;
         if (x > ox + viewCols + 0.3 || x + e.len < ox - 0.3) continue;
-        inTiles(ctx, T, x + e.len / 2, r + 0.5, () => drawEntity(e.kind || lane.kind, e, lane, T), (e.dir || lane.dir) < 0);
+        inTiles(ctx, T, x + e.len / 2, r + 0.5, () => {
+          if (e.cue === 'lean') ctx.rotate(0.13);
+          drawEntity(e.kind || lane.kind, e, lane, T);
+        }, (e.dir || lane.dir) < 0);
       }
     }
 
@@ -234,14 +249,18 @@ export function createRenderer(canvas) {
           inTiles(ctx, T, px, py, () => {
             if (still && state.safe > 0) {
               // Show the remaining protection without blinking.
-              ctx.fillStyle = '#172338';
-              ctx.fillRect(-0.39, -0.82, 0.78, 0.14);
-              ctx.fillStyle = '#80ffde';
-              ctx.fillRect(-0.36, -0.79, 0.72 * state.safe / SAFE_TIME, 0.08);
+              rect(ctx, -0.39, -0.82, 0.78, 0.14, '#172338');
+              rect(ctx, -0.36, -0.79, 0.72 * state.safe / SAFE_TIME, 0.08, '#80ffde');
               ctx.globalAlpha = 0.5;
             }
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
-            if (state.cycle) SPRITES.cycle(ctx, { look: 1, phase: now });
+            if (state.cycle) {
+              ctx.save();
+              if (p.face === 3) ctx.scale(-1, 1);
+              drawBike(ctx);
+              ctx.restore();
+              ctx.translate(0, -0.16); // up on the saddle
+            }
             drawStudent(ctx, p.face, arc * 0.16);
           });
         }
@@ -260,8 +279,7 @@ export function createRenderer(canvas) {
       drawDark(ctx, size.width, size.height, T, ox, oy, spots);
       if (light && !still) {
         ctx.globalAlpha = 0.35 * light;
-        ctx.fillStyle = '#e6ebff';
-        ctx.fillRect(0, 0, size.width, size.height);
+        rect(ctx, 0, 0, size.width, size.height, '#e6ebff');
       }
       ctx.restore();
     }
@@ -275,8 +293,10 @@ export function createRenderer(canvas) {
 
     // Night lighting: lamps, floodlights, headlights and buildings. A power cut
     // leaves only the floodlights and headlights, a storm the lamps as well.
+    // None of them are on in the morning.
     ctx.globalCompositeOperation = 'lighter';
-    for (const r of visible) {
+    const lit = morning ? [] : visible;
+    for (const r of lit) {
       const lane = lanes[r];
       const y = (r + 0.5) * T;
       if (lane.type === 'mess' && !dark) {
@@ -311,7 +331,7 @@ export function createRenderer(canvas) {
         for (const e of lane.ents || []) glow(ctx, (entityX(e) + e.len / 2) * T, y, (e.len / 2 + 0.4) * T, FAINT);
       }
     }
-    for (const r of visible) {
+    for (const r of lit) {
       for (const s of lanes[r].snacks || []) glow(ctx, (s.col + 0.5) * T, (r + 0.5) * T, 0.6 * T, 'rgba(255,220,140,0.2)');
     }
     if (dinner) {
@@ -339,7 +359,22 @@ export function createRenderer(canvas) {
       vignette.addColorStop(1, 'rgba(18,14,44,0.45)');
     }
     ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, W, H);
+    if (!morning) ctx.fillRect(0, 0, W, H);
+
+    // Draw warnings independently of the vehicle art and above the weather
+    // and darkness layers, including hazards approaching the edge of a phone.
+    for (const r of visible) {
+      const { ents, dir, speed } = lanes[r];
+      for (const e of ents || []) {
+        if (!e.cue) continue;
+        const lean = e.cue === 'lean';
+        const left = entityX(e) - ox;
+        const range = dir * speed * (CUE_TIME + HOP_TIME) * (lean ? 1 + KINDS.scooter.traffic.extra : 1);
+        if (left + e.len < Math.min(0, -range) || left > viewCols + Math.max(0, -range)) continue;
+        const x = left + e.len * (0.5 + dir * (lean ? 0.3 : -0.43));
+        inTiles(ctx, T, clamp(x, 0.18, viewCols - 0.18), r + 0.5 - oy, () => drawTrafficCue(ctx, e.cue), dir < 0);
+      }
+    }
 
     // Draw dropped ID card above dark, rain, and fog layers so it stays visible.
     if (state.card) inTiles(ctx, T, state.card.col + 0.5 - ox, state.card.row + 0.5 - oy, () => drawSnack(ctx, 'card', still ? 0 : now));
@@ -365,6 +400,8 @@ export function createRenderer(canvas) {
     draw,
     setKeepOut(rects) {
       keepOut = rects;
+      hudBottom = 0;
+      for (const r of rects) hudBottom = Math.max(hudBottom, r.y + r.h + 6);
     },
   };
 }

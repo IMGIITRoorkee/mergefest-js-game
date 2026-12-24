@@ -157,6 +157,12 @@ async function mountBoard(t, daily = false) {
   canvas.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
+  document.createElement = tag => ({
+    tag, style: {}, children: [],
+    setAttribute(name, value) { this[name] = value; },
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
+  });
   globalThis.HTMLElement = class {
     style = { setProperty() {} };
     getAttribute(name) { return name === 'seed' ? '40' : null; }
@@ -187,6 +193,7 @@ async function mountBoard(t, daily = false) {
   for (const key of ['result', 'overlay-btn', 'copy', 'overlay-text', 'overlay-title', 'overlay']) {
     elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {}, textContent: '', hidden: true }));
   }
+  elements.set('[data-el="runs"]', document.createElement('div'));
   board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas, querySelectorAll: () => [] };
   board.connectedCallback();
   return { board, canvas, frame, intersect };
@@ -252,6 +259,10 @@ test('the game-over card shows the campus seed and updates it after Run again', 
   const firstSeed = state.level.seed;
   assert.equal(firstSeed, 40);
   lose();
+  // Let the lazy game-over card render while the fake document is mounted.
+  await import('../src/runs.js');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(get('runs').children[1].tag, 'ol');
   assert.match(get('overlay-text').textContent, /Campus #40\./);
 
   get('overlay-btn').dispatchEvent(new Event('click'));
@@ -520,4 +531,34 @@ test('a screen too short for half the board still plays with part of it off scre
   intersect(true, 0.2, 200);
   assert.equal(state.paused, true, 'half of what fits is not enough');
   board.disconnectedCallback();
+});
+
+test('removing the game closes its audio context, and a remount makes a new one', async (t) => {
+  const { board } = await mountBoard(t);
+  const contexts = [];
+  window.AudioContext = class {
+    state = 'running';
+    sampleRate = 100;
+    constructor() { contexts.push(this); }
+    createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length) }; }
+    createBufferSource() { return { connect() {}, start() {} }; }
+    close() {
+      this.state = 'closed';
+      return Promise.resolve();
+    }
+  };
+  // A new board reads the mock when it is mounted.
+  const remount = () => {
+    board.disconnectedCallback();
+    board.connectedCallback();
+  };
+
+  remount();
+  remount(); // removed before anything unlocked the sound
+  assert.equal(contexts.length, 0);
+  press('ShiftLeft');
+  remount();
+  press('ShiftLeft');
+  board.disconnectedCallback();
+  assert.deepEqual(contexts.map((c) => c.state), ['closed', 'closed']);
 });

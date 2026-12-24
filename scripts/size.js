@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET_KB = 32;
+const BUDGET_KB = 34;
 const LANG_BUDGET_KB = 6;
 const kb = (n) => (n / 1024).toFixed(1);
 

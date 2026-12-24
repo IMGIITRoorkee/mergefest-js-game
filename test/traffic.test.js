@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
 import { START } from '../src/game/config.js';
-import { SPAN } from '../src/game/level.js';
+import { SPAN, advanceLanes, approachingTraffic } from '../src/game/level.js';
+import { CUE_TIME, KINDS } from '../src/game/kinds.js';
+import { createRng } from '../src/engine/rng.js';
 
 function road(dir, gap, speed = 2) {
   const x = dir > 0 ? START.col + 0.3 - gap - 1 : START.col + 0.7 + gap;
@@ -92,4 +94,71 @@ test('no warnings while waiting, paused or when traffic is moving away', () => {
   game.resume();
   game.step(1 / 60);
   assert.equal(warnings.length, 0);
+});
+
+function behaviourRoad(dir, gap, kind, elapsed) {
+  const lane = road(dir, gap, 4);
+  lane.kind = kind;
+  const settings = KINDS[kind].traffic;
+  lane.traffic = { day: 4, seed: 123, until: 0.1, event: null };
+  if (elapsed !== null) {
+    const duration = settings.brake
+      ? CUE_TIME + settings.brake + settings.stop + settings.accelerate
+      : CUE_TIME + settings.accelerate + settings.hold + settings.recover;
+    lane.traffic.event = { settings, elapsed, delays: [0], duration };
+  }
+  return lane;
+}
+
+for (const dir of [1, -1]) {
+  for (const elapsed of [null, 0.25, 0.7]) {
+    test(`a scooter ${dir > 0 ? 'right' : 'left'} warns in time with burst age ${elapsed}`, () => {
+      const { game, warnings } = trafficGame();
+      const lane = behaviourRoad(dir, 4, 'scooter', elapsed);
+      game.state.level.lanes[START.row] = lane;
+      game.start();
+      let warnedAt, impactAt;
+      for (let i = 1; i <= 120; i++) {
+        game.step(1 / 60);
+        if (warnedAt === undefined && warnings.length) warnedAt = i;
+        if (game.state.hurtAt) { impactAt = i; break; }
+      }
+      assert.equal(warnings.length, 1);
+      assert.ok(impactAt - warnedAt >= 41 && impactAt - warnedAt <= 43,
+        `warned at ${warnedAt}, hit at ${impactAt}`);
+      assert.ok(warnings[0].seconds > 0.68 && warnings[0].seconds <= 0.7);
+    });
+  }
+}
+
+test('a stopped rickshaw warns on its predicted pull-away, without changing it', () => {
+  const lane = behaviourRoad(1, 1, 'rickshaw', 0.85);
+  const lanes = [lane];
+  const before = structuredClone(lanes);
+  assert.equal(approachingTraffic(lanes, 0, START.col), null);
+  assert.deepEqual(lanes, before);
+  const rng = createRng(42);
+  let warnedAt, hitAt;
+  for (let tick = 0; tick < 180; tick++) {
+    const warning = approachingTraffic(lanes, 0, START.col);
+    if (warning && warnedAt === undefined) warnedAt = tick;
+    if (lane.ents[0].x + lane.ents[0].len > START.col + 0.3) { hitAt = tick; break; }
+    advanceLanes(lanes, 1 / 60, rng);
+  }
+  assert.ok(hitAt - warnedAt >= 41 && hitAt - warnedAt <= 43);
+});
+
+test('variable-speed traffic carries its warning across the wrap exactly once', () => {
+  const lane = behaviourRoad(1, 0, 'scooter', 0.7);
+  lane.ents[0].x = SPAN - 3;
+  const lanes = [lane];
+  const rng = createRng(42);
+  const warning = approachingTraffic(lanes, 0, 0);
+  assert.equal(warning.pass, 2);
+  lane.ents[0].warned = warning.pass;
+  for (let tick = 0; tick < 20; tick++) {
+    advanceLanes(lanes, 1 / 60, rng);
+    assert.equal(approachingTraffic(lanes, 0, 0), null);
+  }
+  assert.equal(lane.ents[0].warned, 1);
 });

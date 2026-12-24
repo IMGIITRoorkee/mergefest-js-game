@@ -29,6 +29,7 @@ function listen(seconds) {
   const strikes = [];
   const thunder = [];
   const { state, step } = stormGame((type) => type === 'thunder' && thunder.push(now));
+  state.level.closesAt = seconds; // or the canteen would shut and end the day
   while (now < seconds) {
     now += FRAME;
     const { age } = state.level.storm;

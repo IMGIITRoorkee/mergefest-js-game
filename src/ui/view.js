@@ -1,4 +1,4 @@
-import { timeText } from '../game/game.js';
+import { secondsLeft, timeText } from '../game/game.js';
 import { SOON, LIVES } from '../game/config.js';
 import { t, lang } from '../i18n/t.js';
 
@@ -36,7 +36,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .count.b{animation:pb .9s ease-out both}
 @keyframes pa{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
 @keyframes pb{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
-.card{max-width:320px;padding:1.25rem 1.5rem;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
+.card{max-width:320px;padding:10px 16px;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
 h2{margin:0;line-height:1.2}
 .card p{margin:.6em 0}
 .btn{min-height:44px;padding:0 12px;margin:3px;border-radius:.285rem;background:var(--accent);color:var(--accent-text);font-weight:700}
@@ -51,15 +51,15 @@ const HTML = `
   <canvas data-el="canvas" tabindex="0" role="img" data-label="board"></canvas>
   <div class="chips">
     <div class="left">
-      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" data-label="time">0:00</span></span>
+      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" data-label="time"></span></span>
       <button class="chip mute" type="button" data-el="pause" data-label="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
       <button class="chip mute" type="button" data-el="mute" data-label="mute" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
       <button class="chip mute" type="button" data-el="lang"></button>
       <span class="chip" data-el="id"></span>
     </div>
     <div class="side">
-      <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score">0</b></span>
-      <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
+      <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score"></b></span>
+      <span class="chip closing" data-el="closing" role="timer"></span>
     </div>
   </div>
   <p class="toast" data-el="toast" aria-hidden="true"></p>
@@ -68,6 +68,7 @@ const HTML = `
   <div class="overlay" data-el="overlay" hidden>
     <div class="card">
       <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
+      <div data-el="runs"></div>
       <p class="result" data-el="result" hidden></p>
       <button class="btn" type="button" data-el="copy" hidden></button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
@@ -131,30 +132,16 @@ export function createView(root) {
 
   return {
     ...el,
-    result(text, announcer) {
-      result.hidden = copy.hidden = false;
+    $, write, t,
+    result(text) {
+      result.hidden = false;
       result.textContent = text;
-      write('copy', { id: 'copy' });
-      copy.onclick = async function send() {
-        let copied = false;
-        try {
-          await navigator.clipboard.writeText(text);
-          copied = true;
-        } catch {
-          // Insecure contexts and denied permission both need manual copy.
-        }
-        if (copy.onclick !== send) return;
-        if (!copied) window.getSelection()?.selectAllChildren(result);
-        const message = [{ id: copied ? 'copied' : 'copyFailed' }];
-        write('overlay-text', message);
-        announcer.handle('toast', message);
-      };
     },
 
     hud(state) {
       const { level } = state;
       const clock = timeText(state.clock);
-      const left = Math.max(0, Math.ceil(level.closesAt - state.clock));
+      const left = secondsLeft(state);
       // Pausing only works mid-run, so the button is off before the first move,
       // on the game-over card and under the pause card.
       const canPause = !state.practice && state.mode === 'play' && !state.paused;
@@ -170,12 +157,13 @@ export function createView(root) {
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
       write('closing', { id: level.closed ? 'shut' : 'closes', left });
-      closing.classList.toggle('soon', !level.closed && left <= SOON);
+      closing.classList.toggle('soon', left <= SOON);
       closing.classList.toggle('shut', level.closed);
       const lives = $('lives');
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
       lives.setAttribute('aria-label', t({ id: 'label.lives', lives: state.lives }));
       $('score').textContent = state.score;
+      return true;
     },
 
     // The HUD isn't redrawn while the game is paused, so the pause card turns
@@ -197,6 +185,7 @@ export function createView(root) {
       clearTimeout(toastTimer);
       write('toast', message);
       toast.classList.add('on');
+      lastHud = '';
     },
 
     // Hides the prompt on the first step. Any other toast stays for its time.
@@ -221,16 +210,18 @@ export function createView(root) {
     hideToast() {
       clearTimeout(toastTimer);
       toast.classList.remove('on');
+      lastHud = '';
     },
 
     hideOverlay() {
+      this.scores = null;
+      $('runs').textContent = '';
       copy.onclick = null;
       copy.hidden = result.hidden = true;
       $('overlay').hidden = true;
     },
 
-    // Boxes on the board (px, the same units the canvas draws in) that the day
-    // banner must stay clear of: every chip, plus the toast while it shows.
+    // Boxes the camera and day banner must keep clear of, in board pixels.
     keepOutRects() {
       if (!root.querySelectorAll) return [];
       const box = root.querySelector('.chips');
@@ -256,7 +247,7 @@ export function createView(root) {
     },
 
     setMuted(muted) {
-      el.muteButton.setAttribute('aria-pressed', String(muted));
+      el.muteButton.setAttribute('aria-pressed', muted);
       label(el.muteButton, muted ? 'unmute' : 'mute');
     },
 
@@ -266,15 +257,12 @@ export function createView(root) {
       root.querySelector('.board').lang = lang; // picks the screen reader's voice
       for (const part of root.querySelectorAll('[data-label]')) label(part, part.dataset.label);
       for (const part in said) write(part, said[part]);
+      this.scores?.(lang);
       $('live').textContent = '';
       lastHud = '';
       el.langButton.lang = code;
       el.langButton.textContent = short;
       el.langButton.setAttribute('aria-label', name);
-    },
-
-    destroy() {
-      clearTimeout(toastTimer);
     },
   };
 }

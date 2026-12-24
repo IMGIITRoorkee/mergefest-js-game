@@ -1,7 +1,7 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, CYCLE_TIME, SNACKS, DINNER, SOON, STORM, MORNING_EVERY } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, CYCLE_TIME, SNACKS, DINNER, CANTEEN, SOON, STORM, MORNING_EVERY } from './config.js';
 import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic, dropCard } from './level.js';
 import { createRng } from '../engine/rng.js';
-import { CANTEEN } from '../data/menus.js';
+import { CANTEEN as CANTEEN_MENU } from '../data/menus.js';
 
 // The rules of the game, with no drawing and no DOM, so they can be tested.
 // No words either: whatever the player should read is sent as a message, a name
@@ -17,7 +17,8 @@ import { CANTEEN } from '../data/menus.js';
 // `state.clock` is a stopwatch from the first step of each day, including after
 // a restart. Traffic keeps moving while it waits in ready. The mess shuts when
 // it reaches level.closesAt; after that the student can still reach the
-// bhawan, but eats at the canteen for fewer points.
+// bhawan, but eats at the canteen, which costs points. When the canteen shuts
+// too, the student goes to bed hungry: a life is gone and the next day starts.
 //
 // After the dinner of every MORNING_EVERY-th day, `state.level.morning` is true
 // for one extra run, to breakfast. `state.day` only goes up after it.
@@ -25,7 +26,7 @@ import { CANTEEN } from '../data/menus.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
-export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } = {}) {
+export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => {} } = {}) {
   let dinnerRng = createRng(seed ^ 0x5bd1e995);
   let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
@@ -37,7 +38,6 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     blocked: null,
     banner: null,
   };
-  const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
   let announced = false; // has a `day` event gone out yet?
 
@@ -169,13 +169,15 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   // Called once per step, after the hop. A step that falls due while the
   // student is still hopping waits for the hop to end. It is never queued,
   // so holding can't pile up moves.
-  function repeatHold(student, dt, cycling) {
+  // On a cycle both the hold and the hop run on a clock that's twice as fast,
+  // so `dt` is game time plus the part of it that was ridden.
+  function repeatHold(student, dt) {
     if (!student.held || state.mode !== 'play' || student.hurt > 0 || stalled(student)) return;
-    student.holdT += dt + cycling;
+    student.holdT += dt;
     if (student.holdT + 1e-9 < HOLD_STEP || student.player.hop < 1) return;
     // The step is paid for; any time it was late is kept, but never enough
     // to be due again before the new hop could end.
-    student.holdT = Math.min(student.holdT - HOLD_STEP, HOLD_STEP - HOP_TIME / (student.cycle ? 2 : 1));
+    student.holdT = Math.min(student.holdT - HOLD_STEP, HOLD_STEP - HOP_TIME);
     walk(student, student.held[0], student.held[1]);
   }
 
@@ -199,10 +201,6 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       student.card = null;
       addFx('text', col + 0.5, row - 0.1, { says: { id: 'cardFound' }, big: true });
       emit('card', null);
-    }
-    if (state.level.cycleStand?.col === col && state.level.cycleStand.row === row) {
-      state.level.cycleStand = null;
-      student.cycle = CYCLE_TIME;
     }
     if (row === 0) arrive(student);
     else if (area && area !== from) emit('area', area);
@@ -240,7 +238,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (row >= student.furthest) return;
     const rush = student.rush;
     rush.streak = state.clock - rush.at < RUSH_GAP ? rush.streak + 1 : 1;
-    rush.at = state.clock;
+    // A future `at` is the end of an active coffee protection window.
+    rush.at = Math.max(rush.at, state.clock);
     const mult = rush.streak >= 8 ? 3 : rush.streak >= 4 ? 2 : 1;
     if (mult > rush.mult) {
       addFx('text', col + 0.5, row - 0.2, { says: { id: 'rush', mult }, big: true });
@@ -272,6 +271,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
         if (state.level.closesAt - state.clock > SOON) state.level.soon = false;
       }
       if (state.level.closed) id = 'chaiLate';
+    } else if (kind === 'coffee') {
+      if (student.rush.streak) student.rush.at = state.clock + SNACKS.coffee.seconds - RUSH_GAP;
+      got.seconds = SNACKS.coffee.seconds;
     } else if (student.lives < LIVES) {
       student.lives += 1;
       got.lives = student.lives;
@@ -285,6 +287,13 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     emit('snack', got);
   }
 
+  function takeCycle(student, col, row) {
+    const stand = state.level.cycleStand;
+    if (stand?.col !== col || stand.row !== row) return;
+    state.level.cycleStand = null;
+    student.cycle = CYCLE_TIME;
+  }
+
   // What sets this run apart: a morning, a night event, or nothing.
   function special() {
     return state.level.morning ? 'morning' : state.level.night;
@@ -296,43 +305,65 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.banner = { says: { id: night ? 'bannerNight' : 'banner', day, bhawan, night }, age: 0, long: Boolean(night) };
   }
 
-  function emitDay(sooner = false) {
+  // `hungry` is the message for a run that ended at a shut canteen.
+  function emitDay(sooner = false, hungry = null) {
     announced = true;
     const { bhawan, closesAt } = state.level;
     const night = special();
     const news = { day: state.day, bhawan, closesAt, sooner };
     if (night) news.night = night;
+    if (hungry) Object.assign(news, { hungry: hungry.id, lives: state.lives }); // it cost a life
     emit('day', news);
   }
 
   function arrive(student) {
     gain(student, student.player.col, 0);
+    student.cycle = 0; // parked outside: no toast over the news of dinner
     const { level } = state;
     const noId = !level.closed && Boolean(student.card);
     const canteen = level.closed || noId;
-    const bonus = canteen ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
-    student.score += bonus;
+    const spare = level.closesAt - state.clock; // below 0 once the mess has shut
+    // The canteen's bill grows with every second since the mess shut. Turned away
+    // for the ID card before that, it's the plain bill.
+    const points = canteen ? -CANTEEN.bill - Math.max(0, -spare) * CANTEEN.perSecond : DINNER.mess + spare * DINNER.perSecond;
+    const before = student.score;
+    student.score = Math.max(0, before + Math.round(points)); // nobody pays more than they have
     state.mode = 'won';
     stopHold(student);
     state.wait = WIN_PAUSE;
     state.meal = {
       place: canteen ? 'canteen' : 'mess',
       ...(noId && { noId }),
-      menu: canteen ? rng.pick(CANTEEN).name : level.menu,
+      menu: canteen ? rng.pick(CANTEEN_MENU).name : level.menu,
       bhawan: level.bhawan,
-      bonus,
+      bonus: student.score - before, // below 0 at the canteen
       time: state.clock,
+      morning: level.morning, // true for breakfast
     };
     emit('arrive', state.meal);
   }
 
   function closeMess() {
     state.level.closed = true;
-    emit('toast', [{ id: 'closed', roll: rng.next() }]);
+    state.level.soon = false; // the countdown starts again, for the canteen
+    lastTick = CANTEEN.opensFor;
+    emit('toast', [{ id: 'closed', roll: rng.next() }, { id: 'canteenCloses', seconds: CANTEEN.opensFor }]);
     emit('closed');
   }
 
-  function nextDay() {
+  // The canteen has shut as well. Like a hit, this ends the run on the last life,
+  // and practice ends there too.
+  function goHungry(student) {
+    const says = { id: state.level.morning ? 'hungryMorning' : 'hungry' };
+    student.lives -= 1;
+    if (student.lives <= 0 || state.practice) return end(student, says);
+    emit('hungry', { place: 'hungry', time: state.clock }); // a run like any meal, for the daily result
+    student.hurt = 0; // the run can end while the student lies flat
+    student.hurtAt = null;
+    nextDay(says);
+  }
+
+  function nextDay(hungry = null) {
     const before = state.level.closesAt - (state.level.chai || 0);
     const { seed, morning } = state.level;
     const toMorning = !morning && state.day % MORNING_EVERY === 0;
@@ -341,8 +372,9 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     state.level = generateDay(state.day, seed, toMorning);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
-    const news = [];
+    const news = hungry ? [hungry] : [];
     if (special()) news.push({ id: `night.${special()}` });
+    if (toMorning) news.push({ id: 'joke.morning', roll: rng.next() });
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
     if (news.length) emit('toast', news);
@@ -350,11 +382,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     stopHold(state);
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
-    emitDay(sooner);
+    emitDay(sooner, hungry);
   }
 
   function hit(student, lane, thing) {
-    const returned = student.cycle > 0;
+    const returned = student.cycle > 0 ? [{ id: 'cycleReturned' }] : [];
     student.cycle = 0;
     const kind = thing.kind || lane.kind;
     const asleep = kind === 'dog' && lane.nap && lane.nap.sleeping;
@@ -363,7 +395,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     const drop = kind === 'monkey' && !state.practice && student.lives > 1 && !student.card && !state.level.closed
       ? dropCard(state.level.lanes, p.col, p.row, state.level.closesAt - state.clock)
       : null;
-    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : kind}`, roll: rng.next() };
+    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : kind}`, roll: rng.next(), when: state.level.morning ? 'am' : 'pm' };
     student.lives -= 1;
     student.queued = null;
     stopHold(student);
@@ -377,17 +409,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       emit('card', drop);
     }
     emit('hit', kind);
-    if (student.lives <= 0) {
-      if (returned) emit('toast', [{ id: 'cycleReturned' }]);
-      return end(student, says);
-    }
-    emit('toast', [says, ...(returned ? [{ id: 'cycleReturned' }] : []), { id: 'back', place: state.level.start }]);
-  }
-
-  function returnCycle(student) {
-    if (!student.cycle) return;
-    student.cycle = 0;
-    emit('toast', [{ id: 'cycleReturned' }]);
+    if (student.lives <= 0) return end(student, says, returned);
+    emit('toast', [says, ...returned, { id: 'back', place: state.level.start }]);
   }
 
   // After a hit the student lies flat for a moment, then goes back to the start.
@@ -397,14 +420,16 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     student.safe = SAFE_TIME;
   }
 
-  function end(student, says) {
+  // `returned` is the message for a cycle the last hit took, if there was one.
+  function end(student, says, returned = []) {
     state.mode = 'over';
+    student.cycle = 0;
     student.queued = null;
     const newBest = student.score > state.best; // a tie is not a new best
     state.best = Math.max(state.best, student.score);
     emit('over', {
       title: { id: 'outOfLives' },
-      text: [says, { id: 'reached', day: state.day, score: student.score }],
+      text: [says, ...returned, { id: 'reached', day: state.day, score: student.score }, { id: 'cgpa', cgpa: cgpa(student.score) }],
       best: state.best,
       newBest,
     });
@@ -440,18 +465,17 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (state.mode !== 'play') return;
     state.clock += dt; // a knock-down costs time too
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
-    if (!state.level.closed) {
-      const left = Math.ceil(state.level.closesAt - state.clock);
-      if (!state.level.soon && left <= SOON) {
-        state.level.soon = true;
-        emit('soon', SOON);
-      }
-      if (left <= SOON && left > 0 && left < lastTick) {
-        lastTick = left;
-        emit('tick', left);
-      } else if (left > lastTick) {
-        lastTick = left; // e.g. chai extended the countdown
-      }
+    const left = secondsLeft(state);
+    if (left <= 0) return goHungry(students[0]);
+    if (!state.level.soon && left <= SOON) {
+      state.level.soon = true;
+      emit('soon', SOON);
+    }
+    if (left <= SOON && left < lastTick) {
+      lastTick = left;
+      emit('tick', left);
+    } else if (left > lastTick) {
+      lastTick = left; // e.g. chai extended the countdown
     }
   }
 
@@ -459,11 +483,17 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (student.shake > 0) student.shake = Math.max(0, student.shake - dt);
     if (student.bumpWait > 0) student.bumpWait = Math.max(0, student.bumpWait - dt);
     const p = student.player;
-    const cycling = Math.min(dt, student.cycle);
-    if (cycling === student.cycle && cycling) returnCycle(student);
-    else student.cycle -= cycling;
+    // A ride that ends mid-hop slows the rest of the hop down, never stops it.
+    const riding = Math.min(dt, student.cycle);
+    if (riding) {
+      student.cycle -= riding;
+      if (student.cycle < 1e-9) { // no extra step for rounding errors
+        student.cycle = 0;
+        emit('toast', [{ id: 'cycleReturned' }]);
+      }
+    }
     const hopping = p.hop < 1;
-    if (hopping) p.hop = Math.min(1, p.hop + (dt + cycling) / HOP_TIME);
+    if (hopping) p.hop = Math.min(1, p.hop + (dt + riding) / HOP_TIME);
     const landed = hopping && p.hop === 1;
     if (landed) addFx('dust', p.col + 0.5, p.row + 0.75);
     if (state.mode !== 'play') return;
@@ -489,6 +519,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (landed) {
       gain(student, p.col, p.row);
       eatSnack(student, lane, p.col, p.row);
+      takeCycle(student, p.col, p.row);
       slip(student);
       if (p.hop === 1 && student.queued) {
         const [dc, dr] = student.queued;
@@ -496,7 +527,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
         move(student, dc, dr);
       }
     }
-    repeatHold(student, dt, cycling);
+    repeatHold(student, dt + riding);
     const traffic = approachingTraffic(state.level.lanes, row, pos.col);
     if (traffic) {
       const { vehicle, pass, kind, dir, seconds } = traffic;
@@ -556,7 +587,7 @@ function newDay() {
     queued: null,
     meal: null,
     card: null,
-    cycle: 0,
+    cycle: 0, // seconds left of a ride
     rush: noRush(),
     fx: [],
   };
@@ -582,13 +613,25 @@ export function playerPosition(p, snap = false) {
 // Nothing for a single step, which is every ordinary walk.
 export function rushMeter(rush, clock) {
   if (rush.streak < 2) return null;
-  const left = Math.max(0, 1 - (clock - rush.at) / RUSH_GAP);
   const steps = rush.mult === 3 ? 4 : rush.streak - (rush.mult === 2 ? 4 : 0);
-  return { mult: rush.mult, steps, max: rush.mult === 3, left };
+  const coffee = rush.at > clock && rush.at + RUSH_GAP - clock;
+  const left = Math.min(1, Math.max(0, 1 - (clock - rush.at) / RUSH_GAP));
+  return { mult: rush.mult, steps, max: rush.mult === 3, left, ...(coffee > 0 && { coffee }) };
+}
+
+// Whole seconds until the mess shuts or, after that, until the canteen does.
+export function secondsLeft({ level, clock }) {
+  return Math.ceil(level.closesAt + (level.closed ? CANTEEN.opensFor : 0) - clock);
 }
 
 // The stopwatch: "0:07", "1:02".
 export function timeText(seconds) {
   const s = Math.floor(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// The score as a CGPA for the game-over card: 4.0 to start, 1 more for every
+// 1000 points, and never past 10.0. Counted in tenths so 2350 gives "6.4".
+export function cgpa(score) {
+  return (Math.min(100, 40 + Math.round(score / 100)) / 10).toFixed(1);
 }
