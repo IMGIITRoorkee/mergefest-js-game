@@ -83,6 +83,7 @@ test('take the event away and every day is what it was before there were events'
   for (const seed of SEEDS) {
     for (const day of DAYS) {
       const { night, soon, storm, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
+      delete level.cycleStand;
       for (const lane of level.lanes) {
         delete lane.puddles;
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];

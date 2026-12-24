@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM, MORNING_EVERY } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, CYCLE_TIME, SNACKS, DINNER, SOON, STORM, MORNING_EVERY } from './config.js';
 import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic, dropCard } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { CANTEEN } from '../data/menus.js';
@@ -169,13 +169,13 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   // Called once per step, after the hop. A step that falls due while the
   // student is still hopping waits for the hop to end. It is never queued,
   // so holding can't pile up moves.
-  function repeatHold(student, dt) {
+  function repeatHold(student, dt, cycling) {
     if (!student.held || state.mode !== 'play' || student.hurt > 0 || stalled(student)) return;
-    student.holdT += dt;
+    student.holdT += dt + cycling;
     if (student.holdT + 1e-9 < HOLD_STEP || student.player.hop < 1) return;
     // The step is paid for; any time it was late is kept, but never enough
     // to be due again before the new hop could end.
-    student.holdT = Math.min(student.holdT - HOLD_STEP, HOLD_STEP - HOP_TIME);
+    student.holdT = Math.min(student.holdT - HOLD_STEP, HOLD_STEP - HOP_TIME / (student.cycle ? 2 : 1));
     walk(student, student.held[0], student.held[1]);
   }
 
@@ -199,6 +199,10 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       student.card = null;
       addFx('text', col + 0.5, row - 0.1, { says: { id: 'cardFound' }, big: true });
       emit('card', null);
+    }
+    if (state.level.cycleStand?.col === col && state.level.cycleStand.row === row) {
+      state.level.cycleStand = null;
+      student.cycle = CYCLE_TIME;
     }
     if (row === 0) arrive(student);
     else if (area && area !== from) emit('area', area);
@@ -350,6 +354,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
   }
 
   function hit(student, lane, thing) {
+    const returned = student.cycle > 0;
+    student.cycle = 0;
     const kind = thing.kind || lane.kind;
     const asleep = kind === 'dog' && lane.nap && lane.nap.sleeping;
     const p = student.player;
@@ -371,8 +377,17 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       emit('card', drop);
     }
     emit('hit', kind);
-    if (student.lives <= 0) return end(student, says);
-    emit('toast', [says, { id: 'back', place: state.level.start }]);
+    if (student.lives <= 0) {
+      if (returned) emit('toast', [{ id: 'cycleReturned' }]);
+      return end(student, says);
+    }
+    emit('toast', [says, ...(returned ? [{ id: 'cycleReturned' }] : []), { id: 'back', place: state.level.start }]);
+  }
+
+  function returnCycle(student) {
+    if (!student.cycle) return;
+    student.cycle = 0;
+    emit('toast', [{ id: 'cycleReturned' }]);
   }
 
   // After a hit the student lies flat for a moment, then goes back to the start.
@@ -444,8 +459,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
     if (student.shake > 0) student.shake = Math.max(0, student.shake - dt);
     if (student.bumpWait > 0) student.bumpWait = Math.max(0, student.bumpWait - dt);
     const p = student.player;
+    const cycling = Math.min(dt, student.cycle);
+    if (cycling === student.cycle && cycling) returnCycle(student);
+    else student.cycle -= cycling;
     const hopping = p.hop < 1;
-    if (hopping) p.hop = Math.min(1, p.hop + dt / HOP_TIME);
+    if (hopping) p.hop = Math.min(1, p.hop + (dt + cycling) / HOP_TIME);
     const landed = hopping && p.hop === 1;
     if (landed) addFx('dust', p.col + 0.5, p.row + 0.75);
     if (state.mode !== 'play') return;
@@ -478,7 +496,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
         move(student, dc, dr);
       }
     }
-    repeatHold(student, dt);
+    repeatHold(student, dt, cycling);
     const traffic = approachingTraffic(state.level.lanes, row, pos.col);
     if (traffic) {
       const { vehicle, pass, kind, dir, seconds } = traffic;
@@ -538,6 +556,7 @@ function newDay() {
     queued: null,
     meal: null,
     card: null,
+    cycle: 0,
     rush: noRush(),
     fx: [],
   };

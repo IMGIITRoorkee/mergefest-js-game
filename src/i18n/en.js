@@ -168,6 +168,7 @@ export default {
   chaiLate: 'Chai!',
   life: '+1 life',
   cardFound: 'ID!',
+  cycleReturned: 'Cycle returned',
   noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.

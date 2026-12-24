@@ -197,6 +197,16 @@ export function createRenderer(canvas) {
       // Allow for sprites extending beyond their lane and for camera shake.
       if (r + 1.5 < oy || r - 0.5 > oy + viewRows) continue;
       const lane = lanes[r];
+      if (state.level.cycleStand?.row === r) inTiles(ctx, T, state.level.cycleStand.col + 0.5, r + 0.5, () => {
+        ctx.strokeStyle = '#7d8790';
+        ctx.lineWidth = 0.07;
+        ctx.beginPath();
+        ctx.moveTo(-0.4, 0.42); ctx.lineTo(0.4, 0.42);
+        ctx.moveTo(-0.3, 0.42); ctx.lineTo(-0.3, 0.18);
+        ctx.moveTo(0.3, 0.42); ctx.lineTo(0.3, 0.18);
+        ctx.stroke();
+        SPRITES.cycle(ctx, { look: 0, phase: 0 });
+      });
       for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, () => drawPuddle(ctx, still ? 0 : now + c));
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
       if (!lane.ents) continue;
@@ -231,6 +241,7 @@ export function createRenderer(canvas) {
               ctx.globalAlpha = 0.5;
             }
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
+            if (state.cycle) SPRITES.cycle(ctx, { look: 1, phase: now });
             drawStudent(ctx, p.face, arc * 0.16);
           });
         }

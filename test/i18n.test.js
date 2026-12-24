@@ -62,10 +62,10 @@ test('English reads exactly as it did before the words moved out of the rules', 
   const said = playRuns();
   const all = said.join('\n');
   assert.doesNotMatch(all, /[{}]|undefined|null|NaN/);
-  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.']) {
+  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', '+1 life', 'Cycle returned', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), 'e71a2a5a43e2262ff6e11e3015904e6f74e3688328e32b93cd32d702649d9446');
+  assert.equal(createHash('sha256').update(all).digest('hex'), 'b4008d25214e3dc34f7e3a5565172c98fd816b4d20d5e70c53c061f04e6818ad');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {

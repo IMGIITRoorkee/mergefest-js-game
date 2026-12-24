@@ -5,6 +5,7 @@ import { availableParallelism } from 'node:os';
 import { isMainThread, Worker, workerData } from 'node:worker_threads';
 import { checkMargin, replayAndVerify, solveDay } from './solver.js';
 import { MORNING_EVERY } from '../src/game/config.js';
+import { generateDay } from '../src/game/level.js';
 
 const SEEDS = 100;
 const DAYS = 15;
@@ -42,6 +43,7 @@ if (isMainThread) {
     for (let seed = workerData + 1; seed <= SEEDS; seed += WORKERS) {
       const result = solveDay(day, seed, { verifyMargin: true });
       assert.ok(result.won, `day ${day} seed ${seed}: ${result.failure ?? 'no route'}`);
+      if (generateDay(day, seed).cycleStand) assert.ok(result.won, `cycle day ${day} seed ${seed} must remain winnable`);
       if (day % MORNING_EVERY) continue;
       const morning = solveDay(day, seed, { verifyMargin: true, morning: true });
       assert.ok(morning.won, `morning ${day} seed ${seed}: ${morning.failure ?? 'no route'}`);

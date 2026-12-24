@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, CYCLE_ODDS, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS } from '../data/menus.js';
@@ -65,6 +65,8 @@ export function generateDay(day, seed, morning = false) {
   const s = seed >>> 0;
   const nights = nightRng(day, s);
   const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
+  const cycleRng = !morning && createRng(mixSeed(dayKey(day, s) ^ 0x6379636c));
+  const cycleStand = cycleRng && cycleRng.next() < CYCLE_ODDS ? placeCycle(cycleRng, lanes) : null;
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   return {
@@ -78,9 +80,22 @@ export function generateDay(day, seed, morning = false) {
     start: 'lhc',
     night, // an id from src/data/nights.js, or null
     lanes,
+    ...(cycleStand && { cycleStand }),
     ...(morning && { morning }), // true for a breakfast run
     ...(night === 'storm' && { storm: brewStorm(nights) }),
   };
+}
+
+function placeCycle(rng, lanes) {
+  const spots = [];
+  for (let row = 1; row < ROWS - 1; row++) {
+    const lane = lanes[row];
+    if (lane.type !== 'grass') continue;
+    for (let col = 0; col < COLS; col++) {
+      if (!isBlocked(lane, col) && !lane.snacks?.some((snack) => snack.col === col)) spots.push({ col, row });
+    }
+  }
+  return rng.pick(spots);
 }
 
 // Lightning strikes after each of the `gaps`, in seconds, over and over. `age`

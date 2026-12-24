@@ -157,6 +157,7 @@ export default {
   chaiLate: 'चाय!',
   life: '+1 जान',
   cardFound: 'ID!',
+  cycleReturned: 'तुमने साइकिल लौटा दी।',
   noId: 'ID नहीं, तो एंट्री नहीं।',
 
   dailyResult: 'Cross to the Mess · {date}\nदिन {day} · {score} पॉइंट\n{meals}',
