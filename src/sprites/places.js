@@ -6,12 +6,19 @@ import { t } from '../i18n/t.js';
 // in pixels: (x, y) is the top-left corner, T is one tile, w is the width in
 // tiles. Each landmark is one tile tall, seen from the front.
 
-export function fitText(ctx, text, maxWidth, size, weight) {
+function fitText(ctx, text, maxWidth, size, weight) {
   let px = size;
   do {
     ctx.font = `${weight} ${px}px ${FONT}`;
     px -= 1;
   } while (ctx.measureText(text).width > maxWidth && px > 6);
+}
+
+// The message `says` in capitals, no wider than `maxWidth`.
+export function capitals(ctx, says, maxWidth, size, weight, x, y, fill, align) {
+  const text = t(says).toUpperCase();
+  fitText(ctx, text, maxWidth, Math.round(size), weight);
+  write(ctx, text, x, y, fill, align);
 }
 
 function sign(ctx, T, text, cx, cy, maxW, plate, ink) {
@@ -123,9 +130,7 @@ export function drawStart(ctx, T, id, row) {
   const y = row * T;
   rect(ctx, 0, y, COLS * T, T, '#8f7d6a');
   paving(ctx, T, y, 0.5, '#7f6e5c');
-  const label = t({ id: `place.${id}` }).toUpperCase();
-  fitText(ctx, label, T * 3.2, Math.round(T * 0.36), 900);
-  write(ctx, label, T * 0.2, y + T * 0.56, 'rgba(255,255,255,0.22)', 'left');
+  capitals(ctx, { id: `place.${id}` }, T * 3.2, T * 0.36, 900, T * 0.2, y + T * 0.56, 'rgba(255,255,255,0.22)', 'left');
 }
 
 // The joints between paving stones, one pixel wide; `across` is how far down.
@@ -153,9 +158,7 @@ export function drawField(ctx, T, row) {
   box(ctx, px, y + T * 0.32, T * 1.8, T * 0.36, T * 0.04, '#a8966a');
   rect(ctx, px + T * 0.2, y + T * 0.32, Math.max(1, T * 0.025), T * 0.36, 'rgba(255,255,255,0.7)');
   rect(ctx, px + T * 1.6, y + T * 0.32, Math.max(1, T * 0.025), T * 0.36, 'rgba(255,255,255,0.7)');
-  const label = t({ id: 'place.lbs' }).toUpperCase();
-  fitText(ctx, label, T * 3.4, Math.round(T * 0.36), 900);
   for (const [x, align] of [[T * 0.4, 'left'], [W - T * 0.4, 'right']]) {
-    write(ctx, label, x, y + T * 0.52, 'rgba(255,255,255,0.2)', align);
+    capitals(ctx, { id: 'place.lbs' }, T * 3.4, T * 0.36, 900, x, y + T * 0.52, 'rgba(255,255,255,0.2)', align);
   }
 }

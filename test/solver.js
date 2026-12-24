@@ -41,8 +41,8 @@ function popHeap(heap) {
 }
 
 // A game waiting to start this day's dinner, or the breakfast run after it.
-export function gameFor(day, seed, morning = false) {
-  const game = createGame({ seed, day });
+export function gameFor(day, seed, morning = false, onEvent) {
+  const game = createGame({ seed, day, onEvent });
   if (morning) {
     Object.assign(game.state, { mode: 'won', wait: 0 });
     game.step(DT);

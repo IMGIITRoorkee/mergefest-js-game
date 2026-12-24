@@ -1,6 +1,7 @@
 import { KEYS } from './engine/input.js';
 import { describe, inspect, turns } from './game/practice.js';
 import { practiceWords } from './i18n/en.js';
+import { arrival } from './ui/arrival.js';
 
 // Loaded on first use. The host owns the renderer and normal game loop.
 export function startPractice(view, announcer, createGame, seed, english, draw, close) {
@@ -21,9 +22,10 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   announcer.stop();
   view.hideToast();
 
-  let last, hit;
+  let last, hit, ended;
   const game = createGame({ seed, onEvent(type, data) {
     if (type === 'hit') hit = data;
+    if (type === 'over') ended = data.text[0]; // why the run ended
   } });
   const { state } = game;
   const turn = turns(game);
@@ -68,8 +70,8 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
     }
     hit = null;
     turn(...(move || [0, 0]));
-    const words = hit ? [{ id: 'crash', kind: hit }] : [];
-    if (state.meal) words.push({ id: 'say.' + state.meal.place, menu: state.meal.menu });
+    const words = hit ? [{ id: 'crash', kind: hit }] : ended ? [ended] : [];
+    if (state.meal) words.push(...arrival(state.meal));
     if (!state.lives) words.push({ id: 'outOfLives' });
     if (state.mode !== 'play') words.push({ id: 'finish' });
     else words.push(...describe(state, !!hit));

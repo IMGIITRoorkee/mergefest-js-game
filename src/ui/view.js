@@ -1,4 +1,4 @@
-import { timeText } from '../game/game.js';
+import { secondsLeft, timeText } from '../game/game.js';
 import { SOON, LIVES } from '../game/config.js';
 import { t, lang } from '../i18n/t.js';
 
@@ -51,15 +51,15 @@ const HTML = `
   <canvas data-el="canvas" tabindex="0" role="img" data-label="board"></canvas>
   <div class="chips">
     <div class="left">
-      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" data-label="time">0:00</span></span>
+      <span class="chip"><svg class="watch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9V6M6.5 2h3M12 4.5l1-1"/></svg><span data-el="clock" role="timer" data-label="time"></span></span>
       <button class="chip mute" type="button" data-el="pause" data-label="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4v8M11 4v8"/></svg></button>
       <button class="chip mute" type="button" data-el="mute" data-label="mute" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6H5L8 3V13L5 10H2Z"/><path class="wave" d="M11 6q2 2 0 4M13 4q4 4 0 8"/><path class="off" d="M11 6l3 4M14 6l-3 4"/></svg></button>
       <button class="chip mute" type="button" data-el="lang"></button>
       <span class="chip" data-el="id"></span>
     </div>
     <div class="side">
-      <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score">0</b></span>
-      <span class="chip closing" data-el="closing" role="timer">Mess closes in 15s</span>
+      <span class="chip"><span class="lives" data-el="lives" role="img">${'<i></i>'.repeat(LIVES)}</span><b class="score" data-el="score" aria-label="Score"></b></span>
+      <span class="chip closing" data-el="closing" role="timer"></span>
     </div>
   </div>
   <p class="toast" data-el="toast" aria-hidden="true"></p>
@@ -141,7 +141,7 @@ export function createView(root) {
     hud(state) {
       const { level } = state;
       const clock = timeText(state.clock);
-      const left = Math.max(0, Math.ceil(level.closesAt - state.clock));
+      const left = secondsLeft(state);
       // Pausing only works mid-run, so the button is off before the first move,
       // on the game-over card and under the pause card.
       const canPause = !state.practice && state.mode === 'play' && !state.paused;
@@ -157,7 +157,7 @@ export function createView(root) {
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
       write('closing', { id: level.closed ? 'shut' : 'closes', left });
-      closing.classList.toggle('soon', !level.closed && left <= SOON);
+      closing.classList.toggle('soon', left <= SOON);
       closing.classList.toggle('shut', level.closed);
       const lives = $('lives');
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
@@ -247,7 +247,7 @@ export function createView(root) {
     },
 
     setMuted(muted) {
-      el.muteButton.setAttribute('aria-pressed', String(muted));
+      el.muteButton.setAttribute('aria-pressed', muted);
       label(el.muteButton, muted ? 'unmute' : 'mute');
     },
 
@@ -263,10 +263,6 @@ export function createView(root) {
       el.langButton.lang = code;
       el.langButton.textContent = short;
       el.langButton.setAttribute('aria-label', name);
-    },
-
-    destroy() {
-      clearTimeout(toastTimer);
     },
   };
 }

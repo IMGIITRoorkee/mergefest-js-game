@@ -4,6 +4,9 @@ import { createGame } from '../src/game/game.js';
 import { inspect, describe, turns } from '../src/game/practice.js';
 import { START, HOLD_STEP } from '../src/game/config.js';
 import { hitAt } from '../src/game/level.js';
+import { startPractice } from '../src/practice.js';
+import english from '../src/i18n/en.js';
+import { t } from '../src/i18n/t.js';
 
 function start() {
   const game = createGame({ seed: 42 });
@@ -101,4 +104,47 @@ test('a monkey takes the ID card in a run but never in practice', () => {
     assert.equal(state.lives, 2);
     assert.equal(state.card === null, practice);
   }
+});
+
+// Just enough of the page for startPractice: elements that take whatever is done to them.
+function element() {
+  return { style: {}, setAttribute() {}, append() {}, before() {}, focus() {}, replaceWith() {} };
+}
+
+// Practice mode on seed 42, with what it says and a key to press.
+function practise(context) {
+  globalThis.document = { createElement: element };
+  context.after(() => delete globalThis.document);
+  const heard = [];
+  const view = { canvas: element(), practice: element(), live: element(), hideToast() {}, announce() {} };
+  const announcer = { handle: (type, words) => heard.push(t(words)), stop() {} };
+  const practice = startPractice(view, announcer, createGame, 42, english, () => {}, () => {});
+  const press = (code) => practice.walk.onkeydown({ code, preventDefault() {}, stopPropagation() {} });
+  return { state: practice.state, heard, press };
+}
+
+test('practice says the canteen bill', (context) => {
+  const { state, heard, press } = practise(context);
+  state.card = { col: 1, row: 10 }; // turned away from the mess: the canteen
+  state.level.lanes[1].trees = [];
+  state.level.lanes[1].blocks = [];
+  Object.assign(state.player, { row: 1, col: START.col, fromRow: 1, fromCol: START.col });
+  press('ArrowUp');
+  assert.match(heard.at(-1), /^No ID, no entry\. Canteen reached\. Dinner: .*\. Bill: 40 points\./);
+});
+
+test('practice ends when the canteen shuts, and says why', (context) => {
+  const { state, heard, press } = practise(context);
+  while (state.mode === 'play') press('Space');
+  assert.equal(state.day, 1);
+  assert.match(heard.at(-1), /^The canteen shut\. You went to bed hungry\. .*Practice over\./);
+});
+
+test('practice says which meal it is on reaching the mess', (context) => {
+  const { state, heard, press } = practise(context);
+  state.level.lanes[1].trees = [];
+  state.level.lanes[1].blocks = [];
+  Object.assign(state.player, { row: 1, col: START.col, fromRow: 1, fromCol: START.col });
+  press('ArrowUp');
+  assert.match(heard.at(-1), /^Mess reached\. Dinner: /);
 });

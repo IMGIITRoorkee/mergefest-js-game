@@ -12,7 +12,7 @@ import { ROUTE } from '../src/data/route.js';
 import { phrase } from '../src/ui/announcer.js';
 import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
-import { MENUS, CANTEEN } from '../src/data/menus.js';
+import { MENUS, BREAKFAST, CANTEEN } from '../src/data/menus.js';
 import english, { practiceWords, runWords } from '../src/i18n/en.js';
 import hi from '../src/i18n/hi.js';
 import { addWords, setLang, t } from '../src/i18n/t.js';
@@ -62,10 +62,10 @@ test('English reads exactly as it did before the words moved out of the rules', 
   const said = playRuns();
   const all = said.join('\n');
   assert.doesNotMatch(all, /[{}]|undefined|null|NaN/);
-  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.', 'CGPA: ']) {
+  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'You went to bed hungry', 'Mess reached', 'Fog has rolled in.', 'CGPA: ']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), '59c25ce08dafc0af66d3f102ab6a2ce4f30d438e6ad3c6647e25257759bbe9dd');
+  assert.equal(createHash('sha256').update(all).digest('hex'), 'c210f0d28aba0ca1d0b8cee930105ba819c7d3f2ce8f028249131f7979d5acd7');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {
@@ -114,15 +114,16 @@ test('the first step hides the prompt, whichever one it is, but no other toast',
   view.toast([{ id: 'night.fog' }]);
   view.hidePrompt();
   assert.ok(classes.has('on'), 'the news of the day is gone too early');
-  view.destroy();
+  view.hideToast();
 });
 
 const blanks = (line) => (line.match(/{\w+}/g) || []).sort();
 
 for (const [code, words] of Object.entries({ hi })) {
   test(`${code} has every message, with the same blanks and as many lines`, () => {
-    const dishes = [...MENUS, ...CANTEEN].map(({ name }) => `menu.${name}`);
-    assert.deepEqual(Object.keys(words).sort(), [...Object.keys(en), ...dishes].sort());
+    const dishes = [...MENUS, ...BREAKFAST, ...CANTEEN].map(({ name }) => `menu.${name}`);
+    const own = [...dishes, 'when.am', 'when.pm', 'dish.Breakfast', 'dish.Dinner']; // English already, as they are
+    assert.deepEqual(Object.keys(words).sort(), [...Object.keys(en), ...own].sort());
     for (const id of Object.keys(en)) {
       const [ours, theirs] = [en[id], words[id]].map((w) => [w].flat());
       assert.equal(theirs.length, ours.length, `${id} has a different number of lines`);
@@ -149,8 +150,8 @@ test('a message is said in the chosen language, or in English if it is missing t
   assert.equal(setLang('hi'), true);
   assert.equal(t({ id: 'resume' }), 'Resume');
   assert.equal(t({ id: 'back', place: 'road' }), 'वापस मेन रोड से शुरू।');
-  assert.equal(t({ id: 'say.mess', menu: 'kheer' }), 'मेस आ गई। डिनर: खीर।');
-  hi['hit.dog'].forEach((line, i) => assert.equal(t({ id: 'hit.dog', roll: (i + 0.5) / 3 }), line));
+  assert.equal(t({ id: 'say.mess', menu: 'kheer', dish: 'Dinner' }), 'मेस आ गई। डिनर: खीर।');
+  hi['hit.dog'].forEach((line, i) => assert.equal(t({ id: 'hit.dog', roll: (i + 0.5) / 3, when: 'pm' }), line.replace('{when}', 'रात')));
 });
 
 test('the end of a daily run is told in Hindi too', (context) => {

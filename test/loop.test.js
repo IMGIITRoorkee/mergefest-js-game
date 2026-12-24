@@ -532,3 +532,33 @@ test('a screen too short for half the board still plays with part of it off scre
   assert.equal(state.paused, true, 'half of what fits is not enough');
   board.disconnectedCallback();
 });
+
+test('removing the game closes its audio context, and a remount makes a new one', async (t) => {
+  const { board } = await mountBoard(t);
+  const contexts = [];
+  window.AudioContext = class {
+    state = 'running';
+    sampleRate = 100;
+    constructor() { contexts.push(this); }
+    createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length) }; }
+    createBufferSource() { return { connect() {}, start() {} }; }
+    close() {
+      this.state = 'closed';
+      return Promise.resolve();
+    }
+  };
+  // A new board reads the mock when it is mounted.
+  const remount = () => {
+    board.disconnectedCallback();
+    board.connectedCallback();
+  };
+
+  remount();
+  remount(); // removed before anything unlocked the sound
+  assert.equal(contexts.length, 0);
+  press('ShiftLeft');
+  remount();
+  press('ShiftLeft');
+  board.disconnectedCallback();
+  assert.deepEqual(contexts.map((c) => c.state), ['closed', 'closed']);
+});

@@ -22,12 +22,13 @@ Holding walks one step every 0.2 seconds, the same on every computer and whateve
 
 You have three lives. Getting hit costs one, and the run ends when you're out of them.
 
-- Make it before the mess shuts and you eat in the mess, with bonus points for every second to spare. Too late and the mess door says CLOSED, so you eat Maggi at the canteen next door for fewer points. Either way, the next day starts.
+- Make it before the mess shuts and you eat in the mess, with bonus points for every second to spare. Too late and the mess door says CLOSED, so you eat Maggi at the canteen next door and pay for it: 40 points, plus 4 for every second since the mess shut, but never more than you have. Either way, the next day starts.
+- The canteen shuts 20 seconds after the mess. Miss that too and you go to bed hungry: you lose a life and the next day starts.
 - Reach the mess and your student sits down at a table outside the door and eats a thali of that night's menu, right on the board (a campus dog comes to watch), before the next day starts.
 - Pick up snacks on the way: a samosa for points, chai to keep the mess open a few seconds longer, and now and then a spare life.
 - Keep stepping forward without stopping to build a rush: double points after four quick steps, triple after eight. While it lasts, a badge beside the student shows the multiplier, the steps to the next one and the time left before it runs out.
 - Every day is a different bhawan's mess, and the traffic gets 5% faster.
-- After the dinner of every third day there's an extra run to breakfast at the same mess, before the next day starts. The clock, points and lives work as they do at dinner.
+- After the dinner of every third day there's an extra run to breakfast at the same mess, before the next day starts: in daylight, straight after the 9 am class, with only cycles and e-rickshaws on the roads. The clock, points and lives work as they do at dinner.
 
 ## What it's made of
 
@@ -147,7 +148,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 32 KB gzipped, or a language file over 6 KB |
+| `npm run size` | Fails if the built game is over 34 KB gzipped, or a language file over 6 KB |
 
 ## Contributing
 

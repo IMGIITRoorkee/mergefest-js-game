@@ -76,14 +76,26 @@ test('events come about as often as EVENT_CHANCE says, and not in runs', () => {
   assert.ok(Math.abs(next / events - EVENT_CHANCE) < 0.07, `${next / events} of days after an event`);
 });
 
-// The fingerprint was taken from the game before it had night events. It
-// changes if you change how days are built: if you meant to, put in the new one.
+// Road layouts were deliberately revised for the traffic behaviours in #45.
+// This fingerprint still checks that night events don't change the base day.
 test('take the event away and every day is what it was before there were events', () => {
+  // Area labels became IDs upstream. Keep the original labels in the fingerprint.
+  const areaLabels = {
+    mess: 'the mess',
+    gate: 'the bhawan gate',
+    lbs: 'LBS ground',
+    thomason: 'the Main Building',
+    road: 'the main road',
+    mgcl: 'MGCL',
+    lhc: 'the LHC',
+  };
   const hash = createHash('sha256');
   for (const seed of SEEDS) {
     for (const day of DAYS) {
       const { night, soon, storm, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
+        assert.ok(Object.hasOwn(areaLabels, lane.area));
+        lane.area = areaLabels[lane.area];
         delete lane.puddles;
         for (const snack of lane.snacks || []) if (snack.kind === 'coffee') snack.kind = 'samosa';
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
@@ -91,7 +103,7 @@ test('take the event away and every day is what it was before there were events'
       hash.update(JSON.stringify(level));
     }
   }
-  assert.equal(hash.digest('hex'), '8a53ea9e49d4d3f8f9325d07647fd617b4366db410f6989fbe4fa09590b69f20');
+  assert.equal(hash.digest('hex'), 'db0ef7114ad3f4a1fca5ca6335aa7136f31237613487ab9a1d0ea678d14aa422');
 });
 
 test('the banner and a toast name the event', () => {

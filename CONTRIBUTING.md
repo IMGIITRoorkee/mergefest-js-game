@@ -84,7 +84,7 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 
 ## Ground rules
 
-- **Keep it small.** The game sits on 404 pages and has to load instantly. Don't add libraries, and keep the build under 32 KB gzipped (`npm run size` checks this).
+- **Keep it small.** The game sits on 404 pages and has to load instantly. Don't add libraries, and keep the build under 34 KB gzipped (`npm run size` checks this).
 - **Original art only.** Draw sprites in code, like the ones in `src/sprites/`, or use art you made yourself. Nothing copied from other games, and no official IITR logos or emblems. Landmarks should look like the real building; check a photo.
 - **Rules stay testable.** Code in `src/game/` must not touch the DOM or the canvas. If you change how the game plays, add or update a test in `test/`.
 - **Phones count.** Check your change on a narrow screen with touch, not only with a keyboard.
@@ -102,7 +102,7 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 | Add something new that moves | `src/game/kinds.js`, its hit lines in `src/i18n/en.js`, a sprite in `src/sprites/`, and `src/sprites/index.js` |
 | Change how hard a day is | `dayDifficulty` in `src/game/config.js` |
 | Change how lanes are built | `src/game/level.js` |
-| Change scoring, lives, or when the mess shuts | `CLOSES_IN` and `DINNER` in `src/game/config.js`, and `src/game/game.js` |
+| Change scoring, lives, the canteen bill, or when the mess and canteen shut | `CLOSES_IN`, `DINNER` and `CANTEEN` in `src/game/config.js`, and `src/game/game.js` |
 | Change the stopwatch, lives and score, or how messages are shown | `src/ui/view.js` |
 | Change the dinner scene at the mess | `src/sprites/meal.js` |
 | Add or change a snack | `SNACKS` in `src/game/config.js`, `eatSnack` in `src/game/game.js`, and its drawing in `src/sprites/effects.js` |

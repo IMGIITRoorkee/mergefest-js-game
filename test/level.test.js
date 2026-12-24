@@ -145,13 +145,13 @@ for (const [kind, { len, speed }] of Object.entries(KINDS)) {
   }
 }
 
-test('gaps stay the same as things move and wrap', () => {
+test('constant-speed lanes keep their gaps as things move and wrap', () => {
   const { lanes } = generateDay(4, 99);
   const before = lanes.map((l) => (l.ents ? gaps(l).sort() : null));
   const rng = createRng(7);
   for (let i = 0; i < 60 * 20; i++) advanceLanes(lanes, 1 / 60, rng);
   lanes.forEach((lane, r) => {
-    if (!lane.ents) return;
+    if (!lane.ents || lane.traffic || lane.kind === 'crowd') return;
     gaps(lane)
       .sort()
       .forEach((g, i) => assert.ok(Math.abs(g - before[r][i]) < 1e-6));
@@ -249,4 +249,24 @@ test('dropCard always picks a reachable, puddle-free grass tile within remaining
       });
     }
   }
+});
+test('study groups do not appear on day 1 and show up on path lanes from day 2', () => {
+  for (const seed of SEEDS) {
+    for (const lane of generateDay(1, seed).lanes) {
+      assert.notEqual(lane.kind, 'studyGroup');
+      for (const e of lane.ents || []) assert.notEqual(e.kind, 'studyGroup');
+    }
+  }
+  let day2PlusGroups = 0;
+  for (const seed of SEEDS.slice(0, 40)) {
+    for (const day of [2, 3, 5]) {
+      for (const lane of generateDay(day, seed).lanes) {
+        if (lane.kind === 'studyGroup') {
+          assert.equal(lane.type, 'path');
+          day2PlusGroups += 1;
+        }
+      }
+    }
+  }
+  assert.ok(day2PlusGroups > 0, 'expected studyGroup lanes from day 2 onward');
 });

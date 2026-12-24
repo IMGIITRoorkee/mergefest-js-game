@@ -46,6 +46,14 @@ export function createSynth() {
     if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
   }
 
+  // For when the game leaves the page: browsers only allow a few open contexts.
+  function close() {
+    silence();
+    ctx?.close().catch(() => {});
+    ctx = null;
+    noiseBuf = null;
+  }
+
   // Plays `source` from time `t`: quickly up to `vol`, then fading for `dur`.
   function fade(source, from, t, dur, vol, attack, output) {
     const g = ctx.createGain();
@@ -177,5 +185,5 @@ export function createSynth() {
     SOUNDS[cue]?.(output);
   }
 
-  return { unlock, suspend, silence, play };
+  return { unlock, suspend, silence, play, close };
 }

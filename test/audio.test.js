@@ -26,6 +26,7 @@ test('cue picker maps each game event to a distinct sound cue', () => {
   assert.equal(cues.pick('tick', 5, playState), 'tick');
   assert.equal(cues.pick('thunder', undefined, playState), 'thunder');
   assert.equal(cues.pick('closed', undefined, playState), 'closed');
+  assert.equal(cues.pick('hungry', { time: 35 }, playState), 'closed');
   assert.equal(cues.pick('arrive', { place: 'mess' }, { mode: 'won', paused: false }), 'messBell');
   assert.equal(cues.pick('arrive', { place: 'canteen' }, { mode: 'won', paused: false }), 'canteenSizzle');
   assert.equal(cues.pick('over', {}, { mode: 'over', paused: false }), 'over');
