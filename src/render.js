@@ -1,4 +1,4 @@
-import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles, rect } from './sprites/index.js';
+import { SPRITES, drawStudent, drawGuard, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles, rect } from './sprites/index.js';
 import { COLS, ROWS, SAFE_TIME, WIN_PAUSE, HOP_TIME } from './game/config.js';
 import { CUE_TIME, KINDS } from './game/kinds.js';
 import { lang } from './i18n/t.js';
@@ -61,6 +61,7 @@ export function createRenderer(canvas) {
     previousWait = state.wait;
     for (const lane of previousLevel.lanes) {
       if (lane.ents) for (const e of lane.ents) previousX.set(e, e.x);
+      if (lane.guard) previousX.set(lane.guard, lane.guard.x);
     }
   }
 
@@ -281,6 +282,13 @@ export function createRenderer(canvas) {
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
       drawFog(ctx, size.width, size.height, T, ox, oy, px, py, still ? 0 : now);
       ctx.restore();
+    }
+
+    // The lawn guard and his torch, above the darkness and the fog, so he's
+    // always fair. Row 1 is where the dinner table stands.
+    for (const r of visible) {
+      const { guard } = lanes[r];
+      if (guard && !(dinner && r === 1)) inTiles(ctx, T, entityX(guard) + 0.5, r + 0.5, () => drawGuard(ctx, guard));
     }
 
     // Night lighting: lamps, floodlights, headlights and buildings. A power cut

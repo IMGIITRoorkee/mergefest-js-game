@@ -1,5 +1,5 @@
 import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, CANTEEN, SOON, STORM, MORNING_EVERY } from './config.js';
-import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic, dropCard } from './level.js';
+import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic, dropCard, guardSees, guardNear } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { CANTEEN as CANTEEN_MENU } from '../data/menus.js';
 
@@ -487,6 +487,21 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     const pos = playerPosition(p);
     const row = Math.round(pos.row);
     const lane = state.level.lanes[row];
+    if (student.safe <= 0 && guardSees(lane, pos.col)) {
+      const col = Math.round(pos.col);
+      const back = !blockerAt(state.level.lanes[row + 1], col);
+      student.queued = null;
+      stopHold(student);
+      student.safe = SAFE_TIME;
+      student.near = 1; // he is, and this toast says so
+      emit('toast', [{ id: 'guard', back }]);
+      if (back) {
+        // A slide, so there's no hop to hear and a puddle doesn't carry it on.
+        Object.assign(p, { col, row });
+        go(student, 0, 1, true);
+        return;
+      }
+    }
     const thing = student.safe <= 0 && hitAt(lane, pos.col);
     if (thing) {
       Object.assign(p, { col: pos.col, row, hop: 1 });
@@ -504,6 +519,11 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
       }
     }
     repeatHold(student, dt);
+    // Said as he comes near, and again once he faces the other way.
+    const guard = guardNear(lane, p.col) || guardNear(state.level.lanes[row - 1] || lane, p.col);
+    const near = guard ? guard.facing || -1 : 0;
+    if (guard && near !== student.near) emit('guard', guard);
+    student.near = near;
     const traffic = approachingTraffic(state.level.lanes, row, pos.col);
     if (traffic) {
       const { vehicle, pass, kind, dir, seconds } = traffic;
@@ -563,6 +583,7 @@ function newDay() {
     queued: null,
     meal: null,
     card: null,
+    near: 0, // the lawn guard is near: 1 facing the student, -1 facing away
     rush: noRush(),
     fx: [],
   };

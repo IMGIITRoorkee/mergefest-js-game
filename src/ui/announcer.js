@@ -105,9 +105,9 @@ export function createAnnouncer(write) {
       // What a toast is about is in the name of its first message.
       const about = type === 'toast' && data[0].id;
       if (/^hit/.test(about)) sayHit(text);
-      // Walking into a tree or a building is the least important: it's only
-      // read if nothing else is about to be.
-      else if (/^bump/.test(about)) {
+      // Walking into a tree or a building, or a guard close by, is the least
+      // important: it's only read if nothing else is about to be.
+      else if (type === 'guard' || /^bump/.test(about)) {
         if (!hitTimer && (!unwritten || unwritten.type === 'bump')) say('bump', text);
       } else if (hitTimer) hold(type, text);
       else say(type, text);
@@ -118,7 +118,8 @@ export function createAnnouncer(write) {
 
 // The words for an event, or '' if it isn't read out.
 export function phrase(type, data) {
-  if (type === 'toast') return t(data);
+  if (type === 'toast') return t(data.flatMap((m) => (m.back ? [m, { id: 'say.back' }] : m)));
+  if (type === 'guard') return t(data);
   if (type === 'area') return t({ id: `place.${data}` });
   if (type === 'countdown') return data === COUNTDOWN ? t({ id: 'say.countdown', seconds: data }) : '';
   if (type === 'resume') return t({ id: 'say.resume' });

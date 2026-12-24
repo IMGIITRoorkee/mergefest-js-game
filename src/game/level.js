@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, GUARD, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS, BREAKFAST } from '../data/menus.js';
@@ -63,6 +63,7 @@ export function generateDay(day, seed, morning = false) {
   const s = seed >>> 0;
   const nights = nightRng(day, s);
   const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
+  if (!morning) placeGuard(day, s, lanes);
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   lanes.forEach((lane, row) => setUpTraffic(lane, day, s, row, diff.gap));
@@ -80,6 +81,60 @@ export function generateDay(day, seed, morning = false) {
     ...(morning && { morning }), // true for a breakfast run
     ...(night === 'storm' && { storm: brewStorm(nights) }),
   };
+}
+
+// The guard has his own random numbers too, so a day without him comes out the
+// same as if he didn't exist. He walks the widest clear stretch of his row, from
+// one edge, tree or landmark to the next. Never the row in front of the start.
+export function placeGuard(day, seed, lanes, odds = GUARD.odds) {
+  const rng = createRng(mixSeed(dayKey(day, seed) ^ 0x67756172));
+  if (day < GUARD.from || rng.next() >= odds) return;
+  const lane = rng.pick(lanes.filter((l, r) => l.type === 'grass' && r < START.row - 1));
+  let lo = 0;
+  let best = [0, -1];
+  for (let c = 0; c <= COLS; c++) {
+    if (c < COLS && !isBlocked(lane, c)) continue;
+    if (c - lo > best[1] - best[0] + 1) best = [lo, c - 1];
+    lo = c + 1;
+  }
+  const [from, to] = best;
+  lane.guard = { x: rng.int(from, to), from, to, dir: rng.next() < 0.5 ? -1 : 1, wait: 0 };
+}
+
+function advanceGuard(guard, dt) {
+  if (guard.wait > 0) {
+    guard.wait -= dt;
+    return;
+  }
+  guard.x += guard.dir * GUARD.speed * dt;
+  if (guard.x > guard.from && guard.x < guard.to) return;
+  guard.x = guard.dir < 0 ? guard.from : guard.to;
+  guard.dir = -guard.dir;
+  guard.wait = GUARD.pause;
+}
+
+// How many tiles `col` is in front of this lane's guard, below 0 behind him.
+// NaN without a guard, or with a tree or landmark in between.
+function guardAhead({ guard }, col) {
+  return guard && col >= guard.from && col <= guard.to ? (col - Math.round(guard.x)) * guard.dir : NaN;
+}
+
+// Is a student at `col` in the light of the guard's torch? Counted in whole
+// tiles, on his own row only.
+export function guardSees(lane, col) {
+  const ahead = guardAhead(lane, Math.round(col));
+  return ahead > 0 && ahead <= GUARD.cone;
+}
+
+// What screen readers hear about a guard within two columns of `col`, or null.
+export function guardNear(lane, col) {
+  const ahead = guardAhead(lane, col);
+  const n = Math.abs(ahead);
+  if (!(n <= 2)) return null;
+  const { dir } = lane.guard;
+  return n
+    ? { id: 'say.guard', n, at: ahead > 0 ? -dir : dir, facing: ahead > 0 ? 1 : -1 }
+    : { id: 'say.guardHere', at: dir };
 }
 
 // Lightning strikes after each of the `gaps`, in seconds, over and over. `age`
@@ -234,6 +289,7 @@ function fillLane(rng, k, guest, gap) {
 export function advanceLanes(lanes, dt, rng, onWake) {
   for (let r = 0; r < lanes.length; r++) {
     const lane = lanes[r];
+    if (lane.guard) advanceGuard(lane.guard, dt);
     if (!lane.ents) continue;
     let speed = lane.speed;
     if (lane.nap) {

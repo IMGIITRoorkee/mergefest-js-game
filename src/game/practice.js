@@ -1,5 +1,5 @@
 import { CANTEEN, COLS, HOLD_STEP, HOP_TIME, WIN_PAUSE } from './config.js';
-import { advanceLanes, blockerAt, hitAt, SIDES, SPAN } from './level.js';
+import { advanceLanes, blockerAt, guardNear, guardSees, hitAt, SIDES, SPAN } from './level.js';
 import { playerPosition } from './game.js';
 
 export function turns({ state, move, step, getUp }) {
@@ -29,7 +29,7 @@ const frames = HOLD_STEP * 60;
 // Copy only what moves. No random draws: the shortest new nap or
 // waking interval is longer than our single-turn collision forecast.
 function copy(lane) {
-  return { ...lane, ents: lane.ents?.map(e => ({ ...e })), nap: lane.nap && { ...lane.nap } };
+  return { ...lane, ents: lane.ents?.map(e => ({ ...e })), nap: lane.nap && { ...lane.nap }, guard: lane.guard && { ...lane.guard } };
 }
 
 export function inspect({ level, player, safe }, dc, dr) {
@@ -40,6 +40,8 @@ export function inspect({ level, player, safe }, dc, dr) {
   if (place) return [{ id: 'obstruction', place }];
 
   const words = lane.type === 'road' ? [{ id: 'road' }] : [];
+  const guard = guardNear(lane, col);
+  if (guard) words.push(guard);
   const target = copy(lane);
   const path = [target];
   if (dr) path.push(copy(level.lanes[player.row]));
@@ -54,6 +56,10 @@ export function inspect({ level, player, safe }, dc, dr) {
     const at = Math.round(pos.row) === row ? target : path[1];
     const thing = hitAt(at, pos.col);
     safe -= 1 / 60;
+    if (i <= frames && safe <= 0 && guardSees(at, pos.col)) {
+      words.push({ id: 'torch' });
+      return words;
+    }
     if (thing && safe <= 0) {
       words.push({ id: i <= frames ? 'danger' : 'incoming', kind: thing.kind || at.kind,
         dir: thing.dir || at.dir, turns: Math.ceil(i / frames) });
@@ -74,7 +80,7 @@ export function describe(state, around = false) {
   if (level.closed) words.push({ id: 'late' });
   if (safe > 0) words.push({ id: 'protection', turns: Math.round(safe / HOLD_STEP) });
   [...SIDES, [0, 0]].forEach(([dc, dr], side) => {
-    if (around || side === 0 || (side === 4 && level.lanes[row].ents)) {
+    if (around || side === 0 || (side === 4 && (level.lanes[row].ents || level.lanes[row].guard))) {
       words.push({ id: 'direction', side }, ...inspect(state, dc, dr));
     }
   });

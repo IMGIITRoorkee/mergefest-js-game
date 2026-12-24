@@ -42,6 +42,7 @@ export default {
   clear: 'रास्ता साफ़ है।',
   road: 'सड़क।',
   safeStep: 'यह चाल सुरक्षित है।',
+  torch: 'इस चाल में गार्ड वापस भेज देगा।',
   'hit.cycle': [
     'साइकिल ने ठोक दिया। घंटी? वो क्या होती है?',
     'फ़ुल स्पीड साइकिल, और चलाने वाला फ़ोन पर।',
@@ -135,6 +136,8 @@ export default {
   canteenCloses: 'कैंटीन मेस के {seconds} सेकंड बाद बंद होती है।',
   hungry: 'कैंटीन भी बंद हो गई। आज भूखे पेट सोना पड़ा।',
   hungryMorning: 'कैंटीन भी बंद हो गई। आज नाश्ता नहीं मिला।',
+
+  guard: 'लॉन पर मत चलो!',
 
   outOfLives: 'सारी जानें ख़त्म',
   reached: 'सफ़र दिन {day} तक चला, {score} पॉइंट के साथ।',
@@ -260,6 +263,13 @@ export default {
   'say.closes': '{closesAt} सेकंड।',
   'say.closesSooner': 'अब सिर्फ़ {closesAt} सेकंड।',
   'say.cardLost': 'ID {dir}।',
+  'say.back': 'एक पंक्ति पीछे।',
+  'say.guard': 'गार्ड {n} {at}, मुँह {facing}।',
+  'say.guardHere': 'गार्ड तुम्हारे कॉलम में, मुँह {at}।',
+  'at.-1': 'बाएँ',
+  'at.1': 'दाएँ',
+  'facing.-1': 'दूसरी तरफ़',
+  'facing.1': 'तुम्हारी तरफ़',
   id: 'ID {mark}',
   'dir.up': '{n} ऊपर',
   'dir.left': '{n} बाएँ',

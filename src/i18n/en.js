@@ -47,6 +47,7 @@ export const practiceWords = {
   clear: 'Clear.',
   road: 'Road.',
   safeStep: 'Safe this turn.',
+  torch: 'The guard sends you back this turn.',
 };
 
 export default {
@@ -150,6 +151,9 @@ export default {
   // The canteen shut as well. Opens the news of the next run, or ends the run.
   hungry: 'The canteen shut. You went to bed hungry.',
   hungryMorning: 'The canteen shut. No breakfast today.',
+
+  // The lawn guard's torch found the student.
+  guard: 'Keep off the lawn!',
 
   // The end of a run.
   outOfLives: 'Out of lives',
@@ -261,6 +265,13 @@ export default {
   'say.mess': 'Mess reached. {dish}: {menu}.',
   'say.canteen': 'Canteen reached. {dish}: {menu}. Bill: {bill} points.',
   'say.cardLost': 'ID {dir}.',
+  'say.back': 'Back one row.',
+  'say.guard': 'Guard {n} {at}, facing {facing}.',
+  'say.guardHere': 'Guard in your column, facing {at}.',
+  'at.-1': 'left',
+  'at.1': 'right',
+  'facing.-1': 'away',
+  'facing.1': 'you',
   id: 'ID {mark}',
   'dir.up': '{n} up',
   'dir.left': '{n} left',

@@ -57,15 +57,15 @@ function playRuns() {
 
 // The fingerprint was taken from the game when its rules still sent finished
 // English sentences. It changes if you change a line, or the order of random
-// draws: if you meant to, put in the new one. Last changed when the game-over card got its CGPA.
+// draws: if you meant to, put in the new one. Last changed when the lawn guard came.
 test('English reads exactly as it did before the words moved out of the rules', () => {
   const said = playRuns();
   const all = said.join('\n');
   assert.doesNotMatch(all, /[{}]|undefined|null|NaN/);
-  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'You went to bed hungry', 'Mess reached', 'Fog has rolled in.', 'CGPA: ']) {
+  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'You went to bed hungry', 'Mess reached', 'Fog has rolled in.', 'CGPA: ', 'Keep off the lawn! Back one row.', 'facing you.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), 'c210f0d28aba0ca1d0b8cee930105ba819c7d3f2ce8f028249131f7979d5acd7');
+  assert.equal(createHash('sha256').update(all).digest('hex'), '3be6c8b68149975150186f6ca1f45a36243796dca5a5c3cdf66852a8cce7711e');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {

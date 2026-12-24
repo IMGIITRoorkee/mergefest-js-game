@@ -14,6 +14,10 @@ export const HURT_TIME = 0.8; // seconds lying flat after a hit, before going ba
 export const RUSH_GAP = 0.45; // forward steps this close together keep a rush going
 export const BUMP_GAP = 2; // the program waits this many seconds before showing another bump toast
 
+// The lawn guard walks one grass row on some dinner runs. His torch lights the
+// `cone` tiles in front of him. `odds` is how likely he is on a day.
+export const GUARD = { from: 3, odds: 0.4, speed: 1.25, pause: 0.3, cone: 2 }; // tiles per second, seconds at each turn
+
 // Snacks lying on the grass. `odds` is how likely a grass lane is to have one.
 export const SNACKS = {
   odds: 0.45,

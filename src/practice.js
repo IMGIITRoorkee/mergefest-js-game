@@ -22,9 +22,10 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   announcer.stop();
   view.hideToast();
 
-  let last, hit, ended;
+  let last, hit, ended, guard;
   const game = createGame({ seed, onEvent(type, data) {
     if (type === 'hit') hit = data;
+    if (type === 'toast' && data[0].id === 'guard') guard = data; // sent back
     if (type === 'over') ended = data.text[0]; // why the run ended
   } });
   const { state } = game;
@@ -68,13 +69,13 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
       const check = inspect(state, ...move);
       if (e.shiftKey || check[0].id === 'obstruction') return speak(check);
     }
-    hit = null;
+    hit = guard = null;
     turn(...(move || [0, 0]));
-    const words = hit ? [{ id: 'crash', kind: hit }] : ended ? [ended] : [];
+    const words = hit ? [{ id: 'crash', kind: hit }] : ended ? [ended] : guard || [];
     if (state.meal) words.push(...arrival(state.meal));
     if (!state.lives) words.push({ id: 'outOfLives' });
     if (state.mode !== 'play') words.push({ id: 'finish' });
-    else words.push(...describe(state, !!hit));
+    else words.push(...describe(state, !!(hit || guard)));
     speak(words);
   };
 
