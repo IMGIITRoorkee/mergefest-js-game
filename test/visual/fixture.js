@@ -2,6 +2,7 @@ import { COLS } from '../../src/game/config.js';
 import { createGame } from '../../src/game/game.js';
 import { createRng } from '../../src/engine/rng.js';
 import { createRenderer } from '../../src/render.js';
+import { lampsAt } from '../../src/sprites/nights.js';
 
 const STEP = 1 / 60;
 const fontRoot = '/node_modules/@fontsource/lato/files';
@@ -19,7 +20,7 @@ function positionPlayer(player, row, col) {
   Object.assign(player, { row, col, fromRow: row, fromCol: col, hop: 1 });
 }
 
-function visibleItems(level, transform, width, height, tile) {
+function visibleItems(level, card, transform, width, height, tile) {
   const { e: offsetX, f: offsetY } = transform;
   const inside = (x, row, length) => {
     const left = x * tile + offsetX;
@@ -29,7 +30,12 @@ function visibleItems(level, transform, width, height, tile) {
   const landmarks = new Set();
   const kinds = new Set();
   const directions = new Set();
+  // Puddles and lamp posts in full view, and the dropped ID card.
+  let puddles = 0;
+  let lamps = 0;
   for (const [row, lane] of level.lanes.entries()) {
+    puddles += (lane.puddles ?? []).filter((c) => inside(c, row, 1)).length;
+    lamps += lampsAt(lane).filter((x) => inside(x, row, 0)).length;
     for (const block of lane.blocks ?? []) {
       if (inside(block.col, row, block.w)) landmarks.add(block.id);
     }
@@ -40,7 +46,10 @@ function visibleItems(level, transform, width, height, tile) {
       }
     }
   }
-  return { landmarks: [...landmarks], kinds: [...kinds], directions: [...directions] };
+  return {
+    landmarks: [...landmarks], kinds: [...kinds], directions: [...directions], puddles, lamps,
+    card: Boolean(card && inside(card.col, card.row, 1)),
+  };
 }
 
 window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, ticks, morning }) => {
@@ -109,11 +118,14 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
       } else if (moment === 'phone') {
         frame();
         game.move(-1, 0);
+      } else if (moment === 'card') {
+        // Step onto the path as a monkey comes by: it takes the ID card.
+        game.move(0, -1);
       }
     }
     frame(ticks);
     return {
-      ...visibleItems(state.level, transforms[1], width, height, tile),
+      ...visibleItems(state.level, state.card, transforms[1], width, height, tile),
       closed: state.level.closed,
       night: state.level.night,
       morning: Boolean(state.level.morning),
