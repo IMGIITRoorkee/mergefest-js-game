@@ -9,6 +9,10 @@
 export default {
   topRuns: 'सर्वश्रेष्ठ 5 खेल',
   runEntry: '{score} अंक · दिन {day} · {date}',
+  todaysBest: 'आज का बेस्ट',
+  thisRun: 'यह खेल',
+  copyBest: 'आज का बेस्ट कॉपी करो',
+  copyRun: 'यह खेल कॉपी करो',
   practice: 'स्क्रीन रीडर के साथ अभ्यास',
   retryPractice: 'अभ्यास लोड नहीं हुआ।',
   direction: '{side}',

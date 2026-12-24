@@ -159,9 +159,11 @@ class CrossToTheMess extends HTMLElement {
           showResult();
           const { score, day } = state;
           const now = Date.now();
+          const { date } = run; // when the run began, which can be before midnight
+          const meals = [...crossings];
           // Record the finish even if the player restarts while the card loads.
           import('./runs.js').then(({ finish }) => {
-            finish(score, day, now, state.mode === 'over' && view, announcer, lang, en);
+            finish(score, day, now, state.mode === 'over' && view, announcer, lang, en, date, meals, resultText);
           }, () => {});
           view.showOverlay(data.title, [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...game.state.level, id: 'campus' }], { id: 'again' });
         }

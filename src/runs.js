@@ -39,13 +39,66 @@ function readRuns(store) {
   return runs.slice(0, 5);
 }
 
+// Daily runs, kept only to find the day's best. Each finish owns a key here too:
+// prefix, the date in India when the run began, then the same ending as above.
+export const DAILY = 'cross-to-the-mess:daily:';
+const PLACES = ['mess', 'canteen', 'hungry'];
+
+// The best run of a date: the higher score, then the one that finished first.
+// Runs it beats are removed. That can't lose the best one, whichever tab does it.
+export function bestDaily(store, date) {
+  const runs = [];
+  for (const key of Object.keys(store)) {
+    if (!key.startsWith(DAILY + date + ':')) continue;
+    try {
+      const run = JSON.parse(store.getItem(key));
+      if (valid(run) && run.date === date && run.crossings.every(({ place, time }) =>
+        PLACES.includes(place) && Number.isFinite(time))) runs.push({ ...run, key });
+    } catch {
+      // A damaged entry must not hide the other runs.
+    }
+  }
+  runs.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key, 'en', { numeric: true }));
+  for (const { key } of runs.slice(1)) remove(store, key);
+  return runs[0];
+}
+
+function remove(store, key) {
+  try {
+    store.removeItem(key);
+  } catch {
+    // It will be ignored or tried again next time.
+  }
+}
+
+// Saves a daily run and returns the best one of its date. Without storage that's
+// undefined, and the card shows the run that just ended, as it always did.
+// `today` is kept too: a run that began before midnight can finish after another
+// tab's first run of the new date.
+export function recordDaily(getStorage, { key, ...run }, today) {
+  try {
+    const store = getStorage();
+    store.setItem(key, JSON.stringify(run));
+    for (const other of Object.keys(store)) {
+      if (other.startsWith(DAILY) && ![run.date, today].includes(other.slice(DAILY.length).split(':')[0])) {
+        remove(store, other);
+      }
+    }
+    return bestDaily(store, run.date);
+  } catch {
+    // Blocked or full.
+  }
+}
+
+let refresh; // updates the daily card on screen, if there is one
+
 // Two windows can both finish before either sees the other's write.
 // Reconcile once the remote key arrives. Removals never trigger another pass.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', event => {
-    if (event.newValue && event.key?.startsWith(PREFIX) && event.storageArea) {
-      readRuns(event.storageArea);
-    }
+    if (!event.newValue || !event.storageArea) return;
+    if (event.key?.startsWith(PREFIX)) readRuns(event.storageArea);
+    if (event.key?.startsWith(DAILY)) refresh?.(event.storageArea);
   });
 }
 
@@ -69,17 +122,37 @@ export function recordRun(getStorage, run, previous = []) {
 
 let previous = [];
 
-export function finish(score, day, now, view, announcer, lang, english) {
-  const key = PREFIX + now + ':' + crypto.getRandomValues(new Uint32Array(2)).join('-');
+// `began`, `crossings` and `resultText` are for daily runs: the date in India when
+// the run began, its meals, and the words for a result, in the game's language.
+export function finish(score, day, now, view, announcer, lang, english, began, crossings, resultText) {
+  const id = now + ':' + crypto.getRandomValues(new Uint32Array(2)).join('-');
+  const key = PREFIX + id;
   const date = istDate(now);
   previous = recordRun(() => localStorage, { score, day, date, key }, previous);
   const runs = previous;
+  const dailyKey = DAILY + began + ':' + id;
+  let best = began && recordDaily(() => localStorage, {
+    score, day, date: began, key: dailyKey,
+    crossings: crossings.map(({ place, time }) => ({ place, time })),
+  }, date);
   if (!view) return;
   Object.assign(english, runWords);
-  const daily = !view.$('result').hidden;
-  view.scores = language => showRuns(view.$('runs'), view.t, runs, key, language, daily);
-  view.scores(lang);
-  if (daily) showDaily(view, announcer);
+  const show = began && dailyCard(view, announcer, resultText);
+  const scores = language => {
+    showRuns(view.$('runs'), view.t, runs, key, language, began);
+    show?.(best?.key !== dailyKey && best);
+  };
+  view.scores = scores;
+  scores(lang);
+  refresh = began && (store => {
+    if (view.scores !== scores) return; // the next run has started
+    try {
+      best = bestDaily(store, began) || best;
+    } catch {
+      // Keep what's on the card.
+    }
+    show(best?.key !== dailyKey && best);
+  });
 }
 
 function showRuns(box, t, runs, key, lang, daily) {
@@ -111,12 +184,38 @@ function showRuns(box, t, runs, key, lang, daily) {
   } else box.replaceChildren(title, list);
 }
 
-function showDaily(view, announcer) {
+// Puts today's best and its own Copy button above the run that just ended, if
+// that's another run. The parts are made once, so an update from another tab
+// doesn't take the focus off a button.
+function dailyCard(view, announcer, resultText) {
+  const make = (tag, className) => Object.assign(document.createElement(tag), { className });
+  const block = make('div', '');
+  const title = make('strong', '');
+  const text = make('p', 'result');
+  const button = make('button', 'btn');
+  const own = make('strong', '');
+  button.type = 'button';
+  for (const heading of [title, own]) heading.style.display = 'block';
+  block.append(title, text, button, own);
+  copyOnClick(button, text, view, announcer);
   const copy = view.$('copy');
-  const result = view.$('result');
+  copyOnClick(copy, view.$('result'), view, announcer);
   copy.hidden = false;
-  view.write('copy', { id: 'copy' });
-  copy.onclick = async function send() {
+
+  return best => {
+    view.write('copy', { id: best ? 'copyRun' : 'copy' });
+    if (!best) return;
+    title.textContent = view.t({ id: 'todaysBest' });
+    text.textContent = resultText(best.date, best, best.crossings);
+    button.textContent = view.t({ id: 'copyBest' });
+    own.textContent = view.t({ id: 'thisRun' });
+    if (!block.isConnected) view.$('runs').append(block);
+  };
+}
+
+function copyOnClick(button, result, view, announcer) {
+  button.onclick = async () => {
+    const { scores } = view;
     let copied = false;
     try {
       await navigator.clipboard.writeText(result.textContent);
@@ -124,7 +223,7 @@ function showDaily(view, announcer) {
     } catch {
       // Insecure contexts and denied permission both need manual copy.
     }
-    if (copy.onclick !== send) return;
+    if (!scores || view.scores !== scores) return; // the next run has started
     if (!copied) window.getSelection()?.selectAllChildren(result);
     const message = [{ id: copied ? 'copied' : 'copyFailed' }];
     view.write('overlay-text', message);

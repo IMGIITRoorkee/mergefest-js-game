@@ -69,7 +69,7 @@ The game downloads `practice.js` only when someone activates **Practice with a s
 Serve it as JavaScript next to the game. When hosting on another origin, allow cross-origin
 module requests. Deploy all files from the same build because they share minified property names.
 
-At game over, `runs.js` shows the five highest scores on this device and handles copying daily results.
+At game over, `runs.js` shows the five highest scores on this device and handles copying daily results. It also keeps the best daily run of the current date in India.
 Each entry includes the day reached and finish date in India. Newer runs win ties. The previous
 best stays separate because it has no recorded day or date. If storage is blocked, the list lasts
 until the page closes or reloads.
@@ -102,7 +102,7 @@ The element takes four optional attributes:
 
 On the example page or a PR preview, follow **Daily Challenge** or append `?daily` to the URL. When embedding the game, set `daily` before loading the script.
 
-Try as many times as you like. A run keeps its original date even past midnight. **Run again** checks the date in India for the next attempt. On game over, **Copy result** shares the score and completed crossings as plain text. If the browser blocks clipboard access, select the result and copy it manually. Custom seeds disable daily sharing.
+Try as many times as you like. A run keeps its original date even past midnight. **Run again** checks the date in India for the next attempt. On game over, **Copy result** shares the score and completed crossings as plain text. If an earlier attempt that day did better, the card shows **Today's best** too, each with its own copy button, so a worse second attempt doesn't lose it. On equal scores the earlier finish is the best. The best counts for the date the run began, is kept on this device only, and is cleared when a run from a later date ends. If the browser blocks clipboard access, select the result and copy it manually. Custom seeds disable daily sharing.
 
 The game fills the width you give it. Set its board height with the `--board-height` CSS variable; the example page uses 70% of the screen width and most of its height:
 

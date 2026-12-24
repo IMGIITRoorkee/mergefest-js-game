@@ -162,3 +162,44 @@ test('concurrent finishes in two tabs keep the best five after reload', async ({
     .map(key => JSON.parse(localStorage.getItem(key)).score)
     .sort((a, b) => b - a))).toEqual([401, 400, 301, 300, 201]);
 });
+
+test('a worse second daily run keeps the best to copy, and other tabs hear of a better one', async ({ context }) => {
+  const open = async () => {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(server.origin);
+    await page.evaluate(() => {
+      document.body.innerHTML = '<cross-to-the-mess daily lang="en"></cross-to-the-mess>';
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copied = text; } } });
+    });
+    await page.addScriptTag({ url: `${server.origin}/dist/cross-to-the-mess.js` });
+    return [page, page.locator('cross-to-the-mess')];
+  };
+  // Sets the score of the run that finishRun is about to end.
+  const finishWith = (board, score) => board.evaluate(({ game }, points) => {
+    game.move(1, 0);
+    const { state } = game;
+    // Property names differ in the build, so end the run through the public ones only.
+    state.score = points;
+    state.lives = 1;
+    for (let i = 0; i < 200000 && state.mode !== 'over'; i++) game.step(1 / 60);
+  }, score);
+  const [page, board] = await open();
+  await finishWith(board, 1200);
+  const copyBest = board.getByRole('button', { name: "Copy today's best" });
+  await expect(board.getByRole('button', { name: 'Copy result' })).toBeVisible();
+  await expect(copyBest).toHaveCount(0);
+  await board.getByRole('button', { name: 'Run again' }).click();
+
+  await finishWith(board, 30);
+  await copyBest.click();
+  expect(await page.evaluate(() => window.copied)).toMatch(/^Cross to the Mess · \d{4}-\d\d-\d\d\nDay \d+ · 1,200 pts\n/);
+  await board.getByRole('button', { name: 'Copy this run' }).click();
+  expect(await page.evaluate(() => window.copied)).toContain(' · 30 pts');
+  const overlay = board.locator('[data-el=overlay]');
+  expect(await overlay.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  const [, other] = await open();
+  await finishWith(other, 5000);
+  await expect(board.locator('[data-el=runs] .result')).toContainText('5,000 pts');
+});
