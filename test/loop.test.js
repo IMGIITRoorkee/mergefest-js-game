@@ -203,6 +203,16 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   const midnight = Date.parse('2026-12-16T18:30:00Z');
   t.mock.timers.enable({ apis: ['Date'], now: midnight - 1 });
   const { board } = await mountBoard(t, true);
+  const daily = [];
+  globalThis.localStorage = Object.create({
+    getItem: () => null,
+    removeItem() {},
+    setItem(key, value) {
+      const [, name, date] = key.split(':');
+      if (name === 'daily') daily.push([date, JSON.parse(value)]);
+    },
+  });
+  t.after(() => delete globalThis.localStorage);
   const { state } = board.game;
   const seed = state.level.seed;
   const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
@@ -234,6 +244,11 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   lose();
   assert.equal(state.level.seed, seed);
   assert.match(get('result').textContent, /2026-12-16\nDay 1 .*\nNo completed crossings\./);
+  // Begun before midnight and over after it: still saved as the 16th's.
+  await import('../src/runs.js');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(daily.map(([date]) => date), ['2026-12-16', '2026-12-16']);
+  assert.deepEqual(daily.map(([, run]) => run.crossings), [[{ place: 'mess', time: 9 }], []]);
   retry();
   assert.notEqual(state.level.seed, seed);
   assert.equal(get('copy').hidden, true);

@@ -13,6 +13,10 @@
 export const runWords = {
   topRuns: 'Top 5 runs',
   runEntry: '{score} pts · Day {day} · {date}',
+  todaysBest: 'Today\'s best',
+  thisRun: 'This run',
+  copyBest: 'Copy today\'s best',
+  copyRun: 'Copy this run',
 };
 
 export const practiceWords = {
