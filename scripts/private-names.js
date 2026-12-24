@@ -17,4 +17,6 @@ export const PRIVATE = `
   onEvent onHold onMove onPause pick resize roll says setAccent silence steps
   getUp prompt unlock soon storm morning nap range int next wait seated big fade pass vehicle
   later most long
+  delays elapsed duration until headway safeColumns followDelay settings
+  accelerate interval extra cue brake recover
 `.trim().split(/\s+/);

@@ -1,4 +1,4 @@
-import { COLS, HOLD_STEP, HOP_TIME, WIN_PAUSE } from './config.js';
+import { CANTEEN, COLS, HOLD_STEP, HOP_TIME, WIN_PAUSE } from './config.js';
 import { advanceLanes, blockerAt, hitAt, SIDES, SPAN } from './level.js';
 import { playerPosition } from './game.js';
 
@@ -68,7 +68,8 @@ export function describe(state, around = false) {
   const { player: { col, row }, lives, safe, level, clock } = state;
   const words = [{ id: around ? 'position' : 'location', place: level.lanes[row].area, col: col + 1, row }];
   if (around) {
-    words.push({ id: 'remaining', lives, seconds: Math.max(0, Math.round((level.closesAt - clock) * 10) / 10) });
+    const shuts = level.closesAt + (level.closed ? CANTEEN.opensFor : 0); // the mess, then the canteen
+    words.push({ id: 'remaining', lives, seconds: Math.max(0, Math.round((shuts - clock) * 10) / 10) });
   }
   if (level.closed) words.push({ id: 'late' });
   if (safe > 0) words.push({ id: 'protection', turns: Math.round(safe / HOLD_STEP) });

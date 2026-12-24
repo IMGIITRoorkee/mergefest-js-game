@@ -6,13 +6,9 @@ import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { createRng } from '../engine/rng.js';
+import { advanceTraffic, arrivalSeconds, setUpTraffic, SPAN, WARN_TIME, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
 
-// Keep the original four off-board tiles unless a longer kind needs more.
-// x is the left edge, so the longest thing must fit entirely to the left.
-const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
-export const SPAN = COLS + Math.max(4, LONGEST);
-const WRAP_LEFT = -LONGEST;
-const WRAP_RIGHT = WRAP_LEFT + SPAN;
+export { SPAN };
 export const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 export const SPEED_RANGE = [0.85, 1.15]; // each lane's speed is its kind's, times something in here
 const PACK_GAP = 0.25; // space between dogs in one pack
@@ -69,6 +65,7 @@ export function generateDay(day, seed, morning = false) {
   const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
+  lanes.forEach((lane, row) => setUpTraffic(lane, day, s, row, diff.gap));
   return {
     day,
     seed: s,
@@ -249,10 +246,12 @@ export function advanceLanes(lanes, dt, rng, onWake) {
       }
       if (lane.nap.sleeping) speed = 0;
     }
-    for (const e of lane.ents) {
+    const distances = lane.traffic && advanceTraffic(lane, dt);
+    for (const [i, e] of lane.ents.entries()) {
       const dir = e.dir || lane.dir;
-      e.x += speed * dir * dt;
-      if (speed) e.phase += dt;
+      const distance = distances ? distances[i] : speed * dt;
+      e.x += distance * dir;
+      if (distance > 1e-7) e.phase += dt; // a stopped vehicle's sums can be out by less
       if (dir > 0 ? e.x >= WRAP_RIGHT : e.x < WRAP_LEFT) {
         e.x -= dir * SPAN;
         if (e.warned) e.warned--;
@@ -272,8 +271,8 @@ export function approachingTraffic(lanes, row, col) {
       const dir = e.dir || lane.dir;
       const gap = dir > 0 ? col + 0.3 - (e.x + e.len) : e.x - (col + 0.7);
       const pass = gap < 0 ? 2 : 1;
-      const seconds = (gap < 0 ? gap + SPAN : gap) / lane.speed;
-      if (e.warned >= pass || seconds <= 0 || seconds > 0.7) continue;
+      const seconds = arrivalSeconds(lane, lane.ents.indexOf(e), gap < 0 ? gap + SPAN : gap);
+      if (e.warned >= pass || seconds <= 0 || seconds > WARN_TIME) continue;
       if (!first || seconds < first.seconds) {
         first = { vehicle: e, pass, seconds, row: r, dir, kind: e.kind || lane.kind };
       }

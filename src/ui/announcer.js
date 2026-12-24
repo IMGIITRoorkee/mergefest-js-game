@@ -127,7 +127,7 @@ export function phrase(type, data) {
   if (type === 'arrive') return t(arrival(data));
   if (type === 'card') return t({ id: data ? 'say.cardLost' : 'cardFound', dir: data && cardDir(data) });
   if (type === 'day') {
-    const says = ['say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
+    const says = [data.hungry, data.hungry && 'say.lives', 'say.day', data.night && `night.${data.night}`, data.sooner ? 'say.closesSooner' : 'say.closes'];
     return t(says.filter(Boolean).map((id) => ({ ...data, id })));
   }
   return '';

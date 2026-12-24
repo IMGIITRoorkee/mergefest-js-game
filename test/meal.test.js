@@ -59,11 +59,11 @@ test('the spoon is only used for food you eat with one', () => {
 });
 
 test('the same seed still serves the same dinners', () => {
-  // What these seeds served before plates had parts (on main after #54).
+  // Expected dinners from generateDay(day, seed).menu after studyGroup pack: 2 shifted the RNG stream.
   const before = {
-    1: ['veg biryani', 'kheer', 'egg curry', 'rajma chawal', 'kadhi chawal', 'dal makhani'],
-    42: ['gulab jamun', 'dal makhani', 'pav bhaji', 'egg curry', 'rajma chawal', 'egg curry'],
-    2026: ['malai kofta', 'malai kofta', 'chole bhature', 'paneer butter masala', 'dal makhani', 'malai kofta'],
+    1: ['veg biryani', 'kheer', 'dal makhani', 'aloo paratha', 'kadhi chawal', 'egg curry'],
+    42: ['gulab jamun', 'dal makhani', 'pav bhaji', 'chole bhature', 'rajma chawal', 'egg curry'],
+    2026: ['malai kofta', 'malai kofta', 'chole bhature', 'paneer butter masala', 'egg curry', 'rajma chawal'],
   };
   for (const [seed, menus] of Object.entries(before)) {
     assert.deepEqual([1, 2, 3, 4, 5, 6].map((day) => generateDay(day, Number(seed)).menu), menus);

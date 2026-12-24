@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, timeText, rushMeter } from '../src/game/game.js';
-import { COLS, ROWS, LIVES, START, WIN_PAUSE, HURT_TIME, CLOSES_IN, DINNER, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
+import { createGame, secondsLeft, timeText, rushMeter } from '../src/game/game.js';
+import { COLS, ROWS, LIVES, START, WIN_PAUSE, HURT_TIME, CLOSES_IN, DINNER, CANTEEN, SNACKS, SOON, BUMP_GAP, RUSH_GAP, COUNTDOWN } from '../src/game/config.js';
 import { PLACES } from '../src/data/places.js';
 import en from '../src/i18n/en.js';
 import { t } from '../src/i18n/t.js';
@@ -12,6 +12,7 @@ function emptyBoard(game) {
     if (lane.ents) lane.ents = [];
     if (lane.snacks) lane.snacks = [];
     if (lane.trees) lane.trees = [];
+    if (lane.blocks) lane.blocks = [];
   }
 }
 
@@ -254,6 +255,7 @@ test('a new day waits for the first step', () => {
   assert.equal(game.state.clock, 0);
   assert.equal(game.state.mode, 'ready');
   assert.notEqual(lane.ents[0].x, before);
+  for (const l of game.state.level.lanes) if (l.blocks) l.blocks = [];
   game.move(0, -1);
   run(game, 0.2);
   assert.equal(game.state.mode, 'play');
@@ -358,10 +360,104 @@ test('in time, dinner is in the mess; too late, it is the canteen', () => {
   walkToTheTop(late);
   assert.equal(late.state.mode, 'won');
   assert.equal(late.state.meal.place, 'canteen');
-  assert.equal(late.state.meal.bonus, DINNER.canteen);
+  const { time, bonus } = late.state.meal;
+  assert.equal(bonus, -Math.round(CANTEEN.bill + CANTEEN.perSecond * (time - CLOSES_IN.early)));
   run(late, WIN_PAUSE + 0.2);
   assert.equal(late.state.day, 2, 'the canteen still counts: on to the next day');
   assert.equal(late.state.level.closed, false);
+});
+
+// One step from dinner, `late` seconds after the mess shut, with `score` points
+// once the step itself is counted.
+function lateDinner(late, score) {
+  const game = createGame({ seed: 5 });
+  emptyBoard(game);
+  game.start();
+  run(game, CLOSES_IN.early + 0.1);
+  const { state } = game;
+  Object.assign(state.player, { row: 1, fromRow: 1 });
+  Object.assign(state, { furthest: 0, score, clock: state.level.closesAt + late });
+  game.move(0, -1);
+  return state;
+}
+
+test('the canteen bill starts at 40 and grows 4 points a second', () => {
+  for (const [late, bill] of [[0, 40], [5, 60], [15, 100], [19.9, 120]]) {
+    const { score, meal } = lateDinner(late, 500);
+    assert.deepEqual([meal.place, meal.bonus, score], ['canteen', -bill, 500 - bill], `${late} s late`);
+  }
+});
+
+test('the bill never takes more than the student has', () => {
+  for (const had of [25, 0]) {
+    const { score, meal } = lateDinner(5, had);
+    assert.equal(score, 0);
+    assert.equal(meal.bonus, had ? -had : 0);
+  }
+});
+
+// A day with nothing to hit, left standing until the mess has been shut for
+// `late` seconds.
+function waitInTheCold(late, setUp = () => {}) {
+  const events = [];
+  const game = createGame({ seed: 5, onEvent: (type, data) => events.push({ type, data }) });
+  emptyBoard(game);
+  game.start();
+  setUp(game.state);
+  run(game, CLOSES_IN.early + late);
+  return { game, state: game.state, of: (type) => events.filter((e) => e.type === type).map((e) => e.data) };
+}
+
+test('when the canteen shuts too, it costs a life and the next day starts', () => {
+  const open = waitInTheCold(CANTEEN.opensFor - 0.5);
+  assert.deepEqual([open.state.mode, open.state.day, open.state.lives], ['play', 1, LIVES]);
+  assert.equal(secondsLeft(open.state), 1);
+
+  const { game, state, of } = waitInTheCold(CANTEEN.opensFor + 0.5, (s) => (s.score = 70));
+  assert.deepEqual([state.mode, state.day, state.lives, state.score], ['ready', 2, LIVES - 1, 70]);
+  assert.deepEqual([state.clock, state.level.closed, state.player.row], [0, false, START.row]);
+  assert.equal(of('hungry').length, 1);
+  assert.equal(of('hungry')[0].place, 'hungry');
+  assert.ok(Math.abs(of('hungry')[0].time - CLOSES_IN.early - CANTEEN.opensFor) < 0.05);
+  assert.equal(of('arrive').length, 0);
+  assert.equal(of('toast').at(-1)[0].id, 'hungry');
+  assert.equal(of('day').at(-1).lives, LIVES - 1);
+  // The new day has its own countdown, for the mess.
+  assert.equal(secondsLeft(state), CLOSES_IN.early);
+  emptyBoard(game);
+  game.move(0, -1);
+  assert.equal(state.mode, 'play');
+});
+
+test('a hungry night on the last life ends the run', () => {
+  const { state, of } = waitInTheCold(CANTEEN.opensFor + 0.5, (s) => (s.lives = 1));
+  assert.deepEqual([state.mode, state.lives, state.day], ['over', 0, 1]);
+  assert.equal(of('hungry').length, 0, 'the last day is not a finished night');
+  assert.equal(t(of('over')[0].text), 'The canteen shut. You went to bed hungry. You reached day 1 with 0 points.');
+});
+
+test('the last seconds count down twice: for the mess, then for the canteen', () => {
+  const { of } = waitInTheCold(CANTEEN.opensFor + 0.5);
+  assert.deepEqual(of('soon'), [SOON, SOON]);
+  assert.deepEqual(of('tick'), [5, 4, 3, 2, 1, 5, 4, 3, 2, 1]);
+});
+
+test('a night that ends while the student lies flat starts the next day standing up', () => {
+  const { game, state } = waitInTheCold(CANTEEN.opensFor - 0.5);
+  Object.assign(state, { hurt: 5, hurtAt: { col: 7, row: 20, face: 0 } });
+  run(game, 1);
+  assert.deepEqual([state.day, state.hurt, state.hurtAt], [2, 0, null]);
+  emptyBoard(game);
+  game.move(0, -1);
+  assert.equal(state.player.row, START.row - 1);
+});
+
+test('pausing stops the canteen closing too', () => {
+  const { game, state } = waitInTheCold(5);
+  const left = secondsLeft(state);
+  game.pause();
+  run(game, 60);
+  assert.deepEqual([secondsLeft(state), state.day, state.lives], [left, 1, LIVES]);
 });
 
 test('pausing stops the clock', () => {
@@ -880,6 +976,15 @@ test('arriving at the mess without the ID card falls back to the canteen, unless
   walkToTheTop(late);
   assert.equal(late.state.meal.place, 'canteen');
   assert.equal(late.state.meal.noId, undefined);
+});
+
+test('turned away for the ID card before the mess shuts, the canteen costs the plain bill', () => {
+  const { game } = listen(7);
+  emptyBoard(game);
+  game.state.card = { col: 1, row: 10 };
+  walkToTheTop(game);
+  assert.ok(game.state.clock < game.state.level.closesAt, 'still before closing');
+  assert.equal(game.state.meal.bonus, -CANTEEN.bill);
 });
 
 test('second monkey, closed mess, too little time, and non-monkey hits do not steal; new day and restart restore card', () => {

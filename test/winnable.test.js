@@ -15,7 +15,7 @@ if (isMainThread) {
   test('a nominal win can still fail on an early departure, a late one or a late finish', () => {
     for (const [day, seed, route, failure, lastTick] of [
       [1, 2, 'UUUUURUUUUUULLLUURUUUUUULUUUUU', 'move 5 at tick 40, offset -2'],
-      [3, 4, 'UUUU-LRUUULLLLLLLUUUURUUUURUUUUUURUUU', 'move 10 at tick 90, offset 2'],
+      [3, 21, 'UUUU--UUUUL-LUUUUUUUU-LLUUUUUUUU', 'move 9 at tick 80, offset 2'],
       // After collecting chai, the mess closes at tick 1140.
       [1, 1, 'UUURUUUUURUUUUUULULLLUUUULUUUUU', 'move 31 at tick 1139, offset 1', 1139],
     ]) {

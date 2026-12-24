@@ -1,4 +1,4 @@
-import { timeText } from '../game/game.js';
+import { secondsLeft, timeText } from '../game/game.js';
 import { SOON, LIVES } from '../game/config.js';
 import { t, lang } from '../i18n/t.js';
 
@@ -141,7 +141,7 @@ export function createView(root) {
     hud(state) {
       const { level } = state;
       const clock = timeText(state.clock);
-      const left = Math.max(0, Math.ceil(level.closesAt - state.clock));
+      const left = secondsLeft(state);
       // Pausing only works mid-run, so the button is off before the first move,
       // on the game-over card and under the pause card.
       const canPause = !state.practice && state.mode === 'play' && !state.paused;
@@ -157,7 +157,7 @@ export function createView(root) {
       $('clock').classList.toggle('late', level.closed);
       const closing = $('closing');
       write('closing', { id: level.closed ? 'shut' : 'closes', left });
-      closing.classList.toggle('soon', !level.closed && left <= SOON);
+      closing.classList.toggle('soon', left <= SOON);
       closing.classList.toggle('shut', level.closed);
       const lives = $('lives');
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
