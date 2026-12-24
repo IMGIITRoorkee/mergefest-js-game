@@ -133,7 +133,7 @@ class CrossToTheMess extends HTMLElement {
           view.practice.hidden = false;
           view.hideOverlay();
           view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
-        } else if (type === 'arrive') {
+        } else if (type === 'arrive' || type === 'hungry') {
           if (run.date) crossings.push(data);
           view.hideToast();
           if (data.noId) view.toast([{ id: 'noId' }]);

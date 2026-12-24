@@ -433,7 +433,8 @@ export function drawDinnerText(ctx, T, spot, el, meal, still, edge) {
   const rise = still ? 0.3 : Math.min(1, k / 2.4);
   ctx.globalAlpha = 1 - rise * 0.6;
   const outline = [size * 0.28, 'rgba(14,12,34,0.8)'];
-  writeOutlined(ctx, `+${meal.bonus}`, (spot.x - 0.95) * T, (spot.tableY - rise * 0.45) * T, '#ffd36b', 'right', size * 1.1, ...outline);
+  const points = (meal.bonus < 0 ? '' : '+') + meal.bonus; // the canteen's bill
+  writeOutlined(ctx, points, (spot.x - 0.95) * T, (spot.tableY - rise * 0.45) * T, '#ffd36b', 'right', size * 1.1, ...outline);
 
   const phase = (k / BITE) % 1;
   if (!still && phase > 0.45 && phase < 0.9 && Math.floor(k / BITE) % 2 === 1) {

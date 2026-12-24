@@ -141,6 +141,11 @@ export default {
     'Mess doors closed. Canteen Maggi it is, if you get there.',
     'Too late for the mess. The canteen next door is still frying.',
   ],
+  // Follows it. True whenever it's read out, even if a hit is read out first.
+  canteenCloses: 'The canteen shuts {seconds} seconds after the mess.',
+  // The canteen shut as well. Opens the news of the next run, or ends the run.
+  hungry: 'The canteen shut. You went to bed hungry.',
+  hungryMorning: 'The canteen shut. No breakfast today.',
 
   // The end of a run.
   outOfLives: 'Out of lives',
@@ -185,6 +190,7 @@ export default {
   dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
   'meal.mess': '🍛 Mess',
   'meal.canteen': '🍜 Canteen',
+  'meal.hungry': '🌙 Hungry',
   noCrossings: 'No completed crossings.',
   copy: 'Copy result',
   copied: 'Copied',
@@ -213,7 +219,7 @@ export default {
 
   // The chip that counts down to closing time.
   closes: 'Mess closes in {left}s',
-  shut: 'Mess closed: canteen',
+  shut: 'Canteen closes in {left}s',
 
   // Said over dinner. Dishes go by the names in src/data/menus.js, which are
   // English already; other languages add 'menu.' and the name.
@@ -243,7 +249,7 @@ export default {
   'say.seconds': '{seconds} more seconds.',
   'say.lives': '{lives} lives.',
   'say.mess': 'Mess reached. Dinner: {menu}.',
-  'say.canteen': 'Canteen reached. Dinner: {menu}.',
+  'say.canteen': 'Canteen reached. Dinner: {menu}. Bill: {bill} points.',
   'say.cardLost': 'ID {dir}.',
   id: 'ID {mark}',
   'dir.up': '{n} up',

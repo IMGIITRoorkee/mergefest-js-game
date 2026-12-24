@@ -130,6 +130,9 @@ export default {
     'मेस के दरवाज़े बंद। अब कैंटीन की Maggi ही सहारा है।',
     'मेस तो गई। बग़ल की कैंटीन में कड़ाही अभी गरम है।',
   ],
+  canteenCloses: 'कैंटीन मेस के {seconds} सेकंड बाद बंद होती है।',
+  hungry: 'कैंटीन भी बंद हो गई। आज भूखे पेट सोना पड़ा।',
+  hungryMorning: 'कैंटीन भी बंद हो गई। आज नाश्ता नहीं मिला।',
 
   outOfLives: 'सारी जानें ख़त्म',
   reached: 'सफ़र दिन {day} तक चला, {score} पॉइंट के साथ।',
@@ -170,6 +173,7 @@ export default {
   dailyResult: 'Cross to the Mess · {date}\nदिन {day} · {score} पॉइंट\n{meals}',
   'meal.mess': '🍛 मेस',
   'meal.canteen': '🍜 कैंटीन',
+  'meal.hungry': '🌙 भूखे पेट',
   noCrossings: 'एक बार भी मेस तक पहुँचना नहीं हुआ।',
   copy: 'रिज़ल्ट कॉपी करो',
   copied: 'कॉपी हो गया',
@@ -194,7 +198,7 @@ export default {
   'sign.canteen': 'कैंटीन',
 
   closes: 'मेस {left}s में बंद',
-  shut: 'मेस बंद: कैंटीन',
+  shut: 'कैंटीन {left}s में बंद',
 
   'eat.mess': '{menu}!',
   'eat.canteen': 'चलो, {menu} ही सही।',
@@ -238,7 +242,7 @@ export default {
   'say.seconds': '{seconds} सेकंड और।',
   'say.lives': '{lives} जानें।',
   'say.mess': 'मेस आ गई। डिनर: {menu}।',
-  'say.canteen': 'कैंटीन आ गई। डिनर: {menu}।',
+  'say.canteen': 'कैंटीन आ गई। डिनर: {menu}। बिल: {bill} पॉइंट।',
   'say.day': 'दिन {day}। {bhawan} मेस।',
   'say.closes': '{closesAt} सेकंड।',
   'say.closesSooner': 'अब सिर्फ़ {closesAt} सेकंड।',

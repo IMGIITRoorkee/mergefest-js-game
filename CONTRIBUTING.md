@@ -102,7 +102,7 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 | Add something new that moves | `src/game/kinds.js`, its hit lines in `src/i18n/en.js`, a sprite in `src/sprites/`, and `src/sprites/index.js` |
 | Change how hard a day is | `dayDifficulty` in `src/game/config.js` |
 | Change how lanes are built | `src/game/level.js` |
-| Change scoring, lives, or when the mess shuts | `CLOSES_IN` and `DINNER` in `src/game/config.js`, and `src/game/game.js` |
+| Change scoring, lives, the canteen bill, or when the mess and canteen shut | `CLOSES_IN`, `DINNER` and `CANTEEN` in `src/game/config.js`, and `src/game/game.js` |
 | Change the stopwatch, lives and score, or how messages are shown | `src/ui/view.js` |
 | Change the dinner scene at the mess | `src/sprites/meal.js` |
 | Add or change a snack | `SNACKS` in `src/game/config.js`, `eatSnack` in `src/game/game.js`, and its drawing in `src/sprites/effects.js` |

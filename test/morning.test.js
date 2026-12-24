@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
 import { generateDay } from '../src/game/level.js';
-import { LIVES, ROWS, DINNER, MORNING_EVERY, WIN_PAUSE } from '../src/game/config.js';
+import { LIVES, ROWS, DINNER, MORNING_EVERY, WIN_PAUSE, CANTEEN as BILL } from '../src/game/config.js';
 import { CANTEEN } from '../src/data/menus.js';
 import { createAnnouncer } from '../src/ui/announcer.js';
 import { t } from '../src/i18n/t.js';
@@ -119,11 +119,28 @@ test('too late for breakfast, the canteen is open, and the next day still comes'
   run(game, game.state.level.closesAt + 0.1);
   assert.equal(game.state.level.closed, true);
   walkUp(game);
-  assert.equal(game.state.meal.place, 'canteen');
-  assert.equal(game.state.meal.bonus, DINNER.canteen);
-  assert.ok(CANTEEN.some((dish) => dish.name === game.state.meal.menu));
+  const { meal, level, score } = game.state;
+  assert.equal(meal.place, 'canteen');
+  // The same bill as at dinner, and never more than the student has.
+  const bill = Math.round(BILL.bill + (meal.time - level.closesAt) * BILL.perSecond);
+  assert.equal(-meal.bonus, Math.min(bill, score - meal.bonus));
+  assert.ok(meal.bonus < 0);
+  assert.ok(CANTEEN.some((dish) => dish.name === meal.menu));
   run(game, WIN_PAUSE + 0.1);
   assert.equal(game.state.day, 4);
+});
+
+test('when the canteen shuts in the morning, breakfast is missed, not a night', () => {
+  const toasts = [];
+  const game = createGame({ seed: 5, day: 3, onEvent: (type, data) => type === 'toast' && toasts.push(data) });
+  finish(game); // dinner is over: the breakfast run starts
+  assert.ok(game.state.level.morning);
+  game.state.level.lanes.forEach((lane) => lane.ents && (lane.ents = []));
+  game.start();
+  run(game, game.state.level.closesAt + BILL.opensFor + 0.1);
+  assert.deepEqual([game.state.day, Boolean(game.state.level.morning), game.state.lives], [4, false, LIVES - 1]);
+  assert.equal(toasts.at(-1)[0].id, 'hungryMorning');
+  assert.equal(t(toasts.at(-1)[0]), 'The canteen shut. No breakfast today.');
 });
 
 test('running again after a morning starts from day 1 with the dinner numbers', () => {
