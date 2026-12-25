@@ -9,7 +9,7 @@
     "dist"
   ],
   "scripts": {
-    "dev": "esbuild cross-to-the-mess=src/index.js lang/hi=src/lang/hi.js practice=src/practice.js runs=src/runs.js --bundle --external:./practice.js --external:./runs.js --format=esm --outdir=dist --servedir=. --serve=8080",
+    "dev": "esbuild cross-to-the-mess=src/index.js lang/hi=src/lang/hi.js practice=src/practice.js runs=src/runs.js demo=src/demo.js --bundle --external:./practice.js --external:./runs.js --external:./demo.js --format=esm --outdir=dist --servedir=. --serve=8080",
     "build": "node scripts/build.js",
     "size": "node scripts/size.js",
     "test": "node --test \"test/*.test.js\"",

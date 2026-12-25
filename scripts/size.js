@@ -17,4 +17,5 @@ function check(file, budget) {
 }
 
 check('dist/cross-to-the-mess.js', BUDGET_KB);
+check('dist/demo.js', BUDGET_KB);
 for (const file of readdirSync('dist/lang')) check(`dist/lang/${file}`, LANG_BUDGET_KB);
