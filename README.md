@@ -4,7 +4,12 @@
 
 A tiny campus game for Channel i's 404 page. You're lost on campus and the mess shuts 15 seconds after you start (10 seconds from day 3); the board counts it down ("Mess closes in 12s"). Walk the real way from the LHC to your bhawan mess: past the APJ and Gargi blocks, MGCL, the main road, the Main Building (James Thomason Building) and LBS ground. Don't get run over by a cycle, an e-rickshaw, the campus e-buggy or a prof on a scooter, don't walk into the joggers at LBS, don't wake the dogs, and don't lose your ID card to a monkey.
 
+![Gameplay clip showing a student running from LHC across campus roads and tracks to Rajendra Mess and eating Pav Bhaji at the dinner table](docs/gameplay.webp)
+
+
 ## How to play
+
+On a phone, tap the board or swipe sideways to start. Until then you can scroll past it. Pause the game to scroll again during a run.
 
 | | Keyboard | Phone or mouse |
 | --- | --- | --- |
@@ -17,11 +22,13 @@ Holding walks one step every 0.2 seconds, the same on every computer and whateve
 
 You have three lives. Getting hit costs one, and the run ends when you're out of them.
 
-- Make it before the mess shuts and you eat in the mess, with bonus points for every second to spare. Too late and the mess door says CLOSED, so you eat Maggi at the canteen next door for fewer points. Either way, the next day starts.
+- Make it before the mess shuts and you eat in the mess, with bonus points for every second to spare. Too late and the mess door says CLOSED, so you eat Maggi at the canteen next door and pay for it: 40 points, plus 4 for every second since the mess shut, but never more than you have. Either way, the next day starts.
+- The canteen shuts 20 seconds after the mess. Miss that too and you go to bed hungry: you lose a life and the next day starts.
 - Reach the mess and your student sits down at a table outside the door and eats a thali of that night's menu, right on the board (a campus dog comes to watch), before the next day starts.
 - Pick up snacks on the way: a samosa for points, chai to keep the mess open a few seconds longer, and now and then a spare life.
 - Keep stepping forward without stopping to build a rush: double points after four quick steps, triple after eight. While it lasts, a badge beside the student shows the multiplier, the steps to the next one and the time left before it runs out.
 - Every day is a different bhawan's mess, and the traffic gets 5% faster.
+- After the dinner of every third day there's an extra run to breakfast at the same mess, before the next day starts: in daylight, straight after the 9 am class, with only cycles and e-rickshaws on the roads. The clock, points and lives work as they do at dinner.
 
 ## What it's made of
 
@@ -51,14 +58,32 @@ Build it once:
 npm run build
 ```
 
-Copy `dist/cross-to-the-mess.js` to the site and add two lines to its 404 page:
+Copy the contents of `dist/` together, including `demo.js`, `runs.js`, `practice.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
 <script src="/cross-to-the-mess.js"></script>
 ```
 
+After a second on screen, the game loads `demo.js` to show a translucent student crossing
+the campus once. Tap the board or focus it and press an arrow key to take over from the
+start. The walk skips visitors who prefer reduced motion and stops if the board leaves view.
+The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
+Serve all three modules as JavaScript next to the game. When hosting on another origin, allow cross-origin
+module requests. Deploy all files from the same build because they share minified property names.
+
+At game over, `runs.js` shows the five highest scores on this device and handles copying daily results.
+Each entry includes the day reached and finish date in India. Newer runs win ties. The previous
+best stays separate because it has no recorded day or date. If storage is blocked, the list lasts
+until the page closes or reloads.
+
+Tab to the practice button and press Enter. Arrows move and Space waits one turn (0.2 seconds).
+Shift + Arrow checks a direction. I gives status, R repeats, H lists keys and Q returns to the
+practice button. Tab leaves the board. The clock stops between turns and the best score stays unchanged.
+
 If your site uses a Content Security Policy, allow the game script to load from your site.
+Language files load as ordinary scripts from `lang/`, next to the game script. If you serve
+the game from another domain, that domain has to be in `script-src`.
 With the same-origin setup above, `default-src 'self'` is enough in browsers that support
 constructed stylesheets (`CSSStyleSheet.replaceSync()` and `ShadowRoot.adoptedStyleSheets`).
 The game needs no `'unsafe-inline'` exception in those browsers. Older browsers fall back
@@ -66,20 +91,32 @@ to a `<style>` element, which only works if the policy allows inline styles.
 
 Keep a normal "Back to home" link on the page too; not everyone who lands there wants to play. `index.html` in this repo is a complete example 404 page.
 
-The element takes two optional attributes:
+The element takes five optional attributes:
 
 - `seed`: the same seed always builds the same campus, which helps when you report or fix a bug.
+- `demo="off"` skips the walk and its download.
+- `daily`: everyone gets the same campus until midnight in India (Asia/Kolkata). A positive finite `seed` takes priority. Leave both out for a random campus.
 - `theme`: one of Channel i's theme names (`violet`, `blue`, `teal`, `red`, ...). Leave it out and the game uses the theme the visitor picked in Channel i settings, or violet.
+- `lang`: `en` or `hi`, to fix the language. Leave it out and visitors get a हिं / EN button.
 
 ```html
 <cross-to-the-mess seed="42" theme="blue"></cross-to-the-mess>
+<cross-to-the-mess daily></cross-to-the-mess>
 ```
+
+On the example page or a PR preview, follow **Daily Challenge** or append `?daily` to the URL. When embedding the game, set `daily` before loading the script.
+
+Try as many times as you like. A run keeps its original date even past midnight. **Run again** checks the date in India for the next attempt. On game over, **Copy result** shares the score and completed crossings as plain text. If the browser blocks clipboard access, select the result and copy it manually. Custom seeds disable daily sharing.
 
 The game fills the width you give it. Set its board height with the `--board-height` CSS variable; the example page uses 70% of the screen width and most of its height:
 
 ```css
 cross-to-the-mess { width: 70vw; --board-height: calc(100svh - 330px); }
 ```
+
+### Language
+
+The game can be played in English and Hindi. It uses, in this order: the `lang` attribute, what the visitor last chose with the button, the browser's language, and English. The button works in the middle of a run. All games on one page share a language. If a language file can't be loaded, the game stays in English.
 
 ## How the code is laid out
 
@@ -95,13 +132,18 @@ src/
     game.js       the rules: moving, getting hit, the stopwatch, closing time, scoring
   sprites/        one file per thing on the board, drawn in code;
                   places.js has the landmarks and LBS ground
-  data/           the campus route, bhawans, mess menus, places and messages
+  data/           the campus route, bhawans, mess menus and places
+  i18n/
+    en.js         everything the game says in English, by message name
+    hi.js         the same in Hindi
+    t.js          puts a message together: picks the line and fills in the blanks
+  lang/           one small file per language other than English, built into dist/lang/
   ui/view.js      stopwatch, lives and score on the board, messages, pause and game-over cards
   ui/theme.js     Channel i theme colours
 test/             tests for the rules and the level builder
 ```
 
-The rules in `src/game/` never touch the page, so they can be tested with plain Node.
+The rules in `src/game/` never touch the page, so they can be tested with plain Node. They don't contain any sentences either: they send a message's name and its values, like `{ id: 'back', place: 'lhc' }`, and `src/i18n/` has the words.
 
 ## Scripts
 
@@ -110,7 +152,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 30 KB gzipped |
+| `npm run size` | Fails if the game or demo exceeds 34 KB gzipped, or a language file exceeds 6 KB |
 
 ## Contributing
 

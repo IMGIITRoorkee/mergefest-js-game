@@ -1,72 +1,118 @@
+import { themeColor, themeTextColor } from './ui/theme.js';
+import { addWords, lang, setLang } from './i18n/t.js';
 import { createGame } from './game/game.js';
+import { runOptions } from './game/daily.js';
+import { resultText } from './ui/result.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
 import { startLoop } from './engine/loop.js';
-import { bindInput } from './engine/input.js';
+import en from './i18n/en.js';
+import { bindBoard, listeners } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
-import { themeColor, themeTextColor } from './ui/theme.js';
 import { createCuePicker } from './audio/cue.js';
 import { createSynth } from './audio/synth.js';
 import { loadBest, settleBest } from './best.js';
 import { COUNTDOWN } from './game/config.js';
 
 const MUTE_KEY = 'cross-to-the-mess:muted';
+const LANG_KEY = 'cross-to-the-mess:lang';
 const storage = () => localStorage;
 
-function loadMuted() {
+function load(key) {
   try {
-    return localStorage.getItem(MUTE_KEY) === '1';
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
-function saveMuted(muted) {
+function save(key, value) {
   try {
-    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    localStorage.setItem(key, value);
   } catch {
     // Ignore storage errors in private mode.
   }
 }
 
+// The languages the game has: code, short name for the button, and name. All
+// but English are files in lang/, next to this script.
+const LANGS = [
+  ['en', 'EN', 'English'],
+  ['hi', 'हिं', 'हिंदी'],
+];
+const here = document.currentScript?.src || document.baseURI;
+const games = new Set(); // what to call when the language changes, one per game
+
+// Changes the language of every game on the page, and remembers it if the
+// visitor chose it. If its file can't be loaded, nothing changes.
+const loading = new Set();
+function speak(code, chosen) {
+  if (chosen) save(LANG_KEY, code);
+  if (setLang(code)) {
+    for (const relabel of games) relabel();
+  } else if (!loading.has(code)) {
+    loading.add(code);
+    const script = document.createElement('script');
+    script.src = new URL(`lang/${code}.js`, here);
+    script.onload = () => speak(code);
+    script.onerror = () => loading.delete(code); // the next click tries again
+    document.head.append(script);
+  }
+}
+
 // <cross-to-the-mess seed="123" theme="blue"></cross-to-the-mess>
-// Both attributes are optional. Leave out `seed` for a new campus every visit,
-// and `theme` to follow the visitor's Channel i theme colour.
+// All attributes are optional. Leave out both `seed` and `daily` for a new
+// campus every visit, and `theme` to follow the visitor's Channel i theme colour.
+// `lang` fixes the language; without it there's a button, and the game starts in
+// the language chosen last time, or the browser's.
 class CrossToTheMess extends HTMLElement {
+  static get observedAttributes() {
+    return ['theme'];
+  }
+
+  attributeChangedCallback(name, oldValue, newValue) {
+    if (oldValue !== newValue) this.updateTheme?.();
+  }
+
   connectedCallback() {
     if (this.teardown) return;
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
+    const { canvas } = view;
     const announcer = createAnnouncer(view.announce);
-    const accent = themeColor(this.getAttribute('theme'));
-    this.style.setProperty('--accent', accent);
-    this.style.setProperty('--accent-text', themeTextColor(accent));
 
-    const seedAttr = Number(this.getAttribute('seed'));
-    const seed = seedAttr > 0 ? seedAttr : Math.floor(Math.random() * 2147483646) + 1;
+    let run = runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now());
+    const crossings = [];
+    const seed = run.seed ?? Math.floor(Math.random() * 2147483646) + 1;
 
-    const cues = createCuePicker({ muted: loadMuted() });
+    const cues = createCuePicker({ muted: load(MUTE_KEY) === '1' });
     const synth = createSynth();
     view.setMuted(cues.isMuted());
 
+    const showResult = () => {
+      if (run.date) view.result(resultText(run.date, state, crossings));
+    };
+
+    const { on, off } = listeners();
     const unlockAudio = () => {
       if (!cues.isMuted()) synth.unlock();
     };
-    window.addEventListener('keydown', unlockAudio);
-    view.canvas.addEventListener('pointerdown', unlockAudio);
-    view.canvas.addEventListener('touchstart', unlockAudio, { passive: true });
+    on(window, 'keydown', unlockAudio);
+    on(canvas, 'pointerdown', unlockAudio);
+    on(canvas, 'touchstart', unlockAudio, { passive: true });
 
-    view.muteButton.addEventListener('click', () => {
+    on(view.muteButton, 'click', () => {
       const next = !cues.isMuted();
       cues.setMuted(next);
-      saveMuted(next);
+      save(MUTE_KEY, next ? '1' : '0');
       view.setMuted(next);
       if (next) synth.suspend();
       else synth.unlock();
-      view.canvas.focus();
+      focusGame();
     });
 
+    let practice, demo;
     const game = createGame({
       seed,
       best: loadBest(storage),
@@ -74,148 +120,255 @@ class CrossToTheMess extends HTMLElement {
         if (type === 'over') {
           // Another tab may have saved a higher best while this one was open.
           Object.assign(data, settleBest(storage, data.best, data.newBest));
-          game.state.best = data.best;
+          state.best = data.best;
         }
         announcer.handle(type, data);
-        const cue = cues.pick(type, data, game.state, document.hidden || !visible);
+        const cue = cues.pick(type, data, state, document.hidden || !visible);
         if (cue) synth.play(cue, data?.dir);
 
+        // A blocked move takes over too. A touch that becomes a scroll does not.
+        if (type === 'start' || type === 'bump') stopDemo();
         if (type === 'start') {
-          view.hideToast();
+          view.practice.hidden = true;
+          view.hidePrompt();
+        } else if (type === 'restart') {
+          stopDemo();
+          view.practice.hidden = false;
           view.hideOverlay();
-        } else if (type === 'arrive') {
+          view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
+        } else if (type === 'arrive' || type === 'hungry') {
+          if (run.date) crossings.push(data);
           view.hideToast();
+          if (data.noId) view.toast([{ id: 'noId' }]);
         } else if (type === 'toast') {
           view.toast(data);
         } else if (type === 'pause') {
           synth.suspend();
           view.count(0);
           view.setPaused();
-          view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
+          view.showOverlay({ id: 'stopped' }, { id: 'stoppedText' }, { id: 'resume' });
         } else if (type === 'countdown') {
           if (data === COUNTDOWN) {
             // Resume was just pressed: still inside the click or key press,
             // which browsers need before they play sound again.
             unlockAudio();
             view.hideOverlay();
-            view.canvas.focus();
+            canvas.focus();
           }
           view.count(data);
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
-          view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
+          showResult();
+          const { score, day } = state;
+          const now = Date.now();
+          // Record the finish even if the player restarts while the card loads.
+          import('./runs.js').then(({ finish }) => {
+            finish(score, day, now, state.mode === 'over' && view, announcer, lang, en);
+          }, () => {});
+          view.showOverlay(data.title, [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...game.state.level, id: 'campus' }], { id: 'again' });
         }
         syncLoop();
       },
     });
 
-    view.pauseButton.addEventListener('click', () => game.pause());
+    const { state } = game;
+    on(view.pauseButton, 'click', game.pause);
 
-    const renderer = createRenderer(view.canvas);
-    const unfit = fitCanvas(view.canvas, (size) => {
+    const focusGame = () => (practice?.walk || canvas).focus();
+    const renderer = createRenderer(canvas);
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let still = motion?.matches ?? false;
+    let eligible = !this.game && !still && this.getAttribute('demo') !== 'off';
+    let idle = 60;
+    function stopDemo() {
+      eligible = false;
+      demo?.stop();
+      demo = null;
+    }
+    if (motion?.addEventListener) on(motion, 'change', event => {
+      still = event.matches;
+      if (still) stopDemo();
+      draw();
+    });
+
+    this.updateTheme = () => {
+      const color = themeColor(this.getAttribute('theme'), load('selectedColor'));
+      this.style.setProperty('--accent', color);
+      this.style.setProperty('--accent-text', themeTextColor(color));
+      renderer.setAccent(color);
+      // Also repaint when the animation loop is paused or finished.
+      draw();
+    };
+    this.updateTheme();
+    on(window, 'storage', (event) => {
+      if ((event.key === 'selectedColor' || event.key === null) &&
+          !this.hasAttribute('theme') && event.storageArea === localStorage) {
+        this.updateTheme();
+      }
+    });
+    const unfit = fitCanvas(canvas, (size) => {
       renderer.resize(size);
-      renderer.draw(game.state);
+      draw();
     });
 
     const input = {
-      surface: view.canvas,
-      onMove: (dc, dr) => game.move(dc, dr),
-      onHold: (dc, dr) => game.hold(dc, dr),
-      onPause: () => (game.state.paused ? game.resume() : game.pause()),
+      surface: canvas,
+      onMove: game.move,
+      onHold: game.hold,
+      onPause: () => (state.paused ? game.resume() : game.pause()),
     };
 
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
-    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const prompt = touch ? 'Swipe or tap to start running' : 'Press an arrow key to start running';
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
     view.prompt(prompt);
-    announcer.handle('toast', prompt);
 
-    view.overlayButton.addEventListener('click', () => {
-      if (game.state.mode === 'over') game.restart();
-      else game.resume();
-      view.canvas.focus();
+    on(view.overlayButton, 'click', () => {
+      if (state.mode === 'over') {
+        if (run.date) run = runOptions(0, true, Date.now());
+        crossings.length = 0;
+        game.restart(run.date && run.seed);
+      } else game.resume();
+      canvas.focus();
     });
 
     function finalFrameReached() {
-      return game.state.mode === 'over' && game.state.shake === 0;
+      return state.mode === 'over' && state.shake === 0;
     }
 
     const loop = startLoop({
       step(dt) {
+        renderer.capture(demo?.state || state);
         game.step(dt);
+        // Give the board a second on screen before fetching an optional walk.
+        if (eligible && --idle === 0) {
+          import('./demo.js').then(module => {
+            if (eligible) demo = module.startDemo(state, view, prompt, stopDemo);
+          }, () => {});
+        }
+        demo?.step(dt);
         if (finalFrameReached()) loop.stop();
       },
-      draw: () => {
-        if (game.state.banner) renderer.setKeepOut(view.keepOutRects());
-        renderer.draw(game.state);
-        view.hud(game.state);
-      },
+      draw,
     });
 
     let visible = false;
     let unbind;
     function syncLoop() {
-      const inView = visible && !document.hidden;
-      if (inView && !unbind) unbind = bindInput(input);
+      const inView = !practice && visible && !document.hidden;
+      // Browsers decide who owns a swipe before pointerdown.
+      canvas.style.touchAction = state.paused || state.mode === 'over' ||
+        (state.mode === 'ready' && state.day < 2) ? 'pan-y' : 'none';
+      if (inView && !unbind) unbind = bindBoard(input);
       if (!inView && unbind) {
+        stopDemo();
         unbind();
         unbind = null;
         synth.silence();
       }
-      if (inView && !game.state.paused && !finalFrameReached()) loop.start();
-      else loop.stop();
+      if (inView && !state.paused && !finalFrameReached()) loop.start();
+      else {
+        loop.stop();
+        renderer.capture(state);
+      }
     }
 
-    // A run pauses when the board scrolls off screen, so it can't carry on
-    // unseen when it scrolls back.
-    const observer = new IntersectionObserver((entries) => {
-      visible = entries[entries.length - 1].isIntersecting;
-      if (!visible) game.pause();
+    // Direct repaints and practice turns have no interpolation interval.
+    function draw(alpha, elapsed) {
+      const board = practice?.state || demo?.state || state;
+      // Refresh the camera bounds on HUD changes and direct repaints (e.g. resize).
+      if (view.hud(board) || alpha == null || board.banner) renderer.setKeepOut(view.keepOutRects());
+      renderer.draw(board, still, alpha, elapsed);
+    }
+
+    on(view.practice, 'click', async () => {
+      stopDemo();
+      const module = await import('./practice.js').catch(() => null);
+      if (view.practice.hidden || !view.practice.isConnected) return;
+      if (!module) return announcer.handle('toast', [{ id: 'retryPractice' }]);
+      practice = module.startPractice(view, announcer, createGame, seed, en, draw, () => {
+        practice = null;
+        view.prompt(prompt);
+        draw();
+        syncLoop();
+      });
+      practice.repeat();
       syncLoop();
     });
-    observer.observe(view.canvas);
 
-    const onVisibilityChange = () => {
+    // A run pauses once less than half of the board is on screen, so it can't
+    // carry on unseen. On a screen too short to ever show half the board, ask
+    // for a little less than fits, so the game stays playable there.
+    const observer = new IntersectionObserver(([entry]) => {
+      const board = entry.boundingClientRect.height;
+      const screen = entry.rootBounds?.height ?? window.innerHeight;
+      const needed = Math.min(0.5, (0.9 * screen) / board);
+      visible = entry.isIntersecting && entry.intersectionRatio >= needed;
+      if (!visible) game.pause();
+      syncLoop();
+    }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
+    observer.observe(canvas);
+
+    on(document, 'visibilitychange', () => {
       if (document.hidden) {
         game.pause();
         synth.suspend();
       }
       syncLoop();
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    });
 
     // Another window took the keys. Focus moving into a frame on this same
     // page blurs the window too, but the board is still in front of the player.
-    const onBlur = () => {
+    on(window, 'blur', () => {
       if (document.activeElement?.tagName === 'IFRAME') return;
       game.pause();
+    });
+
+    const next = () => LANGS[(LANGS.findIndex(([code]) => code === lang) + 1) % LANGS.length];
+    const relabel = () => {
+      announcer.stop(); // what's waiting to be read out is in the old language
+      view.relabel(next());
+      if (practice) return practice.repeat();
+      if (state.mode === 'over') showResult();
+      if (state.mode === 'ready' && state.day === 1) announcer.handle('toast', prompt);
+      draw();
     };
-    window.addEventListener('blur', onBlur);
+    games.add(relabel);
+    relabel();
+    const wanted = (this.lang || load(LANG_KEY) || navigator.language || '').slice(0, 2).toLowerCase();
+    // With several games on the page, only one with the attribute changes the language.
+    if ((this.lang || games.size === 1) && wanted !== lang && LANGS.some(([code]) => code === wanted)) speak(wanted);
+    view.langButton.hidden = Boolean(this.lang);
+    on(view.langButton, 'click', () => {
+      speak(next()[0], true);
+      focusGame();
+    });
 
     this.game = game;
     this.teardown = () => {
+      stopDemo();
+      off();
+      this.updateTheme = null;
       observer.disconnect();
       observer.takeRecords();
+      games.delete(relabel);
       loop.stop();
       unbind?.();
       unfit();
       announcer.stop();
-      view.destroy();
-      synth.suspend();
-      window.removeEventListener('keydown', unlockAudio);
-      view.canvas.removeEventListener('pointerdown', unlockAudio);
-      view.canvas.removeEventListener('touchstart', unlockAudio);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('blur', onBlur);
+      view.hideToast();
+      synth.close();
     };
   }
 
   disconnectedCallback() {
-    if (this.teardown) this.teardown();
+    this.teardown?.();
     this.teardown = null;
   }
 }
 
+// Language files register their words and optional canvas text placement.
+CrossToTheMess.addWords = addWords;
 if (!customElements.get('cross-to-the-mess')) customElements.define('cross-to-the-mess', CrossToTheMess);

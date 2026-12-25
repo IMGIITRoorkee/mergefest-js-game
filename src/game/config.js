@@ -19,6 +19,8 @@ export const SNACKS = {
   odds: 0.45,
   samosa: { points: 50 },
   chai: { seconds: 4 }, // keeps the mess open a little longer
+  coffee: { seconds: 5 }, // keeps a rush alive through a pause
+  coffeeOdds: 0.08,
   life: { points: 100 }, // a spare life, or points when you have all three
 };
 
@@ -28,9 +30,22 @@ export const SNACKS = {
 export const CLOSES_IN = { early: 15, earlyDays: 2, later: 10 };
 export const SOON = 5; // seconds left when the countdown turns red and is read out
 
+// After the dinner of every third day comes a breakfast run, before the next
+// day starts. It has the same clock, scoring and lives as that day's dinner.
+export const MORNING_EVERY = 3;
+
+// A thunderstorm, in seconds: the least and most time between two flashes, how
+// long after a flash the thunder comes, and when every trace of it is gone.
+export const STORM = { gap: [3, 5], thunder: 0.7, fade: 2.4 };
+
 // Points for dinner. In the mess: `mess`, plus `perSecond` for every second
-// to spare. Too late for the mess: the canteen, for `canteen` points.
-export const DINNER = { mess: 100, perSecond: 5, canteen: 30 };
+// to spare.
+export const DINNER = { mess: 100, perSecond: 5 };
+
+// Too late for the mess, dinner at the canteen costs points: `bill`, plus
+// `perSecond` for every second since the mess shut. The canteen shuts
+// `opensFor` seconds after the mess. Miss that too and a life is gone.
+export const CANTEEN = { bill: 40, perSecond: 4, opensFor: 20 };
 
 // How hard a day is. Day 1 is gentle; it gets faster and busier from there.
 export function dayDifficulty(day) {

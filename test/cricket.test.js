@@ -4,8 +4,10 @@ import { generateDay, hasRoute, isBlocked, blockerAt, advanceLanes, hitAt } from
 import { advanceMatch, BALL_WARNING } from '../src/game/cricket.js';
 import { createGame } from '../src/game/game.js';
 import { createRng } from '../src/engine/rng.js';
-import { HIT, BUMP } from '../src/data/messages.js';
+import en from '../src/i18n/en.js';
+import hi from '../src/i18n/hi.js';
 import { createCuePicker } from '../src/audio/cue.js';
+import { createSynth } from '../src/audio/synth.js';
 import { phrase } from '../src/ui/announcer.js';
 
 const DT = 1 / 60;
@@ -13,17 +15,18 @@ const field = (level) => level.lanes.find((l) => l.type === 'field');
 const matchSeed = Array.from({ length: 100 }, (_, i) => i + 1).find((s) => field(generateDay(1, s)).match);
 const run = (game, ticks) => { for (let i = 0; i < ticks; i++) game.step(DT); };
 
-test('matches occur on some days, never Thomso; every formation leaves a route and snacks open', () => {
+test('matches occur on some days, never Thomso or morning; every formation leaves a route', () => {
   let matches = 0, empty = 0, thomso = 0;
   for (let day = 1; day <= 15; day++) for (let seed = 1; seed <= 100; seed++) {
     const level = generateDay(day, seed);
     const lane = field(level);
     if (level.night === 'thomso') { thomso++; assert.ok(!lane.match); }
+    assert.ok(!field(generateDay(day, seed, true)).match);
     if (!lane.match) { empty++; continue; }
     matches++;
     assert.ok(lane.fielders.length === 2);
     for (const offset of [0, 0.25, 0.5, 1]) {
-      lane.match.offset = offset;
+      lane.match.shift = offset;
       assert.ok(hasRoute(level.lanes), `day ${day}, seed ${seed}, offset ${offset}`);
       assert.equal(Array.from({ length: 15 }, (_, c) => isBlocked(lane, c)).filter(Boolean).length, lane.fielders.length);
       for (const snack of lane.snacks || []) assert.ok(!isBlocked(lane, snack.col));
@@ -41,7 +44,7 @@ test('fielders stop a move like trees without costing a life, and change tiles b
   assert.equal(game.move(0, -1), 'blocked');
   assert.equal(blockerAt(lane, col), 'fielder');
   assert.equal(game.state.lives, 3);
-  assert.ok(events.some(([type, data]) => type === 'toast' && BUMP.fielder.includes(data)));
+  assert.ok(events.some(([type, data]) => type === 'toast' && data[0]?.id === 'bump.fielder'));
   advanceMatch(lane, 1);
   assert.equal(blockerAt(lane, col), null);
   assert.equal(blockerAt(lane, col + 1), 'fielder');
@@ -88,7 +91,7 @@ test('a real ball hit has its own message; stepping off the field during the war
     assert.equal(game.state.lives, leave ? 3 : 2);
     if (!leave) {
       assert.ok(events.some(([type, data]) => type === 'hit' && data === 'ball'));
-      assert.ok(events.some(([type, data]) => type === 'toast' && HIT.ball.some((message) => data.startsWith(message))));
+      assert.ok(events.some(([type, data]) => type === 'toast' && data[0]?.id === 'hit.ball'));
     }
   }
 });
@@ -133,6 +136,11 @@ test('match simulation consumes no random draws from the traffic stream', () => 
 
 test('the warning has spoken words and an audio cue that respects mute and pause', () => {
   assert.equal(phrase('ball'), 'Ball!');
+  for (const words of [en, hi]) {
+    assert.equal(words['hit.ball'].length, 3);
+    assert.equal(words['bump.fielder'].length, 3);
+    assert.ok(words['say.ball']);
+  }
   const picker = createCuePicker();
   const state = { mode: 'play', paused: false };
   assert.equal(picker.pick('ball', undefined, state), 'ball');
@@ -140,4 +148,23 @@ test('the warning has spoken words and an audio cue that respects mute and pause
   assert.equal(picker.pick('ball', undefined, state, true), null);
   picker.setMuted(true);
   assert.equal(picker.pick('ball', undefined, state), null);
+});
+
+
+test('the ball cue whistles without speaking over the announcer', (t) => {
+  let tones = 0;
+  const param = { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
+  const node = () => ({ gain: param, frequency: param, connect: (to) => to, start: () => tones++, stop() {} });
+  class FakeAudio {
+    state = 'running'; sampleRate = 100; currentTime = 0;
+    createBuffer = (_, n) => ({ getChannelData: () => new Float32Array(n) });
+    createBufferSource = node; createGain = node; createOscillator = node;
+  }
+  globalThis.window = { AudioContext: FakeAudio, speechSynthesis: { speak() { assert.fail('duplicate speech'); } } };
+  t.after(() => delete globalThis.window);
+  const synth = createSynth();
+  synth.unlock();
+  tones = 0;
+  synth.play('ball');
+  assert.ok(tones > 0);
 });

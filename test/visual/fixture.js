@@ -43,18 +43,22 @@ function visibleItems(level, transform, width, height, tile) {
   return { landmarks: [...landmarks], kinds: [...kinds], directions: [...directions] };
 }
 
-window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, ticks }) => {
+window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, ticks, morning }) => {
   await loadFonts();
   canvas.width = width;
   canvas.height = height;
   const game = createGame({ seed, day });
   const { state } = game;
-  // Existing scenes isolate their original hazards; cricket has its own scenes.
-  if (moment !== 'cricket') {
-    for (const lane of state.level.lanes) {
-      delete lane.match;
-      delete lane.fielders;
-    }
+  if (moment !== 'cricket') for (const lane of state.level.lanes) {
+    delete lane.match;
+    delete lane.fielders;
+    if (lane.kind === 'ball') delete lane.kind;
+  }
+  if (morning) {
+    // Finish dinner, so the breakfast run comes next.
+    Object.assign(state, { mode: 'won', wait: 0 });
+    game.step(STEP);
+    state.banner = null;
   }
   const renderer = createRenderer(canvas);
   renderer.resize({ width, height, dpr: 1 });
@@ -107,6 +111,9 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
         frame(Math.ceil(state.level.closesAt / STEP) + 1);
       } else if (moment === 'dinner') {
         game.move(0, -1);
+        // A real run can't reach the mess on its first step. Hide the first
+        // run's day banner so the plate and bonus stay in view.
+        state.banner = null;
       } else if (moment === 'phone') {
         frame();
         game.move(-1, 0);
@@ -117,6 +124,7 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
       ...visibleItems(state.level, transforms[1], width, height, tile),
       closed: state.level.closed,
       night: state.level.night,
+      morning: Boolean(state.level.morning),
       meal: state.meal?.place ?? null,
       knocked: state.hurtAt !== null && state.hurt > 0,
       columns: width / tile,

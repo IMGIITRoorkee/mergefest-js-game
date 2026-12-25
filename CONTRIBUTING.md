@@ -84,7 +84,7 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 
 ## Ground rules
 
-- **Keep it small.** The game sits on 404 pages and has to load instantly. Don't add libraries, and keep the build under 30 KB gzipped (`npm run size` checks this).
+- **Keep it small.** The game sits on 404 pages and has to load instantly. Don't add libraries, and keep the build under 34 KB gzipped (`npm run size` checks this).
 - **Original art only.** Draw sprites in code, like the ones in `src/sprites/`, or use art you made yourself. Nothing copied from other games, and no official IITR logos or emblems. Landmarks should look like the real building; check a photo.
 - **Rules stay testable.** Code in `src/game/` must not touch the DOM or the canvas. If you change how the game plays, add or update a test in `test/`.
 - **Phones count.** Check your change on a narrow screen with touch, not only with a keyboard.
@@ -93,18 +93,29 @@ Reviewers may ask for changes. Push new commits to the same branch instead of op
 
 | You want to... | Look at |
 | --- | --- |
-| Add a bhawan, a menu item or a funny message | `src/data/` (a dish lists the parts on its plate, see `src/data/menus.js`) |
+| Add a bhawan or a menu item | `src/data/` (a dish lists the parts on its plate, see `src/data/menus.js`) |
+| Add a funny message, or change what the game says | `src/i18n/en.js`, and the same line in every other language there |
+| Add a language | See [Adding a language](#adding-a-language) |
 | Add a new part for plates, like a dosa | `PARTS` in `src/sprites/meal.js` |
 | Change the route or move a landmark | `src/data/route.js` |
-| Add a campus landmark | `src/data/places.js`, a drawing in `src/sprites/places.js`, and a spot in `src/data/route.js` |
-| Add something new that moves | `src/game/kinds.js`, a sprite in `src/sprites/`, and `src/sprites/index.js` |
+| Add a campus landmark | `src/data/places.js`, its name and bump lines in `src/i18n/en.js`, a drawing in `src/sprites/places.js`, and a spot in `src/data/route.js` |
+| Add something new that moves | `src/game/kinds.js`, its hit lines in `src/i18n/en.js`, a sprite in `src/sprites/`, and `src/sprites/index.js` |
 | Change how hard a day is | `dayDifficulty` in `src/game/config.js` |
 | Change how lanes are built | `src/game/level.js` |
-| Change scoring, lives, or when the mess shuts | `CLOSES_IN` and `DINNER` in `src/game/config.js`, and `src/game/game.js` |
-| Change the stopwatch, lives and score, or the messages | `src/ui/view.js` |
+| Change scoring, lives, the canteen bill, or when the mess and canteen shut | `CLOSES_IN`, `DINNER` and `CANTEEN` in `src/game/config.js`, and `src/game/game.js` |
+| Change the stopwatch, lives and score, or how messages are shown | `src/ui/view.js` |
 | Change the dinner scene at the mess | `src/sprites/meal.js` |
 | Add or change a snack | `SNACKS` in `src/game/config.js`, `eatSnack` in `src/game/game.js`, and its drawing in `src/sprites/effects.js` |
 | Change hit, hop, sparkle or text effects | `src/sprites/effects.js` |
+
+### Adding a language
+
+1. Copy `src/i18n/hi.js` to `src/i18n/<code>.js` and write the messages. Keep the names, the `{blanks}` and the number of lines in each list; line 3 of a list is the same joke in every language. Names of bhawans and buildings, MGCL and digits stay as they are.
+2. Copy `src/lang/hi.js` to `src/lang/<code>.js` and change the code and the import.
+3. Add it to `LANGS` in `src/index.js`, and to the `dev` script in `package.json`. `npm run build` finds it by itself.
+4. Add it to the languages in `test/i18n.test.js`, which fails if a message, a blank or a line is missing.
+
+Write jokes that are funny in that language instead of translating word for word, and have two people who speak it well read them. If verbs change with a person's gender, don't make the player the subject: "साइकिल ने टक्कर मार दी", not "तुम गिर गए". Pick one way to address the player and keep to it; in Hindi it's तुम, never आप.
 
 ## Reporting bugs and security issues
 

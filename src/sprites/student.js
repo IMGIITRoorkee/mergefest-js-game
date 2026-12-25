@@ -2,8 +2,9 @@ import { circle, ellipse, box } from './shapes.js';
 
 // The player: a student seen from above, centred on (0, 0). `face` is
 // 0 up, 1 right, 2 down, 3 left; `lift` raises them mid-hop.
-export function drawStudent(ctx, face, lift) {
-  ellipse(ctx, 0, 0.24, 0.24 - lift * 0.3, 0.09, 'rgba(0,0,0,0.4)');
+export function drawStudent(ctx, face, lift, demo) {
+  if (demo) demo(ctx);
+  else ellipse(ctx, 0, 0.24, 0.24 - lift * 0.3, 0.09, 'rgba(0,0,0,0.4)');
   ctx.save();
   ctx.translate(0, -lift);
   ctx.rotate((face * Math.PI) / 2);

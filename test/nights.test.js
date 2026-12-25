@@ -7,9 +7,10 @@ import { COLS, ROWS, START, LIVES, HOP_TIME, SNACKS, CLOSES_IN } from '../src/ga
 import { createCuePicker } from '../src/audio/cue.js';
 import { createAnnouncer } from '../src/ui/announcer.js';
 import { litSpots } from '../src/sprites/nights.js';
-import { HIT } from '../src/data/messages.js';
+import en from '../src/i18n/en.js';
+import { t as words } from '../src/i18n/t.js';
 import { createRng } from '../src/engine/rng.js';
-import { NIGHTS, EVENT_CHANCE, nightSays } from '../src/data/nights.js';
+import { NIGHTS, EVENT_CHANCE } from '../src/data/nights.js';
 
 const SEEDS = Array.from({ length: 150 }, (_, i) => i * 7717 + 3);
 const DAYS = [1, 2, 3, 5, 8, 12];
@@ -29,9 +30,10 @@ function run(game, seconds) {
 // A game that has just started this day, as if the day before had been won.
 function gameOn(day, seed) {
   const toasts = [];
-  const game = createGame({ seed, onEvent: (type, data) => type === 'toast' && toasts.push(data) });
+  const game = createGame({ seed, onEvent: (type, data) => type === 'toast' && toasts.push(words(data)) });
   game.start();
   Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
+  game.state.level.morning = true; // any breakfast run in between is over too
   game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
   game.step(FRAME);
   assert.equal(game.state.day, day);
@@ -42,7 +44,7 @@ test('the same seed and day always give the same event', () => {
   for (const seed of SEEDS) for (const day of DAYS) assert.deepEqual(generateDay(day, seed), generateDay(day, seed));
 });
 
-test('one seed has all the events early on, for trying them out', () => {
+test('one seed has every event but the storm early on, for trying them out', () => {
   const nights = [1, 2, 3, 4, 5, 6].map((day) => generateDay(day, DEMO).night);
   assert.deepEqual(nights, [null, 'rain', 'thomso', null, 'powercut', 'fog']);
 });
@@ -74,43 +76,56 @@ test('events come about as often as EVENT_CHANCE says, and not in runs', () => {
   assert.ok(Math.abs(next / events - EVENT_CHANCE) < 0.07, `${next / events} of days after an event`);
 });
 
-// The fingerprint was taken from the game before it had night events. It
-// changes if you change how days are built: if you meant to, put in the new one.
+// Road layouts were deliberately revised for the traffic behaviours in #45.
+// This fingerprint still checks that night events don't change the base day.
 test('take the event away and every day is what it was before there were events', () => {
+  // Area labels became IDs upstream. Keep the original labels in the fingerprint.
+  const areaLabels = {
+    mess: 'the mess',
+    gate: 'the bhawan gate',
+    lbs: 'LBS ground',
+    thomason: 'the Main Building',
+    road: 'the main road',
+    mgcl: 'MGCL',
+    lhc: 'the LHC',
+  };
   const hash = createHash('sha256');
   for (const seed of SEEDS) {
     for (const day of DAYS) {
-      const { night, soon, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
+      const { night, soon, storm, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
+        assert.ok(Object.hasOwn(areaLabels, lane.area));
+        lane.area = areaLabels[lane.area];
         delete lane.puddles;
         delete lane.match;
         delete lane.fielders;
         if (lane.kind === 'ball') delete lane.kind;
+        for (const snack of lane.snacks || []) if (snack.kind === 'coffee') snack.kind = 'samosa';
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
       }
       hash.update(JSON.stringify(level));
     }
   }
-  assert.equal(hash.digest('hex'), 'd25317e18fc77d78255498f04f1bf2f0afe6a7cd2d57d396f865542cd495e9ad');
+  assert.equal(hash.digest('hex'), 'db0ef7114ad3f4a1fca5ca6335aa7136f31237613487ab9a1d0ea678d14aa422');
 });
 
 test('the banner and a toast name the event', () => {
   const { game, toasts } = gameOn(5, DEMO);
-  assert.match(game.state.banner.text, /^Day 5: \w+ mess\. The power has gone\.$/);
+  assert.match(words(game.state.banner.says), /^Day 5: \w+ mess\. The power has gone\.$/);
   assert.deepEqual(toasts, ['The power has gone.']);
 
   const foggy = gameOn(6, DEMO);
-  assert.match(foggy.game.state.banner.text, /^Day 6: \w+ mess\. Fog has rolled in\.$/);
+  assert.match(words(foggy.game.state.banner.says), /^Day 6: \w+ mess\. Fog has rolled in\.$/);
   assert.deepEqual(foggy.toasts, ['Fog has rolled in.']);
 
   const quiet = gameOn(4, DEMO);
-  assert.match(quiet.game.state.banner.text, /^Day 4: \w+ mess$/);
+  assert.match(words(quiet.game.state.banner.says), /^Day 4: \w+ mess$/);
   assert.deepEqual(quiet.toasts, []);
 });
 
 test('an event on the day the mess starts shutting sooner shares its toast', () => {
   const { toasts } = gameOn(3, DEMO);
-  assert.deepEqual(toasts, [`${nightSays('thomso')} From today the mess shuts after ${CLOSES_IN.later} seconds.`]);
+  assert.deepEqual(toasts, [`It's Thomso night. From today the mess shuts after ${CLOSES_IN.later} seconds.`]);
 });
 
 // The day's message takes the place of the toast sent just before it, so it has
@@ -123,6 +138,7 @@ test('screen readers hear the event in the message for the day', (t) => {
     const game = createGame({ seed: DEMO, onEvent: (type, data) => announcer.handle(type, data) });
     game.start();
     Object.assign(game.state, { mode: 'won', wait: 0, day: day - 1 });
+    game.state.level.morning = true;
     game.state.level.closesAt = day > CLOSES_IN.earlyDays + 1 ? CLOSES_IN.later : CLOSES_IN.early;
     game.step(FRAME);
     t.mock.timers.tick(1000);
@@ -135,22 +151,25 @@ test('screen readers hear the event in the message for the day', (t) => {
   assert.deepEqual(heardOn(6), ['Day 6. Ravindra mess. Fog has rolled in. 10 seconds.']);
 });
 
-// Fog only takes over nights that already had an event. Every other day, with
-// its event, puddles and crowd, is exactly what it was before fog.
-test('adding fog changes no night except the ones that become foggy', (t) => {
+// A later event only takes over nights that already had one. Every other day,
+// with its event, puddles and crowd, is exactly what it was before.
+test('adding fog, then the storm, changes no night except the ones they take over', (t) => {
   const days = () => SEEDS.flatMap((seed) => DAYS.map((day) => generateDay(day, seed)));
-  const now = days();
   const all = [...NIGHTS];
   t.after(() => NIGHTS.splice(0, NIGHTS.length, ...all));
-  NIGHTS.splice(3); // as it was before fog
-  const before = days();
-  let foggy = 0;
-  now.forEach((level, i) => {
-    if (level.night !== 'fog') return assert.deepEqual(level, before[i]);
-    foggy += 1;
-    assert.notEqual(before[i].night, null, 'fog only comes on a night that had an event');
-  });
-  assert.ok(foggy > 20, `${foggy} foggy nights`);
+  let now = days();
+  for (const id of ['storm', 'fog']) {
+    assert.equal(NIGHTS.pop().id, id);
+    const before = days();
+    let taken = 0;
+    now.forEach((level, i) => {
+      if (level.night !== id) return assert.deepEqual(level, before[i]);
+      taken += 1;
+      assert.notEqual(before[i].night, null, `${id} only comes on a night that had an event`);
+    });
+    assert.ok(taken > 20, `${taken} nights of ${id}`);
+    now = before;
+  }
   assert.deepEqual([2, 3, 4, 5, 6].map((day) => generateDay(day, 74).night), ['rain', 'thomso', null, 'powercut', 'thomso']);
 });
 
@@ -162,7 +181,7 @@ function puddleGame([dc, dr]) {
   const game = createGame({ seed: 5, onEvent: (type, data) => events.push([type, data]) });
   const row = 18; // the main road
   const col = START.col;
-  game.state.level.lanes.forEach((lane) => Object.assign(lane, { match: null, fielders: [], trees: [], blocks: [], snacks: [], ents: [] }));
+  game.state.level.lanes.forEach((lane) => Object.assign(lane, { trees: [], blocks: [], snacks: [], ents: [] }));
   game.state.level.lanes[row].puddles = [col];
   Object.assign(game.state.player, { col: col - dc, row: row - dr, fromCol: col - dc, fromRow: row - dr });
   const of = (type) => events.filter(([t]) => t === type).map(([, data]) => data);
@@ -359,10 +378,10 @@ test('walking into a group is a hit', () => {
   game.move(0, -1);
   run(game, 0.2);
   assert.equal(game.state.lives, LIVES - 1);
-  assert.ok(HIT.crowd.some((text) => toasts[0].startsWith(text)));
+  assert.ok(en['hit.crowd'].some((text) => toasts[0].startsWith(text)));
 });
 
-// DEMO has each event once; `day` starts the game right on it.
+// DEMO has each of these once; `day` starts the game right on it.
 const EVENT_DAYS = { rain: 2, thomso: 3, powercut: 5, fog: 6 };
 
 function startOn(day, options) {
@@ -390,11 +409,14 @@ test('the crowd and snacks send the same events as on any other day', () => {
   const { level, player } = game.state;
   const row = level.lanes.findIndex((lane) => lane.kind === 'crowd');
   level.lanes[row + 1].ents = [];
-  level.lanes[row].ents = [{ ...level.lanes[row].ents[0], x: player.col }];
+  const crowd = { ...level.lanes[row].ents[0], x: player.col };
+  level.lanes[row].ents = [];
   level.lanes[row].snacks = [{ col: player.col, kind: 'samosa' }];
   Object.assign(player, { row: row + 1, fromRow: row + 1 });
   game.state.lives = 1;
   game.move(0, -1);
+  run(game, HOP_TIME);
+  level.lanes[row].ents.push(crowd);
   run(game, 0.2);
   const cues = createCuePicker();
   assert.deepEqual(of('snack').map((data) => cues.pick('snack', data, { mode: 'play' })), ['crunch']);
@@ -406,5 +428,5 @@ test('the crowd and snacks send the same events as on any other day', () => {
   assert.ok(game.state.score > 10);
   assert.equal(over.best, game.state.score);
   assert.equal(over.newBest, true);
-  assert.ok(HIT.crowd.some((text) => over.text.startsWith(text)));
+  assert.ok(en['hit.crowd'].some((text) => words(over.text).startsWith(text)));
 });

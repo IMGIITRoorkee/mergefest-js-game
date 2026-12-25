@@ -130,12 +130,11 @@ function fakeCanvas() {
   return { getContext: () => ctx, width: 0, height: 0, fills, calls };
 }
 
-function fakePage(t, { reduced = false } = {}) {
+function fakePage(t) {
   const made = [];
   globalThis.document = { createElement: () => (made.push(fakeCanvas()), made[made.length - 1]) };
-  globalThis.window = { matchMedia: () => ({ matches: reduced }) };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
-  t.after(() => ['document', 'window', 'getComputedStyle'].forEach((key) => delete globalThis[key]));
+  t.after(() => ['document', 'getComputedStyle'].forEach((key) => delete globalThis[key]));
   return made;
 }
 
@@ -156,7 +155,7 @@ const fogLayer = (made, width) => made.find((c) => c.width === Math.ceil(width /
 
 // The fills of the fog layer in one frame, drawn by the real renderer.
 function fogFrames(t, { reduced, width = 900, height = 500, times }) {
-  const made = fakePage(t, { reduced });
+  const made = fakePage(t);
   let now = 0;
   t.mock.method(performance, 'now', () => now * 1000);
   const { state } = demo();
@@ -164,7 +163,7 @@ function fogFrames(t, { reduced, width = 900, height = 500, times }) {
   return times.map((time) => {
     now = time;
     for (const c of made) c.fills.length = 0;
-    renderer.draw(state);
+    renderer.draw(state, reduced);
     return [...fogLayer(made, width).fills];
   });
 }
@@ -201,7 +200,7 @@ test('the fog goes over the cached scenery and vehicles, and under everything yo
   const { game, state } = demo();
   game.start();
   state.rush = { streak: 5, mult: 2, at: state.clock };
-  state.banner = { text: 'Day 6', age: 1 };
+  state.banner = { says: { id: 'banner', day: 6, bhawan: 'Govind' }, age: 1 };
   state.fx.push({ type: 'traffic', x: 7.5, y: 23.5, dir: 1, age: 0, life: 0.45 });
   const [canvas, renderer] = board(900);
   renderer.draw(state);
@@ -219,7 +218,7 @@ test('the fog goes over the cached scenery and vehicles, and under everything yo
     at((c) => image(c) === fog),
     at((c) => c.key === 'stroke' && c.stroke === '#ffdf54'), // the traffic arrow
     at((c) => c.key === 'fillText' && c.args[0] === 'x2'), // the rush
-    at((c) => c.key === 'fillText' && c.args[0] === state.banner.text),
+    at((c) => c.key === 'fillText' && c.args[0] === 'Day 6: Govind mess'),
   ];
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.ok(canvas.calls.findLastIndex((c) => image(c)) === order[2], 'nothing cached is drawn over the fog');

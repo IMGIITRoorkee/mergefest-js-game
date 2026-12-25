@@ -1,7 +1,7 @@
 // Keyboard, swipe, tap and on-screen buttons, all turned into one-step moves,
 // and a held key into "keep walking this way". How often to step is the
 // game's call, not this file's: key repeat is never counted.
-const KEYS = {
+export const KEYS = {
   ArrowUp: [0, -1],
   KeyW: [0, -1],
   ArrowDown: [0, 1],
@@ -19,20 +19,39 @@ function isTyping(el) {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
-export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, onPause }) {
-  // The direction keys that are down, oldest first. Keys are kept by their
+// Group listeners by lifetime so hiding the board or removing the element
+// releases the entire group, including any still-held input handlers.
+export function listeners() {
+  const cleanups = [];
+  return {
+    on(target, type, handler, options) {
+      target.addEventListener(type, handler, options);
+      cleanups.push(() => target.removeEventListener(type, handler, options));
+    },
+    off() {
+      for (const remove of cleanups) remove();
+    },
+  };
+}
+
+export function bindBoard({ surface, onMove, onHold = () => {}, onPause }) {
+  // The direction keys that are down, newest first. Keys are kept by their
   // code, so ArrowUp and W together are two keys that mean the same way.
-  const down = [];
-  let walking = ''; // the way the newest key points, as "dc,dr"; '' if none
+  let down = [];
+  let walking; // the direction as "dc,dr", or undefined when no key is held
+
+  function forget(code) {
+    down = down.filter(key => key !== code);
+  }
 
   // Tells the game which way is held, only when that changes. The newest key
   // wins, and when it is let go the one before it takes over again.
   function report() {
-    const move = KEYS[down[down.length - 1]];
-    const now = move ? String(move) : '';
+    const move = KEYS[down[0]];
+    const now = move?.join();
     if (now === walking) return;
     walking = now;
-    if (move) onHold(move[0], move[1]);
+    if (move) onHold(...move);
     else onHold(null);
   }
 
@@ -42,15 +61,20 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
   }
 
   function onKey(e) {
+    const active = surface.getRootNode().activeElement;
+    if (!active) return;
+
     if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
+
     const move = KEYS[e.code];
-    if (move) {
+
+    if (move && active === surface) {
       e.preventDefault();
       if (e.repeat) return;
-      const was = down.indexOf(e.code);
-      if (was >= 0) down.splice(was, 1); // its keyup was missed: a fresh press
-      down.push(e.code);
-      onMove(move[0], move[1]);
+
+      forget(e.code); // a fresh press after a missed keyup
+      down.unshift(e.code);
+      onMove(...move);
       report();
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       onPause();
@@ -60,9 +84,7 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
   // A key is let go whatever else is going on: with a modifier down, or
   // while typing somewhere else, so it can never stay stuck.
   function onKeyUp(e) {
-    const was = down.indexOf(e.code);
-    if (was < 0) return;
-    down.splice(was, 1);
+    forget(e.code);
     report();
   }
 
@@ -70,14 +92,16 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
   // and a quick drag is a swipe, both as before, and both are decided when
   // the finger lifts. Kept down and still, it walks forward until it lifts.
   // Once it has started, moving the finger does not turn it into a swipe.
-  let start = null;
+  let start, timer, holding, scrolling;
   function onDown(e) {
+    surface.focus({ preventScroll: true });
     if (start && e.isPrimary === false) return; // a second finger
     endTouch(); // the lift of an earlier press never came
-    start = { x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType, swiping: false, holding: false };
-    start.timer = setTimeout(() => {
-      if (!start || start.swiping) return;
-      start.holding = true;
+    start = e;
+    // A finger resting before a scroll must not start a walk.
+    scrolling = e.pointerType === 'touch' && surface.style.touchAction === 'pan-y';
+    timer = setTimeout(scrolling ? endTouch : () => {
+      holding = true;
       onMove(0, -1);
       onHold(0, -1);
     }, HOLD_MS);
@@ -88,83 +112,78 @@ export function bindInput({ surface, buttons = [], onMove, onHold = () => {}, on
       // not every pointer can be captured; the cancel and blur still end the hold
     }
   }
-  function onPointerMove(e) {
-    if (!start || start.id !== e.pointerId || start.holding || start.swiping) return;
-    if (Math.max(Math.abs(e.clientX - start.x), Math.abs(e.clientY - start.y)) >= SWIPE_MIN) {
-      start.swiping = true;
-      clearTimeout(start.timer);
+  function onDrag(e) {
+    if (!start || start.pointerId !== e.pointerId) return;
+    const dx = e.clientX - start.clientX;
+    const dy = e.clientY - start.clientY;
+    const tap = Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN;
+    const sideways = Math.abs(dx) > Math.abs(dy);
+    if (!tap) {
+      // A sideways first step can be necessary when the path ahead is blocked.
+      if (scrolling && !sideways) return endTouch();
+      clearTimeout(timer);
     }
-  }
-  function onUp(e) {
-    if (!start || start.id !== e.pointerId) return;
-    const { x, y, holding } = start;
+    if (e.type !== 'pointerup') return;
+    if (holding) return endTouch();
     endTouch();
-    if (holding) return; // the walk is over; lifting is not another step
-    const dx = e.clientX - x;
-    const dy = e.clientY - y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) onMove(0, -1);
-    else if (Math.abs(dx) > Math.abs(dy)) onMove(Math.sign(dx), 0);
+    if (tap) onMove(0, -1);
+    else if (sideways) onMove(Math.sign(dx), 0);
     else onMove(0, Math.sign(dy));
   }
   // Safe to call at any time, and as often as you like: the lift, a cancel,
   // a lost capture, a blur and an unbind can all arrive for the same press.
   function endTouch() {
     if (!start) return;
-    const { timer, holding } = start;
     start = null;
     clearTimeout(timer);
     if (holding) onHold(null);
+    holding = false;
   }
   // A long press can open the browser's menu on a phone, which would cancel the walk.
   function onContextMenu(e) {
-    if (start && start.type !== 'mouse') e.preventDefault();
+    if (start && start.pointerType !== 'mouse') e.preventDefault();
   }
 
-  // Buttons move on pointerdown, so a tap feels instant. The click that follows
-  // a tap is ignored; only a keyboard click (detail 0) moves again.
-  const buttonHandlers = buttons.map((button) => {
-    const [dc, dr] = button.dataset.move.split(',').map(Number);
-    const down = (e) => {
-      e.preventDefault();
-      onMove(dc, dr);
-    };
-    const click = (e) => {
-      if (e.detail === 0) onMove(dc, dr);
-    };
-    button.addEventListener('pointerdown', down);
-    button.addEventListener('click', click);
-    return { button, down, click };
-  });
-
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKeyUp);
+  const { on, off } = listeners();
+  on(window, 'keydown', onKey);
+  on(window, 'keyup', onKeyUp);
   const blur = () => {
     releaseAll(); // a key let go in another window never sends its keyup
     endTouch();
   };
-  window.addEventListener('blur', blur);
-  surface.addEventListener('pointerdown', onDown);
-  surface.addEventListener('pointermove', onPointerMove);
-  surface.addEventListener('pointerup', onUp);
-  surface.addEventListener('pointercancel', endTouch);
-  surface.addEventListener('lostpointercapture', endTouch);
-  surface.addEventListener('contextmenu', onContextMenu);
+  on(window, 'blur', blur);
+  on(surface, 'pointerdown', onDown);
+  on(surface, 'pointermove', onDrag);
+  on(surface, 'pointerup', onDrag);
+  on(surface, 'pointercancel', endTouch);
+  on(surface, 'lostpointercapture', endTouch);
+  on(surface, 'contextmenu', onContextMenu);
 
   return () => {
-    window.removeEventListener('keydown', onKey);
-    window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('blur', blur);
-    releaseAll();
-    endTouch();
-    surface.removeEventListener('pointerdown', onDown);
-    surface.removeEventListener('pointermove', onPointerMove);
-    surface.removeEventListener('pointerup', onUp);
-    surface.removeEventListener('pointercancel', endTouch);
-    surface.removeEventListener('lostpointercapture', endTouch);
-    surface.removeEventListener('contextmenu', onContextMenu);
-    for (const { button, down, click } of buttonHandlers) {
-      button.removeEventListener('pointerdown', down);
-      button.removeEventListener('click', click);
-    }
+    off();
+    blur();
+  };
+}
+
+// Optional direction buttons are separate so canvas-only games omit their handlers.
+export function bindInput(options) {
+  const unbind = bindBoard(options);
+  const { buttons = [], onMove } = options;
+  // Buttons move on pointerdown, so a tap feels instant. The click that follows
+  // a tap is ignored; only a keyboard click (detail 0) moves again.
+  const { on, off } = listeners();
+  for (const button of buttons) {
+    const [dc, dr] = button.dataset.move.split(',').map(Number);
+    on(button, 'pointerdown', (e) => {
+      e.preventDefault();
+      onMove(dc, dr);
+    });
+    on(button, 'click', (e) => {
+      if (e.detail === 0) onMove(dc, dr);
+    });
+  }
+  return () => {
+    unbind();
+    off();
   };
 }

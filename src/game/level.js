@@ -1,28 +1,27 @@
-import { COLS, ROWS, START, SNACKS, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
-import { MENUS } from '../data/menus.js';
+import { MENUS, BREAKFAST } from '../data/menus.js';
 import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { advanceMatch } from './cricket.js';
 import { createRng } from '../engine/rng.js';
+import { advanceTraffic, arrivalSeconds, setUpTraffic, SPAN, WARN_TIME, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
 
-// Keep the original four off-board tiles unless a longer kind needs more.
-// x is the left edge, so the longest thing must fit entirely to the left.
-const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
-export const SPAN = COLS + Math.max(4, LONGEST);
-const WRAP_LEFT = -LONGEST;
-const WRAP_RIGHT = WRAP_LEFT + SPAN;
-const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
+export { SPAN };
+export const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 export const SPEED_RANGE = [0.85, 1.15]; // each lane's speed is its kind's, times something in here
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
 
 // Builds one day on the campus route: what moves in each lane, which way and
-// how fast, where the trees are and where each landmark stands.
-export function generateDay(day, seed) {
-  const rng = createRng((Math.imul(seed >>> 0, 31) + day * 7919) >>> 0);
+// how fast, where the trees are and where each landmark stands. With `morning`,
+// builds the breakfast run that follows that day's dinner, at the same bhawan.
+// Its traffic is what's about on day 1: cycles and e-rickshaws, and no scooters
+// or food deliveries.
+export function generateDay(day, seed, morning = false) {
+  const rng = createRng(morning ? morningSeed(day, seed) : dayKey(day, seed));
   const diff = dayDifficulty(day);
   let dir = rng.next() < 0.5 ? 1 : -1;
 
@@ -43,7 +42,7 @@ export function generateDay(day, seed) {
       }
     } else if (MOVING[type]) {
       dir = -dir;
-      const own = Object.keys(KINDS).filter((k) => KINDS[k].lanes.includes(type) && KINDS[k].from <= day);
+      const own = Object.keys(KINDS).filter((k) => KINDS[k].lanes.includes(type) && KINDS[k].from <= (morning ? 1 : day));
       const kind = rng.pick(own.filter((k) => !KINDS[k].joins));
       const k = KINDS[kind];
       const guest = own.find((g) => KINDS[g].joins === kind);
@@ -64,21 +63,34 @@ export function generateDay(day, seed) {
 
   const s = seed >>> 0;
   const nights = nightRng(day, s);
-  const night = pickNight(day, s, nights);
-  if (night === 'rain') placePuddles(nights, lanes);
+  const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
+  if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
-  else placeMatch(nightRng(day, s ^ 0x62616c6c), lanes);
+  if (!morning && night !== 'thomso') placeMatch(nightRng(day, s ^ 0x62616c6c), lanes);
+  lanes.forEach((lane, row) => setUpTraffic(lane, day, s, row, diff.gap));
   return {
     day,
     seed: s,
     bhawan: BHAWANS[(day - 1 + (s % BHAWANS.length)) % BHAWANS.length],
-    menu: rng.pick(MENUS).name,
+    menu: rng.pick(morning ? BREAKFAST : MENUS).name,
     closesAt: diff.closesIn, // when the mess shuts; chai pushes it back
     closed: false,
     soon: false, // true once the countdown has reached SOON
     start: 'lhc',
     night, // an id from src/data/nights.js, or null
     lanes,
+    ...(morning && { morning }), // true for a breakfast run
+    ...(night === 'storm' && { storm: brewStorm(nights) }),
+  };
+}
+
+// Lightning strikes after each of the `gaps`, in seconds, over and over. `age`
+// is the time since the last strike; a day starts with that one faded out.
+function brewStorm(rng) {
+  return {
+    age: STORM.fade,
+    gaps: Array.from({ length: 8 }, () => rng.range(...STORM.gap)),
+    joke: rng.next(), // picks the line that follows the news of the storm
   };
 }
 
@@ -86,11 +98,22 @@ export function generateDay(day, seed) {
 // the same as if events didn't exist. The seed is mixed well first: the
 // generator's first number moves only a little from one day to the next, and
 // events would come in runs.
+const dayKey = (day, seed) => (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) >>> 0;
+
 function nightRng(day, seed) {
-  let h = (Math.imul(seed >>> 0, 31) + Math.imul(day, 7919)) ^ 0x6e696768;
+  return createRng(mixSeed(dayKey(day, seed) ^ 0x6e696768));
+}
+
+// A morning has its own random numbers too, for its layout and for what happens
+// in it, so every dinner comes out the same as if there were no mornings.
+export function morningSeed(day, seed) {
+  return mixSeed(dayKey(day, seed) ^ 0x6d6f726e);
+}
+
+export function mixSeed(h) {
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  return createRng((h ^ (h >>> 16)) >>> 0);
+  return (h ^ (h >>> 16)) >>> 0;
 }
 
 function pickNight(day, seed, rng) {
@@ -117,7 +140,7 @@ function idNumber(id) {
 }
 
 // Leaves a snack on some of the grass and on LBS field: mostly samosas,
-// some chai, and now and then a spare life.
+// some chai, and now and then a spare life or cold coffee.
 function placeSnacks(rng, lanes) {
   lanes.forEach((lane, r) => {
     if (r === 0 || r === ROWS - 1) return;
@@ -126,7 +149,7 @@ function placeSnacks(rng, lanes) {
     const free = [];
     for (let c = 0; c < COLS; c++) if (!isBlocked(lane, c)) free.push(c);
     const roll = rng.next();
-    const kind = roll < 0.12 ? 'life' : roll < 0.45 ? 'chai' : 'samosa';
+    const kind = roll < 0.12 ? 'life' : roll < 0.45 ? 'chai' : roll >= 1 - SNACKS.coffeeOdds ? 'coffee' : 'samosa';
     lane.snacks = [{ col: rng.pick(free), kind }];
   });
 }
@@ -165,16 +188,14 @@ function placeCrowd(rng, lanes, diff) {
   lane.ents.forEach((e, i) => (e.dir = i % 2 ? -lane.dir : lane.dir));
 }
 
-// Match randomness never consumes the traffic, snack or night streams.
+// Match rolls do not change traffic, snacks, or night events.
 function placeMatch(rng, lanes) {
   if (rng.next() >= 0.75) return;
-  const lane = lanes[11];
-  // The running tracks and both formations leave a route around them.
-  // Keep days with a field snack as they were.
+  const lane = lanes.find((l) => l.type === 'field');
   if (lane.snacks) return;
   lane.kind = 'ball';
   lane.fielders = [1, 13];
-  lane.match = { time: 0, offset: 0 };
+  lane.match = { time: 0, shift: 0 };
 }
 
 function isOpen(lanes, col, row) {
@@ -235,15 +256,18 @@ export function advanceLanes(lanes, dt, rng, onWake, onBall) {
       lane.nap.timer -= dt;
       if (lane.nap.timer <= 0) {
         lane.nap.sleeping = !lane.nap.sleeping;
-        lane.nap.timer = lane.nap.sleeping ? rng.range(1.2, 2.8) : rng.range(1, 2.4);
+        // Without RNG a preview only knows the first transition.
+        lane.nap.timer = !rng ? Infinity : lane.nap.sleeping ? rng.range(1.2, 2.8) : rng.range(1, 2.4);
         if (!lane.nap.sleeping && onWake) onWake(lane, r);
       }
       if (lane.nap.sleeping) speed = 0;
     }
-    for (const e of lane.ents) {
+    const distances = lane.traffic && advanceTraffic(lane, dt);
+    for (const [i, e] of lane.ents.entries()) {
       const dir = e.dir || lane.dir;
-      e.x += speed * dir * dt;
-      if (speed) e.phase += dt;
+      const distance = distances ? distances[i] : speed * dt;
+      e.x += distance * dir;
+      if (distance > 1e-7) e.phase += dt; // a stopped vehicle's sums can be out by less
       if (dir > 0 ? e.x >= WRAP_RIGHT : e.x < WRAP_LEFT) {
         e.x -= dir * SPAN;
         if (e.warned) e.warned--;
@@ -263,8 +287,8 @@ export function approachingTraffic(lanes, row, col) {
       const dir = e.dir || lane.dir;
       const gap = dir > 0 ? col + 0.3 - (e.x + e.len) : e.x - (col + 0.7);
       const pass = gap < 0 ? 2 : 1;
-      const seconds = (gap < 0 ? gap + SPAN : gap) / lane.speed;
-      if (e.warned >= pass || seconds <= 0 || seconds > 0.7) continue;
+      const seconds = arrivalSeconds(lane, lane.ents.indexOf(e), gap < 0 ? gap + SPAN : gap);
+      if (e.warned >= pass || seconds <= 0 || seconds > WARN_TIME) continue;
       if (!first || seconds < first.seconds) {
         first = { vehicle: e, pass, seconds, row: r, dir, kind: e.kind || lane.kind };
       }
@@ -282,16 +306,16 @@ export function hitAt(lane, col) {
 }
 
 // Says what blocks a tile: a landmark's id (see src/data/places.js), 'tree',
-// 'fielder', or null when the way is clear.
+// or null when the way is clear.
 export function blockerAt(lane, col) {
   if (!lane) return null;
-  if (lane.fielders?.some((f, i) => f + (i ? -1 : 1) * Math.round(lane.match.offset) === col)) return 'fielder';
+  if (lane.fielders?.some((f, i) => f + (i ? -1 : 1) * Math.round(lane.match.shift) === col)) return 'fielder';
   const block = lane.blocks && lane.blocks.find((b) => col >= b.col && col < b.col + b.w);
   if (block) return block.id;
   return lane.trees && lane.trees.includes(col) ? 'tree' : null;
 }
 
-// Trees, landmarks and standing fielders can't be walked through.
+// Trees and landmarks can't be walked through.
 export function isBlocked(lane, col) {
   return blockerAt(lane, col) !== null;
 }
@@ -300,23 +324,55 @@ export function isPuddle(lane, col) {
   return !!(lane && lane.puddles && lane.puddles.includes(col));
 }
 
-// True if trees, landmarks and puddles leave some way from the start to the
-// mess. Nobody can stop on a puddle, so a step onto one ends a tile further on.
-export function hasRoute(lanes) {
-  const seen = new Set([`${START.col},${START.row}`]);
-  const queue = [[START.col, START.row]];
-  while (queue.length) {
-    const [c, r] = queue.shift();
-    if (r === 0) return true;
+// Shortest step count from `from` to any tile matching `goal(c, r)`, or -1.
+// Nobody can stop on a puddle, so a step onto one ends a tile further on.
+function bfsDistances(lanes, startPos, toTop) {
+  const dist = [];
+  dist[startPos] = 0;
+  const queue = [startPos];
+  for (let i = 0; i < queue.length; i++) {
+    const pos = queue[i];
+    const r = (pos / COLS) | 0;
+    const c = pos % COLS;
+    const d = dist[pos];
+    if (toTop && r === 0) return d;
     for (const [dc, dr] of SIDES) {
-      const slide = isPuddle(lanes[r + dr], c + dc) ? 2 : 1;
-      const nc = c + dc * slide;
-      const nr = r + dr * slide;
-      const key = `${nc},${nr}`;
-      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(key) || isBlocked(lanes[nr], nc)) continue;
-      seen.add(key);
-      queue.push([nc, nr]);
+      const s = isPuddle(lanes[r + dr], c + dc) ? 2 : 1;
+      const nc = c + dc * s;
+      const nr = r + dr * s;
+      const idx = nr * COLS + nc;
+      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || dist[idx] >= 0 || isBlocked(lanes[nr], nc)) continue;
+      dist[idx] = d + 1;
+      queue.push(idx);
     }
   }
-  return false;
+  return toTop ? -1 : dist;
+}
+
+const START_POS = START.row * COLS + START.col;
+
+export function hasRoute(lanes) {
+  return bfsDistances(lanes, START_POS, true) >= 0;
+}
+
+// Picks the nearest safe, puddle-free grass tile for a stolen ID card where
+// start (or the LBS checkpoint) -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
+export function dropCard(lanes, hitCol, hitRow, timeLeft, from = START) {
+  const fromStart = bfsDistances(lanes, from.row * COLS + from.col);
+  const picks = [];
+  for (let r = 1; r < ROWS - 1; r++) {
+    if (lanes[r].type !== 'grass') continue;
+    for (let c = 0; c < COLS; c++) {
+      if (fromStart[r * COLS + c] >= 0) {
+        picks.push([c, r, Math.abs(r - hitRow) * COLS + Math.abs(c - hitCol)]);
+      }
+    }
+  }
+  picks.sort((a, b) => a[2] - b[2]);
+  for (const [col, row] of picks) {
+    const pos = row * COLS + col;
+    const d2 = bfsDistances(lanes, pos, true);
+    if (d2 >= 0 && (fromStart[pos] + d2) * HOLD_STEP * 1.5 + HURT_TIME <= timeLeft) return { col, row };
+  }
+  return null;
 }

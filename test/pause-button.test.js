@@ -14,6 +14,7 @@ function fakeRoot() {
         for (const [, k, v] of attrs.matchAll(/([\w-]+)="([^"]*)"/g)) attr[k] = v;
         els.set(name, {
           attr,
+          dataset: { label: attr['data-label'] },
           disabled: /\sdisabled(\s|$)/.test(attrs),
           hidden: false,
           textContent: '',
@@ -27,7 +28,11 @@ function fakeRoot() {
         });
       }
     },
+    querySelectorAll() {
+      return [...els.values()].filter((el) => el.dataset.label);
+    },
     querySelector(sel) {
+      if (sel === '.board') return {};
       return els.get(/data-el="([^"]+)"/.exec(sel)[1]) || null;
     },
   };
@@ -36,6 +41,7 @@ function fakeRoot() {
 
 function setup() {
   const view = createView(fakeRoot());
+  view.relabel(['hi', 'हिं', 'हिंदी']); // the labels go on once the language is known
   const game = createGame({ seed: 5 });
   return { view, game };
 }
@@ -86,6 +92,9 @@ test('the pause button is off on the game-over card and on again after a restart
   view.hud(game.state);
   assert.equal(view.pauseButton.disabled, true);
   game.restart();
+  view.hud(game.state);
+  assert.equal(view.pauseButton.disabled, true, 'off while the new run waits for its first step');
+  game.move(0, -1);
   view.hud(game.state);
   assert.equal(view.pauseButton.disabled, false);
 });
