@@ -107,6 +107,11 @@ export default {
     'You walked into a group dancing to the soundcheck.',
     'The Thomso crowd was going the other way. So are you now.',
   ],
+  'hit.ball': [
+    'An LBS cover drive hit you.',
+    'The LBS ball beat you to the mess.',
+    'An LBS throw got you.',
+  ],
   'hit.studyGroup': [
     'Swept into a late-night study group.',
     'A study group blocked your shortcut.',
@@ -116,6 +121,11 @@ export default {
 
   // What shows up when the student walks into a landmark (by its id in
   // src/data/places.js) or a tree.
+  'bump.fielder': [
+    'The LBS fielder has this tile.',
+    'A fielder awaits the next throw.',
+    'That fielding spot is occupied.',
+  ],
   'bump.tree': [
     'A tree. It was here before you and it is not moving.',
     'You walked into a tree. The tree was fine.',
@@ -252,6 +262,7 @@ export default {
   // For screen readers only. Short, with the word that matters first.
   'say.countdown': 'Carrying on in {seconds} seconds.',
   'say.resume': 'Go! The game has carried on.',
+  'say.ball': 'Ball!',
   'say.soon': '{seconds} seconds left.',
   'say.samosa': 'Samosa.',
   'say.chai': 'Chai.',

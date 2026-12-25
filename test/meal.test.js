@@ -72,7 +72,10 @@ test('the same seed still serves the same dinners', () => {
   const canteen = { 5: 'cheese Maggi', 7: 'aloo paratha and chai', 42: 'bread omelette' };
   for (const [seed, menu] of Object.entries(canteen)) {
     const game = createGame({ seed: Number(seed) });
-    for (const lane of game.state.level.lanes) for (const key of ['ents', 'snacks', 'trees', 'blocks']) if (lane[key]) lane[key] = [];
+    for (const lane of game.state.level.lanes) {
+      for (const key of ['fielders', 'ents', 'snacks', 'trees', 'blocks']) if (lane[key]) lane[key] = [];
+      lane.match = null;
+    }
     game.start();
     for (let t = 0; t < CLOSES_IN.early + 1; t += 1 / 60) game.step(1 / 60);
     for (let i = 0; i < ROWS - 1; i++) {

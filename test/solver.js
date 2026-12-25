@@ -66,7 +66,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
   let chaiCount = 0;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-      if (isBlocked(lanes[r], c)) blocked[r * COLS + c] = 1;
+      if (!lanes[r].match && isBlocked(lanes[r], c)) blocked[r * COLS + c] = 1;
     }
     for (const s of lanes[r].snacks || []) {
       if (s.kind === 'chai' && chaiCount < 16) {
@@ -81,7 +81,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
   function snapshotUpTo(targetTick) {
     while (snapshots.length <= targetTick) {
       const snap = sim.state.level.lanes.map((l) =>
-        l.ents ? { ents: l.ents.map((e) => ({ x: e.x, len: e.len })) } : null
+        l.match ? { match: { ...l.match }, fielders: l.fielders, ents: l.ents?.map((e) => ({ x: e.x, len: e.len })) } : l.ents ? { ents: l.ents.map((e) => ({ x: e.x, len: e.len })) } : null
       );
       snapshots.push(snap);
       hitCache.push(new Uint8Array(ROWS * COLS)); // 0 = unknown, 1 = safe, 2 = hit
@@ -90,14 +90,14 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
   }
 
   function isCellSafe(c, r, t) {
-    if (!lanes[r].ents) return true;
+    if (!lanes[r].ents && !lanes[r].match) return true;
     snapshotUpTo(t);
     const lane = snapshots[t][r];
     if (!Number.isInteger(c)) return !hitAt(lane, c);
     const idx = r * COLS + c;
     const cache = hitCache[t];
     if (cache[idx] !== 0) return cache[idx] === 1;
-    const hit = hitAt(lane, c);
+    const hit = isBlocked(lane, c) || hitAt(lane, c);
     cache[idx] = hit ? 2 : 1;
     return !hit;
   }
@@ -166,7 +166,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
       let nc = cur.c + dc;
       let nr = cur.r + dr;
       if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
-      if (blocked[nr * COLS + nc]) continue;
+      if (blocked[nr * COLS + nc] || !isCellSafe(nc, nr, cur.t)) continue;
       const waiting = dc === 0 && dr === 0;
       if (waiting && cur.wait >= MAX_WAIT) continue;
 

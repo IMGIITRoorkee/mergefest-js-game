@@ -436,7 +436,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
   function stepWorld(dt, students) {
     advanceLanes(state.level.lanes, dt, rng, (_lane, row) => {
       if (students.some(s => Math.abs(row - s.player.row) <= 4)) emit('wake');
-    });
+    }, state.mode === 'play' ? () => emit('ball') : null);
     if (state.level.storm) stepStorm(state.level.storm, dt);
     for (const f of state.fx) f.age += dt;
     state.fx = state.fx.filter((f) => f.age < f.life);

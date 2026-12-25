@@ -270,7 +270,8 @@ test('onHold is optional', (t) => {
 test('the real game: holding a key walks at the game pace, and releasing stops', (t) => {
   const game = createGame({ seed: 5 });
   for (const lane of game.state.level.lanes) {
-    for (const k of ['ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[k]) lane[k] = [];
+    for (const k of ['fielders', 'ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[k]) lane[k] = [];
+    lane.match = null;
   }
   setup(t, { onMove: (dc, dr) => game.move(dc, dr), onHold: (dc, dr) => game.hold(dc, dr) });
   const run = (seconds) => {
@@ -288,7 +289,8 @@ test('the real game: holding a key walks at the game pace, and releasing stops',
 test('the real game: a tap is one step, and tapping quickly is as fast as before', (t) => {
   const game = createGame({ seed: 5 });
   for (const lane of game.state.level.lanes) {
-    for (const k of ['ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[k]) lane[k] = [];
+    for (const k of ['fielders', 'ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[k]) lane[k] = [];
+    lane.match = null;
   }
   setup(t, { onMove: (dc, dr) => game.move(dc, dr), onHold: (dc, dr) => game.hold(dc, dr) });
   down('ArrowUp');
@@ -523,7 +525,8 @@ test('a long press does not open the browser menu, but a right click on a mouse 
 test('the real game: a long press walks the whole way at the game pace, and the lift stops it', (t) => {
   const game = createGame({ seed: 5 });
   for (const lane of game.state.level.lanes) {
-    for (const k of ['ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[k]) lane[k] = [];
+    for (const k of ['fielders', 'ents', 'snacks', 'trees', 'blocks', 'puddles']) if (lane[k]) lane[k] = [];
+    lane.match = null;
   }
   const { surface } = touchSetup(t, { onMove: (dc, dr) => game.move(dc, dr), onHold: (dc, dr) => game.hold(dc, dr) });
   const run = (seconds) => {

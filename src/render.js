@@ -4,6 +4,7 @@ import { CUE_TIME, KINDS } from './game/kinds.js';
 import { lang } from './i18n/t.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawTrafficCue } from './sprites/traffic-cue.js';
+import { drawFielder } from './sprites/cricket.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
 import { drawPuddle, drawRain, drawNotes, createDark, createFog, lampsAt, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
 import { isBlocked } from './game/level.js';
@@ -218,6 +219,10 @@ export function createRenderer(canvas) {
       const lane = lanes[r];
       for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, () => drawPuddle(ctx, still ? 0 : now + c));
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
+      for (let i = 0; i < lane.fielders?.length; i++) {
+        const x = lane.fielders[i] + (i ? -1 : 1) * (still ? Math.round(lane.match.shift) : lane.match.shift);
+        inTiles(ctx, T, x + 0.5, r + 0.5, () => drawFielder(ctx), i);
+      }
       // Class is over: students stand about outside the LHC. Nothing here can hit.
       if (morning && lane.type === 'start') for (const x of [3, 12]) inTiles(ctx, T, x, r + 0.4, () => SPRITES.crowd(ctx, { phase: 0, look: x }));
       if (!lane.ents) continue;
@@ -375,6 +380,8 @@ export function createRenderer(canvas) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';
       drawBanner(ctx, W, state.banner, accent, keepOut);
     }
+    if (lanes.find((l) => l.type === 'field')?.match?.warning)
+      drawBanner(ctx, W, { age: 1, says: { id: 'say.ball' } }, '#fbbd08', keepOut);
   }
 
   return {

@@ -5,6 +5,7 @@ import { MENUS, BREAKFAST } from '../data/menus.js';
 import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
+import { advanceMatch } from './cricket.js';
 import { createRng } from '../engine/rng.js';
 import { advanceTraffic, arrivalSeconds, setUpTraffic, SPAN, WARN_TIME, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
 
@@ -65,6 +66,7 @@ export function generateDay(day, seed, morning = false) {
   const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
+  if (!morning && night !== 'thomso') placeMatch(nightRng(day, s ^ 0x62616c6c), lanes);
   lanes.forEach((lane, row) => setUpTraffic(lane, day, s, row, diff.gap));
   return {
     day,
@@ -186,6 +188,16 @@ function placeCrowd(rng, lanes, diff) {
   lane.ents.forEach((e, i) => (e.dir = i % 2 ? -lane.dir : lane.dir));
 }
 
+// Match rolls do not change traffic, snacks, or night events.
+function placeMatch(rng, lanes) {
+  if (rng.next() >= 0.75) return;
+  const lane = lanes.find((l) => l.type === 'field');
+  if (lane.snacks) return;
+  lane.kind = 'ball';
+  lane.fielders = [1, 13];
+  lane.match = { time: 0, shift: 0 };
+}
+
 function isOpen(lanes, col, row) {
   return col >= 0 && col < COLS && row >= 0 && row < ROWS && !isBlocked(lanes[row], col) && !isPuddle(lanes[row], col);
 }
@@ -231,9 +243,13 @@ function fillLane(rng, k, guest, gap) {
 
 // Moves everything on the board forward by dt seconds. A lane goes one way,
 // except for things with a `dir` of their own.
-export function advanceLanes(lanes, dt, rng, onWake) {
+export function advanceLanes(lanes, dt, rng, onWake, onBall) {
   for (let r = 0; r < lanes.length; r++) {
     const lane = lanes[r];
+    if (lane.match) {
+      if (onBall) advanceMatch(lane, dt, onBall);
+      continue;
+    }
     if (!lane.ents) continue;
     let speed = lane.speed;
     if (lane.nap) {
@@ -293,6 +309,7 @@ export function hitAt(lane, col) {
 // or null when the way is clear.
 export function blockerAt(lane, col) {
   if (!lane) return null;
+  if (lane.fielders?.some((f, i) => f + (i ? -1 : 1) * Math.round(lane.match.shift) === col)) return 'fielder';
   const block = lane.blocks && lane.blocks.find((b) => col >= b.col && col < b.col + b.w);
   if (block) return block.id;
   return lane.trees && lane.trees.includes(col) ? 'tree' : null;

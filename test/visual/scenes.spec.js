@@ -5,6 +5,8 @@ import { startFixtureServer } from './serve.js';
 
 const desktop = { width: 720, height: 432 };
 const scenes = [
+  { name: 'cricket-ball', seed: 5, day: 1, row: 13, ticks: 360, moment: 'cricket', kinds: ['ball'] },
+  { name: 'cricket-warning', seed: 5, day: 1, row: 13, ticks: 270, moment: 'cricket', reduced: true, size: { width: 390, height: 680 } },
   { name: 'lecture-hall-blocks', seed: 3, day: 4, row: 24, ticks: 12, landmarks: ['apj', 'gargi', 'mgcl'] },
   { name: 'main-building', seed: 1, day: 2, row: 16, ticks: 6, landmarks: ['thomason'], kinds: ['jogger', 'cycle', 'dog', 'scooter'] },
   { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['dog', 'studyGroup', 'cycle', 'jogger'] },
@@ -38,6 +40,7 @@ for (const scene of scenes) {
   test(scene.name, async ({ page }) => {
     const size = scene.size ?? desktop;
     await page.setViewportSize(size);
+    if (scene.reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(server.origin);
     const coverage = await page.evaluate((options) => window.drawScene(options), { ...scene, ...size });
     for (const landmark of scene.landmarks ?? []) expect(coverage.landmarks).toContain(landmark);

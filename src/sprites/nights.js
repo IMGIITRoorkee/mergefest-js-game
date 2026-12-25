@@ -158,7 +158,7 @@ export function stormLight(age, still) {
 // student's own tile. With the delivery rider that's about 13.5 tiles, so on
 // most screens the student's own row is clear from side to side.
 const TOP_SPEED = dayDifficulty(Infinity).speed * SPEED_RANGE[1];
-export const SIGHT = 0.5 + Math.max(...Object.values(KINDS).map((k) => k.speed * TOP_SPEED * (1 + HOP_TIME) + k.len));
+export const SIGHT = 0.5 + Math.max(...Object.values(KINDS).map((k) => k.lanes[0] ? k.speed * TOP_SPEED * (1 + HOP_TIME) + k.len : 0));
 
 // The clear part is an oval round the student, `x` by `y` tiles from its
 // middle. It's wider than SIGHT, so that it's still SIGHT wide at the far

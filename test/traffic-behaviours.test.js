@@ -30,6 +30,8 @@ test('Day 1 keeps its original layout and traffic trace for 100 seeds', () => {
     for (const lane of level.lanes) {
       assert.ok(Object.hasOwn(areaLabels, lane.area));
       lane.area = areaLabels[lane.area];
+      // Keep the original traffic fingerprint independent of cricket.
+      if (lane.match) { delete lane.match; delete lane.fielders; delete lane.kind; }
       // Cold coffee took over some samosa rolls later on.
       for (const snack of lane.snacks || []) if (snack.kind === 'coffee') snack.kind = 'samosa';
     }
