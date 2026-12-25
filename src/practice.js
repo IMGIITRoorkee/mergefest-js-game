@@ -22,16 +22,32 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   announcer.stop();
   view.hideToast();
 
-  let last, hit, ended;
-  const game = createGame({ seed, onEvent(type, data) {
-    if (type === 'hit') hit = data;
-    if (type === 'over') ended = data.text[0]; // why the run ended
-  } });
-  const { state } = game;
-  const turn = turns(game);
-  state.practice = true;
-  game.start();
-  state.banner = null;
+  let state, turn, last, hit, ended;
+
+  // Each day is a game of its own, so the same seed, day and keys always play
+  // out the same. Returns the news of the day.
+  //
+  // Fog and the dark hide nothing here. In a run the announcer doesn't know
+  // about them either: it says the same things as on a clear night.
+  function startDay(day) {
+    hit = ended = null;
+    const game = createGame({ seed, day, onEvent(type, data) {
+      if (type === 'hit') hit = data;
+      if (type === 'over') ended = data.text[0]; // why the run ended
+    } });
+    ({ state } = game);
+    turn = turns(game);
+    state.practice = true;
+    game.start();
+    state.banner = null;
+    const { bhawan, closesAt, night } = state.level;
+    const news = [{ id: 'startDay', day, bhawan, closesAt }];
+    if (night) news.push({ id: `night.${night}` }, { id: `about.${night}` });
+    return news;
+  }
+
+  // What the keys can do once the day is over.
+  const over = () => state.meal ? { id: 'nextDay', day: state.day + 1 } : { id: 'finish' };
 
   function speak(words) {
     last = words;
@@ -54,15 +70,19 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   walk.onkeydown = e => {
     const { code } = e;
     const move = KEYS[code];
+    // The day can change until the first move or wait, and after dinner.
+    const day = state.meal ? code === 'KeyN' && state.day + 1
+      : !state.clock && Number(/^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1]);
     if (e.altKey || e.ctrlKey || e.metaKey ||
-        (!move && !['Space', 'KeyQ', 'KeyI', 'KeyR', 'KeyH'].includes(code))) return;
+        (!move && !day && !['Space', 'KeyQ', 'KeyI', 'KeyR', 'KeyH'].includes(code))) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
     if (code === 'KeyQ') return exit();
     if (code === 'KeyR') return speak(last);
     if (code === 'KeyH') return speak([{ id: 'help' }]);
-    if (state.mode !== 'play') return speak([{ id: 'finish' }]);
+    if (day) return speak([...startDay(day), ...describe(state)]);
+    if (state.mode !== 'play') return speak([over()]);
     if (code === 'KeyI') return speak(describe(state, true));
     if (move) {
       const check = inspect(state, ...move);
@@ -71,17 +91,20 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
     hit = null;
     turn(...(move || [0, 0]));
     const words = hit ? [{ id: 'crash', kind: hit }] : ended ? [ended] : [];
+    if (move && !hit && state.player.slide) words.push({ id: 'slid' });
     if (state.meal) words.push(...arrival(state.meal));
     if (!state.lives) words.push({ id: 'outOfLives' });
-    if (state.mode !== 'play') words.push({ id: 'finish' });
+    if (state.mode !== 'play') words.push(over());
     else words.push(...describe(state, !!hit));
     speak(words);
   };
 
   walk.focus();
-  last = [{ id: 'intro' }, ...describe(state, true)];
+  last = [...startDay(1), { id: 'intro' }, ...describe(state, true)];
   return {
-    state,
+    get state() {
+      return state; // a new one every day
+    },
     walk,
     repeat() {
       walk.setAttribute('aria-label', practice.textContent);
