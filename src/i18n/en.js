@@ -195,6 +195,7 @@ export default {
   life: '+1 life',
   cardFound: 'ID!',
   cycleReturned: 'Cycle returned.',
+  checkpoint: 'Checkpoint!',
   noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.
@@ -211,6 +212,7 @@ export default {
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
   'start.keys': 'Press an arrow key to start running',
   'start.touch': 'Tap or swipe sideways',
+  'start.demo': 'Demo ·',
 
   // Parts of campus, for screen readers, and landmarks, as on their signs.
   'place.mess': 'Mess',

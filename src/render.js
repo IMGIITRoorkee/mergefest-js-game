@@ -261,7 +261,7 @@ export function createRenderer(canvas) {
               ctx.restore();
               ctx.translate(0, -0.16); // up on the saddle
             }
-            drawStudent(ctx, p.face, arc * 0.16);
+            drawStudent(ctx, p.face, arc * 0.16, p.demo);
           });
         }
       }

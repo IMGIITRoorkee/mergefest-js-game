@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, playerPosition } from '../src/game/game.js';
-import { COLS, START, SAFE_TIME, WIN_PAUSE } from '../src/game/config.js';
+import { COLS, SAFE_TIME, WIN_PAUSE } from '../src/game/config.js';
 import { createRenderer } from '../src/render.js';
 import { dinnerPosition, dinnerSpot } from '../src/sprites/meal.js';
 
@@ -67,8 +67,11 @@ for (const reduced of [false, true]) {
     }
   });
 
-  test(`the first playable frame shows the start at 30, 60 and 120 Hz (reduced motion: ${reduced})`, (t) => {
+  // The hit is past LBS ground, so the student gets up on the checkpoint, and
+  // the first frame shows them there as if the day had started on that tile.
+  test(`the first playable frame after a hit shows the checkpoint at 30, 60 and 120 Hz (reduced motion: ${reduced})`, (t) => {
     const draw = board(t, reduced);
+    const fresh = board(t, reduced);
     for (const width of [320, 510]) {
       for (const hz of [30, 60, 120]) {
         const game = createGame({ seed: 7 });
@@ -86,9 +89,12 @@ for (const reduced of [false, true]) {
           if (tick === 404) assert.ok(view.y > start.y, 'still at the gate');
           if (hz === 120 && tick < 406) draw(state, width);
         }
-        assert.equal(state.player.row, START.row);
+        const { col, row } = state.checkpoint;
+        assert.deepEqual([state.player.col, state.player.row], [col, row]);
         assert.equal(state.safe, SAFE_TIME);
-        assert.deepEqual(view, start);
+        const there = createGame({ seed: 7 }).state;
+        Object.assign(there.player, { col, row, fromCol: col, fromRow: row });
+        assert.deepEqual(view, fresh(there, width));
       }
     }
   });

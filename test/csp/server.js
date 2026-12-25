@@ -7,6 +7,7 @@ const scripts = new Map([
   ['/cross-to-the-mess.js', readFileSync(new URL('../../dist/cross-to-the-mess.js', import.meta.url))],
   ['/runs.js', readFileSync(new URL('../../dist/runs.js', import.meta.url))],
   ['/practice.js', readFileSync(new URL('../../dist/practice.js', import.meta.url))],
+  ['/demo.js', readFileSync(new URL('../../dist/demo.js', import.meta.url))],
   ['/lang/hi.js', readFileSync(new URL('../../dist/lang/hi.js', import.meta.url))],
 ]);
 
