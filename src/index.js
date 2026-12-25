@@ -229,7 +229,7 @@ class CrossToTheMess extends HTMLElement {
       if (state.mode === 'over') {
         if (run.date) run = runOptions(0, true, Date.now());
         crossings.length = 0;
-        game.restart(run.date && run.seed);
+        game.restart(run.seed);
       } else game.resume();
       canvas.focus();
     });
