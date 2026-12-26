@@ -61,8 +61,11 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
   const sim = gameFor(day, seed, morning, undefined, date);
   sim.start();
 
-  const { lanes, closesAt } = sim.state.level;
+  const { lanes, closesAt, cycleStand } = sim.state.level;
   const blocked = new Uint8Array(ROWS * COLS);
+  // Routes go round the cycle stand: every hop here takes HOP_TICKS, and a day
+  // must be winnable without a ride.
+  if (cycleStand) blocked[cycleStand.row * COLS + cycleStand.col] = 1;
   const chaiIndex = new Int8Array(ROWS * COLS).fill(-1);
   let chaiCount = 0;
   for (let r = 0; r < ROWS; r++) {
@@ -186,6 +189,7 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
         nt += actionTicks;
         nc += dc;
         nr += dr;
+        if (blocked[nr * COLS + nc]) continue; // only ever the cycle stand
       }
       if (!isWindowSafe(nc, nr, landing + 1, nt + MARGIN_TICKS)) continue;
 

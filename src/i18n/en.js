@@ -206,6 +206,7 @@ export default {
   chaiLate: 'Chai!',
   life: '+1 life',
   cardFound: 'ID!',
+  cycleReturned: 'Cycle returned.',
   checkpoint: 'Checkpoint!',
   noId: 'No ID, no entry.',
 

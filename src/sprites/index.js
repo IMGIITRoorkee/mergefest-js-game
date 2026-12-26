@@ -23,6 +23,7 @@ export const SPRITES = {
   studyGroup: drawStudyGroup,
 };
 
+export { drawBike, drawStand } from './cycle.js';
 export { drawStudent } from './student.js';
 export { drawGround, drawTree, drawLamp } from './scenery.js';
 export { glow, inTiles, rect } from './shapes.js';

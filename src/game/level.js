@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, CYCLE_ODDS, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS, BREAKFAST } from '../data/menus.js';
@@ -65,7 +65,8 @@ export function generateDay(day, seed, morning = false, calendar = null) {
   // Winter gets an independent seeded roll, leaving all the ordinary rolls
   // unchanged on the other half of the dinners.
   const special = calendar?.id === 'winter' && mixSeed(dayKey(day, s) ^ 0x77696e74) >= 0x80000000 ? null : calendar?.id;
-  const night = morning ? null : special || pickNight(day, s, nights);
+  const night = morning ? null : special || pickNight(day, s, nights); // mornings are always clear
+  const cycleStand = morning ? null : placeCycleStand(day, s, lanes);
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
   if (night && night === special) calendar.adjust(lanes, nights, diff, placeCrowd);
@@ -81,9 +82,26 @@ export function generateDay(day, seed, morning = false, calendar = null) {
     start: 'lhc',
     night, // an id from src/data/nights.js, or null
     lanes,
+    ...(cycleStand && { cycleStand }),
     ...(morning && { morning }), // true for a breakfast run
     ...(night === 'storm' && { storm: brewStorm(nights) }),
   };
+}
+
+// Now and then a cycle to borrow stands on a free tile of grass. It has its own
+// random numbers, so every day comes out the same as if there were no stands.
+function placeCycleStand(day, seed, lanes) {
+  const rng = createRng(mixSeed(dayKey(day, seed) ^ 0x6379636c));
+  if (rng.next() >= CYCLE_ODDS) return null;
+  const spots = [];
+  for (let row = 1; row < ROWS - 1; row++) {
+    const lane = lanes[row];
+    if (lane.type !== 'grass') continue;
+    for (let col = 0; col < COLS; col++) {
+      if (!isBlocked(lane, col) && !lane.snacks?.some((snack) => snack.col === col)) spots.push({ col, row });
+    }
+  }
+  return rng.pick(spots);
 }
 
 // Lightning strikes after each of the `gaps`, in seconds, over and over. `age`
