@@ -4,8 +4,7 @@ import { ellipse, rect } from './sprites/shapes.js';
 export { calendarWords } from './i18n/en.js';
 
 // Loaded for date-specific nights.
-export function calendarEvent(date) {
-  const id = calendarNight(date);
+export function calendarEvent(date, id = calendarNight(date)) {
   if (!id) return null;
   return {
     id,

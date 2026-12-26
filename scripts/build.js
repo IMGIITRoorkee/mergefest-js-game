@@ -31,7 +31,7 @@ async function bundle(from, to, mangle, format = 'iife') {
     entryPoints: [from],
     bundle: true,
     format,
-    external: ['./practice.js', './runs.js', './demo.js', './calendar.js'],
+    external: ['./practice.js', './runs.js', './demo.js', './calendar.js', './replay.js'],
     target: 'es2020',
     minifySyntax: true,
     write: false,
@@ -62,5 +62,6 @@ await bundle('src/practice.js', 'dist/practice.js', mangle, 'esm');
 await bundle('src/runs.js', 'dist/runs.js', mangle, 'esm');
 await bundle('src/demo.js', 'dist/demo.js', mangle, 'esm');
 await bundle('src/calendar.js', 'dist/calendar.js', mangle, 'esm');
+await bundle('src/replay.js', 'dist/replay.js', mangle, 'esm');
 // The names in a language file are message names, so they all stay as they are.
 for (const file of readdirSync('src/lang')) await bundle(`src/lang/${file}`, `dist/lang/${file}`, true);

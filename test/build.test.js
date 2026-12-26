@@ -7,10 +7,10 @@ import { KINDS } from '../src/game/kinds.js';
 import { PLACES } from '../src/data/places.js';
 import { PARTS } from '../src/sprites/meal.js';
 import { SPRITES } from '../src/sprites/index.js';
-import english, { practiceWords, runWords } from '../src/i18n/en.js';
+import english, { practiceWords, runWords, replayWords } from '../src/i18n/en.js';
 import { calendarWords } from '../src/calendar.js';
 
-const en = { ...english, ...practiceWords, ...runWords, ...calendarWords };
+const en = { ...english, ...practiceWords, ...runWords, ...calendarWords, ...replayWords };
 
 const files = readdirSync(new URL('../src/', import.meta.url), { recursive: true })
   .filter((name) => name.endsWith('.js'))

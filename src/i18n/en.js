@@ -51,6 +51,14 @@ export const practiceWords = {
 };
 
 // Loaded with the calendar night module.
+export const replayWords = {
+  replay: 'Replay',
+  share: 'Share',
+  replayBad: 'Invalid replay.',
+  replayOld: 'Replay too old.',
+  play: 'Play',
+};
+
 export const calendarWords = {
   'night.diwali': 'Diwali! Watch for faster dogs.',
   'night.endsem': 'Endsems! Students crowd the library path.',
