@@ -222,8 +222,17 @@ function fillLane(rng, k, guest, gap) {
     const pack = g ? 1 : rng.int(1, k.pack || 1);
     const width = pack * len + (pack - 1) * PACK_GAP;
     if (x + width > end) break;
+
     for (let i = 0; i < pack; i++) {
-      const e = { x: x + i * (len + PACK_GAP), len, phase: rng.range(0, 6), look: rng.int(0, 3) };
+      const e = {
+        x: x + i * (len + PACK_GAP),
+        len,
+        phase: rng.range(0, 6),
+        look: rng.int(0, 3),
+      };
+      Object.defineProperty(e, 'packIndex', {
+        value: i,
+      });
       if (g) e.kind = guest;
       ents.push(e);
     }
