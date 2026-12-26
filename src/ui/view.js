@@ -72,8 +72,6 @@ const HTML = `
       <div data-el="runs"></div>
       <p class="result" data-el="result" hidden></p>
       <button class="btn" type="button" data-el="copy" hidden></button>
-      <button class="btn" type="button" data-el="replay" hidden></button>
-      <button class="btn" type="button" data-el="share" hidden></button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
     </div>
   </div>
@@ -219,8 +217,11 @@ export function createView(root) {
     hideOverlay() {
       this.scores = null;
       $('runs').textContent = '';
-      copy.onclick = $('replay').onclick = $('share').onclick = null;
-      copy.hidden = $('replay').hidden = $('share').hidden = result.hidden = true;
+      for (const name of ['copy', 'replay', 'share']) {
+        const b = $(name);
+        if (b) { b.onclick = null; b.hidden = true; }
+      }
+      result.hidden = true;
       $('overlay').hidden = true;
     },
 

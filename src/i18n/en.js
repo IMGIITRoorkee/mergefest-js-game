@@ -40,6 +40,7 @@ export const practiceWords = {
   'kind.cycle': 'cycle',
   'kind.monkey': 'monkey',
   'kind.dog': 'dog',
+  'kind.crowd': 'group of students',
   'dir.1': 'left',
   'dir.-1': 'right',
   incoming: '{kind} from the {dir}, {turns} turns away.',
@@ -49,9 +50,27 @@ export const practiceWords = {
   safeStep: 'Safe this turn.',
 };
 
+// Loaded with the calendar night module.
+export const replayWords = {
+  replay: 'Replay',
+  share: 'Share',
+  replayBad: 'Invalid replay.',
+  replayOld: 'Replay too old.',
+  play: 'Play',
+};
+
+export const calendarWords = {
+  'night.diwali': 'Diwali! Watch for faster dogs.',
+  'night.endsem': 'Endsems! Students crowd the library path.',
+  'night.winter': 'Winter break. Fewer joggers, more fog.',
+  'hit.endsem': 'You walked into students heading to MGCL.',
+};
+
 export default {
   practice: 'Practice with a screen reader',
   retryPractice: 'Could not load practice.',
+  calendarLoading: 'Loading the campus calendar…',
+  calendarFailed: 'Could not load special nights.',
   // What the game says when something goes wrong, by what hit the student (see
   // src/game/kinds.js).
   'hit.cycle': [
@@ -158,6 +177,7 @@ export default {
   best: 'Best: {best}.',
   newBest: 'New best!',
   campus: 'Campus #{seed}.',
+  campusDate: 'Date: {date}.',
   again: 'Run again',
   stopped: 'Paused',
   stoppedText: 'The mess clock is paused too.',
@@ -206,11 +226,6 @@ export default {
   copy: 'Copy result',
   copied: 'Copied',
   copyFailed: 'Copy failed. Copy manually.',
-  replay: 'Replay',
-  share: 'Share',
-  replayBad: 'Invalid replay.',
-  replayOld: 'Replay too old.',
-  play: 'Play',
 
   // Shown until the first move of a run. The board has the keys after a restart.
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',

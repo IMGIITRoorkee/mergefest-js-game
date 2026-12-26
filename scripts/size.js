@@ -18,4 +18,5 @@ function check(file, budget) {
 
 check('dist/cross-to-the-mess.js', BUDGET_KB);
 check('dist/demo.js', BUDGET_KB);
+check('dist/calendar.js', LANG_BUDGET_KB); // loaded only for special nights and the daily challenge
 for (const file of readdirSync('dist/lang')) check(`dist/lang/${file}`, LANG_BUDGET_KB);

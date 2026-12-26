@@ -1,17 +1,28 @@
-export { createPlayer, encodeReplay, decodeReplay } from './game/replay.js';
-import { encodeReplay, createPlayer } from './game/replay.js';
+import { encodeReplay, decodeReplay, createPlayer } from './game/replay.js';
+export { replayWords } from './i18n/en.js';
 
-export function showReplayActions(view, announcer, data, shareUrl, onWatch) {
-  const replay = view.$('replay');
-  const share = view.$('share');
-  replay.hidden = share.hidden = false;
-  view.write('replay', { id: 'replay' });
-  view.write('share', { id: 'share' });
-  replay.onclick = () => onWatch(createPlayer);
-  share.onclick = async () => {
+function ensureBtn(view, name) {
+  let btn = view.$(name);
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.type = 'button';
+    btn.dataset.el = name;
+    view.$('overlay-btn').before(btn);
+  }
+  btn.hidden = false;
+  view.write(name, { id: name });
+  return btn;
+}
+
+export function showReplayActions(view, announcer, data, href, onWatch) {
+  ensureBtn(view, 'replay').onclick = () => onWatch(createPlayer);
+  ensureBtn(view, 'share').onclick = async () => {
+    const u = new URL(href);
+    u.searchParams.set('replay', encodeReplay(data));
     let id = 'copyFailed';
     try {
-      await navigator.clipboard.writeText(shareUrl(data, encodeReplay));
+      await navigator.clipboard.writeText(u.href);
       id = 'copied';
     } catch {}
     view.write('overlay-text', [{ id }]);
@@ -19,3 +30,8 @@ export function showReplayActions(view, announcer, data, shareUrl, onWatch) {
   };
 }
 
+export function bootReplay(param, onError, onReady) {
+  const decoded = decodeReplay(param);
+  if (decoded.error) onError(decoded.error);
+  else onReady(decoded, createPlayer);
+}

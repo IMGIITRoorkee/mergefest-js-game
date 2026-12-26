@@ -1,8 +1,10 @@
 import { themeColor, themeTextColor } from './ui/theme.js';
-import { addWords, lang, setLang } from './i18n/t.js';
+import { addWords, lang, setLang, t } from './i18n/t.js';
 import { createGame } from './game/game.js';
+import { createRecorder } from './game/recorder.js';
 import { runOptions } from './game/daily.js';
 import { resultText } from './ui/result.js';
+import { calendarNight } from './data/calendar.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
@@ -44,6 +46,14 @@ const LANGS = [
 const here = document.currentScript?.src || document.baseURI;
 const games = new Set(); // what to call when the language changes, one per game
 
+function calendarFor(run) {
+  if (!calendarNight(run.date)) return null;
+  return import('./calendar.js').then((module) => {
+    Object.assign(en, module.calendarWords);
+    return module;
+  }, () => null);
+}
+
 // Changes the language of every game on the page, and remembers it if the
 // visitor chose it. If its file can't be loaded, nothing changes.
 const loading = new Set();
@@ -75,14 +85,28 @@ class CrossToTheMess extends HTMLElement {
     if (oldValue !== newValue) this.updateTheme?.();
   }
 
-  connectedCallback() {
-    if (this.teardown) return;
+  async connectedCallback() {
+    if (this.teardown || this.loadingCalendar) return;
+    const options = () => runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now(), this.getAttribute('date'));
+    let run = options();
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
     const { canvas } = view;
+    let calendarFailed = false;
+    let calendarModule = calendarFor(run);
+    if (calendarModule) {
+      this.loadingCalendar = true;
+      view.practice.hidden = true;
+      view.prompt([{ id: 'calendarLoading' }]);
+      view.announce(t({ id: 'calendarLoading' }));
+      calendarModule = await calendarModule;
+      this.loadingCalendar = false;
+      if (!this.isConnected) return;
+      calendarFailed = !calendarModule;
+      view.practice.hidden = false;
+    }
+    let calendar = calendarModule?.calendarEvent(run.date);
     const announcer = createAnnouncer(view.announce);
-
-    let run = runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now());
     const crossings = [];
     const loc = globalThis.location;
     const param = new URLSearchParams(loc?.search).get('replay');
@@ -90,33 +114,16 @@ class CrossToTheMess extends HTMLElement {
     let lastReplay = null;
     const randSeed = () => Math.floor(Math.random() * 2147483646) + 1;
     const seed = run.seed ?? randSeed();
-    let recSeed = seed;
-    let recTick = 0;
-    let recEvents = [];
-    const recOp = (dc, dr) => (dc ? (dc > 0 ? 1 : 3) : (dr < 0 ? 0 : 2));
-    const recPush = (op) => { if (!state.paused && !state.countdown) recEvents.push([recTick, op]); };
-    const recorder = {
-      reset(s) { recSeed = s >>> 0; recTick = 0; recEvents = []; },
-      step() { if (!state.paused && !state.countdown) recTick += 1; },
-      move(dc, dr) { recPush(recOp(dc, dr)); },
-      hold(dc, dr) { recPush(dc == null ? 8 : 4 + recOp(dc, dr)); },
-      data: () => ({ seed: recSeed, events: recEvents }),
-    };
+    const recorder = createRecorder(seed, calendar?.id || null);
     let replayer = null;
     let myBest = loadBest(storage);
-
-    function shareUrl(data, encode) {
-      const u = new URL(loc?.href || 'http://x');
-      u.searchParams.set('replay', encode(data));
-      return u.href;
-    }
 
     const cues = createCuePicker({ muted: load(MUTE_KEY) === '1' });
     const synth = createSynth();
     view.setMuted(cues.isMuted());
 
     const showResult = () => {
-      if (run.date && !replayer) view.result(resultText(run.date, state, crossings));
+      if (run.daily && !replayer) view.result(resultText(run.date, state, crossings));
     };
 
     const { on, off } = listeners();
@@ -140,6 +147,7 @@ class CrossToTheMess extends HTMLElement {
     let practice, demo;
     const game = createGame({
       seed,
+      calendar,
       best: myBest,
       onEvent(type, data) {
         announcer.handle(type, data);
@@ -156,9 +164,9 @@ class CrossToTheMess extends HTMLElement {
           view.practice.hidden = false;
           view.hideOverlay();
           if (replayer) view.hideToast();
-          else view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
+          else view.prompt(prompt('start.keys'));
         } else if (type === 'arrive' || type === 'hungry') {
-          if (run.date) crossings.push(data);
+          if (run.daily) crossings.push(data);
           view.hideToast();
           if (data.noId) view.toast([{ id: 'noId' }]);
         } else if (type === 'toast') {
@@ -197,10 +205,14 @@ class CrossToTheMess extends HTMLElement {
             }, () => {});
           }
           showResult();
-          view.showOverlay(data.title, [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...state.level, id: 'campus' }], { id: replayer ? 'play' : 'again' });
-          import('./replay.js').then(({ showReplayActions }) => {
+          const text = [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...state.level, id: 'campus' }];
+          if (!replayer && calendar) text.push({ id: 'campusDate', date: run.date });
+          if (!replayer && calendarFailed) text.push({ id: 'calendarFailed' });
+          view.showOverlay(data.title, text, { id: replayer ? 'play' : 'again' });
+          import('./replay.js').then(({ replayWords, showReplayActions }) => {
+            Object.assign(en, replayWords);
             if (state.mode === 'over') {
-              showReplayActions(view, announcer, lastReplay, shareUrl, (makePlayer) => startReplay(lastReplay, makePlayer));
+              showReplayActions(view, announcer, lastReplay, loc?.href || 'http://x', (makePlayer) => startReplay(lastReplay, makePlayer));
             }
           }, () => {});
         }
@@ -209,28 +221,28 @@ class CrossToTheMess extends HTMLElement {
     });
 
     const { state } = game;
-    function startReplay(data, makePlayer) {
+    async function startReplay(data, makePlayer) {
+      if (data.cal && !calendarModule) calendarModule = await import('./calendar.js').catch(() => null);
+      calendar = data.cal ? (calendarModule?.calendarEvent(null, data.cal) || null) : null;
       replayer = makePlayer(data, game);
       crossings.length = 0;
-      game.restart(data.seed);
+      game.restart(data.seed, calendar);
       focusGame();
     }
     if (param) {
-      import('./replay.js').then(({ decodeReplay, createPlayer }) => {
-        const decoded = decodeReplay(param);
-        if (decoded.error) {
-          replayError = decoded.error;
-          view.showOverlay({ id: replayError }, [], { id: 'play' });
-        } else {
-          lastReplay = decoded;
-          startReplay(decoded, createPlayer);
-        }
+      import('./replay.js').then(({ replayWords, bootReplay }) => {
+        Object.assign(en, replayWords);
+        bootReplay(
+          param,
+          (err) => { replayError = err; view.showOverlay({ id: err }, [], { id: 'play' }); },
+          (decoded, makePlayer) => { lastReplay = decoded; startReplay(decoded, makePlayer); },
+        );
       }, () => {});
     }
     on(view.pauseButton, 'click', game.pause);
 
     const focusGame = () => (practice?.walk || canvas).focus();
-    const renderer = createRenderer(canvas);
+    const renderer = createRenderer(canvas, () => calendar);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
     let eligible = !this.game && !still && !param && this.getAttribute('demo') !== 'off';
@@ -271,12 +283,12 @@ class CrossToTheMess extends HTMLElement {
       onMove: (dc, dr) => {
         if (replayer || replayError) return 'rejected';
         const res = game.move(dc, dr);
-        if (res !== 'rejected') recorder.move(dc, dr);
+        if (res !== 'rejected') recorder.move(dc, dr, state);
         return res;
       },
       onHold: (dc, dr) => {
         if (replayer || replayError) return;
-        recorder.hold(dc, dr);
+        recorder.hold(dc, dr, state);
         game.hold(dc, dr);
       },
       onPause: () => (state.paused ? game.resume() : game.pause()),
@@ -285,18 +297,34 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
-    if (!param) view.prompt(prompt);
+    // `desktop` is the line for players without touch.
+    const prompt = (desktop = 'start.click') => [
+      { id: touch ? 'start.touch' : desktop },
+      ...(calendarFailed ? [{ id: 'calendarFailed' }] : []),
+    ];
+    if (!param) view.prompt(prompt());
 
-    on(view.overlayButton, 'click', () => {
+    on(view.overlayButton, 'click', async () => {
       if (replayError || state.mode === 'over') {
         replayError = null;
         replayer = null;
-        if (run.date) run = runOptions(0, true, Date.now());
+        run = options();
+        const pending = !calendarModule && calendarFor(run);
+        calendarFailed = false;
+        if (pending) {
+          view.overlayButton.disabled = true;
+          view.write('overlay-text', { id: 'calendarLoading' });
+          view.announce(t({ id: 'calendarLoading' }));
+          calendarModule = await pending;
+          view.overlayButton.disabled = false;
+          if (!this.isConnected) return;
+          calendarFailed = !calendarModule;
+        }
+        calendar = calendarModule?.calendarEvent(run.date) || null;
         crossings.length = 0;
         const nextSeed = run.date ? run.seed : randSeed();
-        game.restart(nextSeed);
-        recorder.reset(nextSeed);
+        game.restart(nextSeed, calendar);
+        recorder.reset(nextSeed, calendar?.id || null);
       } else game.resume();
       canvas.focus();
     });
@@ -309,12 +337,12 @@ class CrossToTheMess extends HTMLElement {
       step(dt) {
         renderer.capture(demo?.state || state);
         if (replayer) replayer.step();
-        else recorder.step();
+        else recorder.step(state);
         game.step(dt);
         // Give the board a second on screen before fetching an optional walk.
         if (eligible && --idle === 0) {
           import('./demo.js').then(module => {
-            if (eligible) demo = module.startDemo(state, view, prompt, stopDemo);
+            if (eligible) demo = module.startDemo(state, view, prompt(), stopDemo);
           }, () => {});
         }
         demo?.step(dt);
@@ -357,12 +385,12 @@ class CrossToTheMess extends HTMLElement {
       const module = await import('./practice.js').catch(() => null);
       if (view.practice.hidden || !view.practice.isConnected) return;
       if (!module) return announcer.handle('toast', [{ id: 'retryPractice' }]);
-      practice = module.startPractice(view, announcer, createGame, seed, en, draw, () => {
+      practice = module.startPractice(view, announcer, createGame, state.level.seed, en, draw, () => {
         practice = null;
-        view.prompt(prompt);
+        view.prompt(prompt());
         draw();
         syncLoop();
-      });
+      }, calendar);
       practice.repeat();
       syncLoop();
     });
@@ -401,7 +429,7 @@ class CrossToTheMess extends HTMLElement {
       view.relabel(next());
       if (practice) return practice.repeat();
       if (state.mode === 'over') showResult();
-      if (state.mode === 'ready' && state.day === 1) announcer.handle('toast', prompt);
+      if (state.mode === 'ready' && state.day === 1) announcer.handle('toast', prompt());
       draw();
     };
     games.add(relabel);

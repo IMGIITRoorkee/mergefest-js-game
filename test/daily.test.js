@@ -32,7 +32,7 @@ test('the same IST day gives the same mixed seed until the next midnight', () =>
   const day = 86400000;
   assert.equal(dailySeed('2026-12-16'), 671394215);
   const run = runOptions(0, true, midnight);
-  assert.deepEqual(run, { date: '2026-12-16', seed: 671394215 });
+  assert.deepEqual(run, { date: '2026-12-16', seed: 671394215, daily: true });
   assert.deepEqual(runOptions(0, true, midnight + day - 1), run);
   assert.notEqual(runOptions(0, true, midnight + day).seed, run.seed);
 });
@@ -44,7 +44,7 @@ test('a custom seed has no daily date, even with daily enabled', () => {
 
 test('without a valid seed only daily mode supplies a fixed campus', () => {
   for (const seed of [0, -1, NaN, Infinity]) {
-    assert.deepEqual(runOptions(seed, false, midnight), {});
+    assert.deepEqual(runOptions(seed, false, midnight), { date: '2026-12-16' });
     assert.equal(runOptions(seed, true, midnight).date, '2026-12-16');
   }
 });

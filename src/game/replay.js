@@ -1,33 +1,10 @@
-export const REPLAY_VERSION = 1;
+import { REPLAY_VERSION, createRecorder } from './recorder.js';
+
+export { REPLAY_VERSION, createRecorder };
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-
-function dirOp(dc, dr) {
-  return DIRS.findIndex(([x, y]) => x === dc && y === dr);
-}
-
-export function createRecorder(seed = 1) {
-  let tick = 0;
-  let events = [];
-
-  const push = (op, state) => {
-    if (op >= 0 && !state?.paused && !state?.countdown) events.push([tick, op]);
-  };
-
-  return {
-    reset(nextSeed) {
-      seed = nextSeed >>> 0;
-      tick = 0;
-      events = [];
-    },
-    step(state) {
-      if (!state.paused && !state.countdown) tick += 1;
-    },
-    move: (dc, dr, state) => push(dirOp(dc, dr), state),
-    hold: (dc, dr, state) => push(dc == null ? 8 : 4 + dirOp(dc, dr), state),
-    data: () => ({ version: REPLAY_VERSION, seed, events }),
-  };
-}
+const CALS = [null, 'diwali', 'endsem', 'winter'];
+const bad = { error: 'replayBad' };
 
 export function createPlayer(replay, game) {
   let tick = 0;
@@ -48,9 +25,7 @@ export function createPlayer(replay, game) {
   };
 }
 
-const bad = { error: 'replayBad' };
-
-export function encodeReplay({ version = REPLAY_VERSION, seed, events }) {
+export function encodeReplay({ version = REPLAY_VERSION, seed, cal = null, events }) {
   let bin = '';
   let prev = 0;
   const put = (v) => {
@@ -63,6 +38,7 @@ export function encodeReplay({ version = REPLAY_VERSION, seed, events }) {
   };
   put(version);
   put(seed >>> 0);
+  put(Math.max(0, CALS.indexOf(cal)));
   for (const [tick, op] of events) {
     put((tick - prev) * 16 + op);
     prev = tick;
@@ -90,17 +66,19 @@ export function decodeReplay(code) {
     } while (b & 128);
     nums.push(v);
   }
-  if (nums.length < 3) return bad;
+  if (nums.length < 4) return bad;
   const version = nums[0];
   if (version !== REPLAY_VERSION) return { error: 'replayOld', version };
+  const cal = CALS[nums[2]];
+  if (cal === undefined) return bad;
   const events = [];
   let tick = 0;
-  for (let j = 2; j < nums.length; j++) {
+  for (let j = 3; j < nums.length; j++) {
     const v = nums[j];
     const op = v & 15;
     if (op > 8) return bad;
     tick += v >>> 4;
     events.push([tick, op]);
   }
-  return { version, seed: nums[1], events };
+  return { version, seed: nums[1], cal, events };
 }

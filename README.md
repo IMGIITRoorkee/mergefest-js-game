@@ -58,7 +58,7 @@ Build it once:
 npm run build
 ```
 
-Copy the contents of `dist/` together, including `demo.js`, `runs.js`, `practice.js` and the `lang/` folder, and add two lines to the 404 page:
+Copy the contents of `dist/` together, including `demo.js`, `runs.js`, `practice.js`, `calendar.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
@@ -69,7 +69,8 @@ After a second on screen, the game loads `demo.js` to show a translucent student
 the campus once. Tap the board or focus it and press an arrow key to take over from the
 start. The walk skips visitors who prefer reduced motion and stops if the board leaves view.
 The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
-Serve all three modules as JavaScript next to the game. When hosting on another origin, allow cross-origin
+It downloads `calendar.js` only on a special campus date, keeping the ordinary 404 bundle small.
+Serve all the modules as JavaScript next to the game. When hosting on another origin, allow cross-origin
 module requests. Deploy all files from the same build because they share minified property names.
 
 At game over, `runs.js` shows the five highest scores on this device and handles copying daily results.
@@ -96,6 +97,7 @@ The element takes five optional attributes:
 - `seed`: the same seed always builds the same campus, which helps when you report or fix a bug.
 - `demo="off"` skips the walk and its download.
 - `daily`: everyone gets the same campus until midnight in India (Asia/Kolkata). A positive finite `seed` takes priority. Leave both out for a random campus.
+- `date`: pin the campus calendar to an ISO date (`YYYY-MM-DD` in India). With a fixed seed, this reproduces a special night. Without a pinned date, explicit seeds retain their original behavior.
 - `theme`: one of Channel i's theme names (`violet`, `blue`, `teal`, `red`, ...). Leave it out and the game uses the theme the visitor picked in Channel i settings, or violet.
 - `lang`: `en` or `hi`, to fix the language. Leave it out and visitors get a हिं / EN button.
 
@@ -105,6 +107,12 @@ The element takes five optional attributes:
 ```
 
 On the example page or a PR preview, follow **Daily Challenge** or append `?daily` to the URL. When embedding the game, set `daily` before loading the script.
+
+### Campus nights
+
+Diwali has diyas and faster awake dogs, endsem has study groups on the MGCL path, and winter break has fog and fewer joggers on about half of the dinners, selected by the seed and day. The remaining winter-break dinners use the ordinary night selection. Random and daily campuses use the date in India at the start of a run. The date stays fixed until Run again, including across midnight and breakfast runs. Breakfast stays clear. The game-over card shows the date for a calendar run alongside its campus seed. To replay, use `?seed=42&date=2026-11-08`, `?seed=42&date=2026-11-13` or `?seed=42&date=2026-12-05` on the example page (or pass both attributes to the element).
+
+Calendar data is in `src/data/calendar.js`. The date ranges include both endpoints and cover the exam period even on rest days. Each year, update the table and its boundary tests using the [IITR holiday list](https://www.iitr.ac.in/Institute/List%20Of%20Holidays.html) and [non-MBA academic calendars](https://www.iitr.ac.in/Academics/Academic%20Calendar.html). Current entries use the 2026 holiday list, Spring 2025–26, Autumn 2026–27 and Spring 2026–27 calendars. Unpublished dates fall back to the original random events.
 
 Try as many times as you like. A run keeps its original date even past midnight. **Run again** checks the date in India for the next attempt. On game over, **Copy result** shares the score and completed crossings as plain text. If the browser blocks clipboard access, select the result and copy it manually. Custom seeds disable daily sharing.
 

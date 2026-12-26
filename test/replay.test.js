@@ -6,7 +6,7 @@ import { REPLAY_VERSION, createRecorder, createPlayer, encodeReplay, decodeRepla
 const dt = 1 / 60;
 
 // Recorded on seed 42; if game rules change, bump REPLAY_VERSION and update this snapshot.
-const SAVED_REPLAY = 'ASoBwAHAAcEBwAHAAcEBwAHAAcEBwAHAAcEBwAHAAcAHwAHBAcABwAHBAcABwAHBAcABwAHBAcABwAHBAcABwAHBAcABwAHBAcABwAHBAcABwAHBAcABwQfAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcAB';
+const SAVED_REPLAY = 'AioAAcABwAHBAcABwAHBAcABwAHBAcABwAHBAcABwAHAB8ABwQHAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcABwQHAAcEHwAHAAcEBwAHAAcEBwAHAAcEBwAHAAcEBwAHAAcEBwAHAAcEBwAHAAQ==';
 const SAVED_END = { score: 80, day: 1, col: 14, row: 21, lives: 0 };
 
 function play(replay) {
@@ -45,9 +45,9 @@ test('recorded run with pause, countdown, and held keys replays identically', ()
   game.hold(0, -1);
   stepGame(10);
 
-  // Pausing stops the hold; keys pressed while paused or counting down must be ignored.
+  // Pausing stops the hold (even though state.paused is already true); keys pressed while paused or counting down must be ignored.
   game.pause();
-  recorder.hold(null);
+  recorder.hold(null, undefined, game.state);
   doMove(1, 0);
   recorder.hold(1, 0, game.state);
   game.hold(1, 0);
@@ -117,4 +117,11 @@ test('corrupt or empty replay strings are rejected as invalid', () => {
   assert.equal(decodeReplay('abc').error, 'replayBad');
   assert.equal(decodeReplay('!!!').error, 'replayBad');
   assert.equal(decodeReplay(encodeReplay({ version: REPLAY_VERSION, seed: 7, events: [] })).error, 'replayBad');
+});
+
+test('calendar night id is preserved across encode and decode', () => {
+  for (const cal of [null, 'diwali', 'endsem', 'winter']) {
+    const decoded = decodeReplay(encodeReplay({ version: REPLAY_VERSION, seed: 7, cal, events: [[0, 0]] }));
+    assert.equal(decoded.cal, cal);
+  }
 });

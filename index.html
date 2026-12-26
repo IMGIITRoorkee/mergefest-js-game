@@ -56,8 +56,11 @@ footer b{color:var(--img)}
 </footer>
 <script>
   // The bundle starts the game as soon as it registers the element.
-  if (new URLSearchParams(location.search).has('daily')) {
-    document.querySelector('cross-to-the-mess').setAttribute('daily', '');
+  const params = new URLSearchParams(location.search);
+  const game = document.querySelector('cross-to-the-mess');
+  for (const name of ['seed', 'date']) if (params.has(name)) game.setAttribute(name, params.get(name));
+  if (params.has('daily')) {
+    game.setAttribute('daily', '');
     document.querySelector('a[href="?daily"]').setAttribute('aria-current', 'page');
   }
 </script>
