@@ -8,8 +8,9 @@ import { PLACES } from '../src/data/places.js';
 import { PARTS } from '../src/sprites/meal.js';
 import { SPRITES } from '../src/sprites/index.js';
 import english, { practiceWords, runWords } from '../src/i18n/en.js';
+import { calendarWords } from '../src/calendar.js';
 
-const en = { ...english, ...practiceWords, ...runWords };
+const en = { ...english, ...practiceWords, ...runWords, ...calendarWords };
 
 const files = readdirSync(new URL('../src/', import.meta.url), { recursive: true })
   .filter((name) => name.endsWith('.js'))

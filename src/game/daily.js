@@ -10,9 +10,12 @@ export function dailySeed(date) {
   return mixSeed(Number(date.replace(/-/g, '')));
 }
 
-export function runOptions(seed, daily, timestamp) {
-  if (Number.isFinite(seed) && seed > 0) return { seed };
-  if (!daily) return {};
-  const date = istDate(timestamp);
-  return { date, seed: dailySeed(date) };
+// An explicitly seeded campus keeps its old behavior unless a date is pinned.
+// The same IST date drives both calendar nights and daily sharing.
+export function runOptions(seed, daily, timestamp, pinned) {
+  const parsed = Date.parse(pinned);
+  const valid = parsed && istDate(parsed) === pinned;
+  if (Number.isFinite(seed) && seed > 0) return valid ? { seed, date: pinned } : { seed };
+  const date = valid ? pinned : istDate(timestamp);
+  return daily ? { date, seed: dailySeed(date), daily: true } : { date };
 }

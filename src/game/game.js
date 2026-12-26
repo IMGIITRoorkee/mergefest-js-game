@@ -26,11 +26,11 @@ import { CANTEEN as CANTEEN_MENU } from '../data/menus.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
-export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => {} } = {}) {
+export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEvent: emit = () => {} } = {}) {
   let dinnerRng = createRng(seed ^ 0x5bd1e995);
   let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
-    ...newRun(day, seed),
+    ...newRun(day, seed, calendar),
     best,
     held: null,
     holdT: 0,
@@ -54,11 +54,12 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     }
   }
 
-  function restart(dailySeed) {
+  function restart(dailySeed, nextCalendar = calendar) {
     // Replay the moving hazards from the same random stream too.
     if (dailySeed !== undefined) dinnerRng = createRng(dailySeed ^ 0x5bd1e995);
     rng = dinnerRng;
-    Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646)));
+    calendar = nextCalendar;
+    Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646), calendar));
     stopHold(state);
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
@@ -359,7 +360,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     const toMorning = !morning && state.day % MORNING_EVERY === 0;
     if (!toMorning) state.day += 1;
     rng = toMorning ? createRng(morningSeed(state.day, seed) ^ 0x5bd1e995) : dinnerRng;
-    state.level = generateDay(state.day, seed, toMorning);
+    state.level = generateDay(state.day, seed, toMorning, calendar);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
     const news = hungry ? [hungry] : [];
@@ -383,7 +384,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     const drop = kind === 'monkey' && !state.practice && student.lives > 1 && !student.card && !state.level.closed
       ? dropCard(state.level.lanes, p.col, p.row, state.level.closesAt - state.clock, student.checkpoint || START)
       : null;
-    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : kind}`, roll: rng.next(), when: state.level.morning ? 'am' : 'pm' };
+    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : lane.hitId || kind}`, roll: rng.next(), when: state.level.morning ? 'am' : 'pm' };
     student.lives -= 1;
     student.queued = null;
     stopHold(student);
@@ -542,7 +543,7 @@ function noRush(at = -9) {
 }
 
 // What a run starts with, the first one and every "Run again".
-function newRun(day, seed) {
+function newRun(day, seed, calendar) {
   return {
     ...newDay(),
     paused: false,
@@ -550,7 +551,7 @@ function newRun(day, seed) {
     day,
     lives: LIVES,
     score: 0,
-    level: generateDay(day, seed),
+    level: generateDay(day, seed, false, calendar),
     hurt: 0,
     hurtAt: null,
     shake: 0,

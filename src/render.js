@@ -32,7 +32,7 @@ function target(pos, view, size) {
 }
 
 // Draws the part of the campus the camera can see, once per frame.
-export function createRenderer(canvas) {
+export function createRenderer(canvas, getCalendar) {
   const ctx = canvas.getContext('2d');
   let size = { width: 0, height: 0, dpr: 1 };
   const cam = { x: 0, y: 0, player: null, clock: 0 };
@@ -81,6 +81,7 @@ export function createRenderer(canvas) {
       if (lane.blocks) for (const b of lane.blocks) drawLandmark(ctx, T, b.id, b.col, r, b.w, dark);
       for (const x of lampsAt(lane)) inTiles(ctx, T, x, r + 0.5, () => drawLamp(ctx, !dark));
     }
+    getCalendar?.()?.paint(ctx, T, level, rows);
   }
 
   function cacheCampus(T, level) {
@@ -135,7 +136,7 @@ export function createRenderer(canvas) {
     const { lanes, night, storm, morning } = state.level;
     const dark = night === 'powercut' || Boolean(storm);
     const wet = night === 'rain' || Boolean(storm);
-    const fog = night === 'fog';
+    const fog = night === 'fog' || night === 'winter';
     if (state.level !== previousLevel) alpha = 1;
     const entityX = (e) => {
       if (alpha === 1) return e.x;

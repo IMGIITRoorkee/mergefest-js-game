@@ -2,6 +2,8 @@ import { COLS } from '../../src/game/config.js';
 import { createGame } from '../../src/game/game.js';
 import { createRng } from '../../src/engine/rng.js';
 import { createRenderer } from '../../src/render.js';
+import { calendarEvent, calendarWords } from '../../src/calendar.js';
+import en from '../../src/i18n/en.js';
 
 const STEP = 1 / 60;
 const fontRoot = '/node_modules/@fontsource/lato/files';
@@ -43,11 +45,13 @@ function visibleItems(level, transform, width, height, tile) {
   return { landmarks: [...landmarks], kinds: [...kinds], directions: [...directions] };
 }
 
-window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, ticks, morning }) => {
+window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment, ticks, morning }) => {
   await loadFonts();
   canvas.width = width;
   canvas.height = height;
-  const game = createGame({ seed, day });
+  const calendar = calendarEvent(date);
+  if (calendar) Object.assign(en, calendarWords);
+  const game = createGame({ seed, day, calendar });
   const { state } = game;
   if (morning) {
     // Finish dinner, so the breakfast run comes next.
@@ -55,7 +59,7 @@ window.drawScene = async ({ seed, day, row, col = 7, width, height, moment, tick
     game.step(STEP);
     state.banner = null;
   }
-  const renderer = createRenderer(canvas);
+  const renderer = createRenderer(canvas, () => calendar);
   renderer.resize({ width, height, dpr: 1 });
 
   // Advance the real simulation and the camera once per frame on a fixed clock.
