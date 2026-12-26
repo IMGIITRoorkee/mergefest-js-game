@@ -188,6 +188,7 @@ async function mountBoard(t, daily = false) {
 
   await import('../src/index.js');
   const board = new Board();
+  board.isConnected = true;
   const elements = new Map();
   if (daily) board.getAttribute = name => name === 'daily' ? '' : null;
   for (const key of ['result', 'overlay-btn', 'copy', 'overlay-text', 'overlay-title', 'overlay']) {
@@ -195,7 +196,7 @@ async function mountBoard(t, daily = false) {
   }
   elements.set('[data-el="runs"]', document.createElement('div'));
   board.shadowRoot = { querySelector: selector => elements.get(selector) ?? canvas, querySelectorAll: () => [] };
-  board.connectedCallback();
+  await board.connectedCallback();
   return { board, canvas, frame, intersect };
 }
 

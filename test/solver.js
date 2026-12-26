@@ -1,4 +1,5 @@
 import { createGame, playerPosition } from '../src/game/game.js';
+import { calendarEvent } from '../src/calendar.js';
 import { hitAt, isBlocked, isPuddle } from '../src/game/level.js';
 import { COLS, ROWS, START, LIVES, SNACKS, HOP_TIME } from '../src/game/config.js';
 
@@ -41,8 +42,8 @@ function popHeap(heap) {
 }
 
 // A game waiting to start this day's dinner, or the breakfast run after it.
-export function gameFor(day, seed, morning = false, onEvent) {
-  const game = createGame({ seed, day, onEvent });
+export function gameFor(day, seed, morning = false, onEvent, date = null) {
+  const game = createGame({ seed, day, onEvent, calendar: calendarEvent(date) });
   if (morning) {
     Object.assign(game.state, { mode: 'won', wait: 0 });
     game.step(DT);
@@ -56,8 +57,8 @@ export function gameFor(day, seed, morning = false, onEvent) {
  * `actionTicks` is how many ticks one step or one wait takes: the tap cadence
  * by default, or HOLD_STEP's when planning a walk that is held.
  */
-export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin = false, morning = false } = {}) {
-  const sim = gameFor(day, seed, morning);
+export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin = false, morning = false, date = null } = {}) {
+  const sim = gameFor(day, seed, morning, undefined, date);
   sim.start();
 
   const { lanes, closesAt, cycleStand } = sim.state.level;
@@ -151,13 +152,13 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
       const moves = [];
       for (let p = cur; p.prev; p = p.prev) moves.push({ tick: p.prev.t, dc: p.move[0], dr: p.move[1] });
       moves.reverse();
-      const result = replayAndVerify(day, seed, moves, morning);
+      const result = replayAndVerify(day, seed, moves, morning, date);
       if (!result.won) {
         failure = result.failure;
         continue;
       }
       if (!verifyMargin) return result;
-      failure = checkMargin(day, seed, moves, morning);
+      failure = checkMargin(day, seed, moves, morning, date);
       if (!failure) return result;
       continue;
     }
@@ -218,9 +219,9 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
 
 // Each window starts at the earlier of the two presses and ends just before
 // the next window. Clean moves leave the seeded traffic on the same timeline.
-function marginWindow(day, seed, offset, morning) {
-  const nominal = gameFor(day, seed, morning);
-  const shifted = gameFor(day, seed, morning);
+function marginWindow(day, seed, offset, morning, date) {
+  const nominal = gameFor(day, seed, morning, undefined, date);
+  const shifted = gameFor(day, seed, morning, undefined, date);
   let start = 0;
 
   function play(game, move, press, end) {
@@ -254,21 +255,21 @@ function marginWindow(day, seed, offset, morning) {
   };
 }
 
-export function checkMargin(day, seed, moves, morning = false) {
+export function checkMargin(day, seed, moves, morning = false, date = null) {
   const windows = [];
   for (let offset = -MARGIN_TICKS; offset <= MARGIN_TICKS; offset++) {
-    if (offset) windows.push(marginWindow(day, seed, offset, morning));
+    if (offset) windows.push(marginWindow(day, seed, offset, morning, date));
   }
   for (let i = 0; i < moves.length; i++) {
     for (const check of windows) {
-      if (!check(moves[i], i, moves[i + 1])) return checkFullReplays(day, seed, moves, morning);
+      if (!check(moves[i], i, moves[i + 1])) return checkFullReplays(day, seed, moves, morning, date);
     }
   }
 }
 
 // Overlapping hops, a shifted first press after a wait, or a failed window
 // need independent replays to identify the first failing move and offset.
-function checkFullReplays(day, seed, moves, morning) {
+function checkFullReplays(day, seed, moves, morning, date) {
   for (let i = 1; i < moves.length; i++) {
     const move = moves[i];
     if (!move.dc && !move.dr) continue;
@@ -276,7 +277,7 @@ function checkFullReplays(day, seed, moves, morning) {
       if (!offset) continue;
       const shifted = moves.slice();
       shifted[i] = { ...move, tick: move.tick + offset };
-      if (!replayAndVerify(day, seed, shifted, morning).won) {
+      if (!replayAndVerify(day, seed, shifted, morning, date).won) {
         return `move ${i + 1} at tick ${move.tick}, offset ${offset}`;
       }
     }
@@ -284,8 +285,8 @@ function checkFullReplays(day, seed, moves, morning) {
 }
 
 // Replays the found moves on a clean `createGame` instance using only `move` and `step`.
-export function replayAndVerify(day, seed, moves, morning = false) {
-  const game = gameFor(day, seed, morning);
+export function replayAndVerify(day, seed, moves, morning = false, date = null) {
+  const game = gameFor(day, seed, morning, undefined, date);
   let idx = 0;
   let tick = 0;
   while (game.state.mode === 'ready' || game.state.mode === 'play') {
