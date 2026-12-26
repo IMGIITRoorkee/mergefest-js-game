@@ -39,7 +39,7 @@ const SHIRTS = ['#e03997', '#fbbd08', '#21ba45', '#f2711c', '#a5b4fc'];
 
 // A group of students at the fest, side view, facing right, 1.6 tiles wide and
 // centred on (0, 0). Two at the back, three in front, bobbing to the music.
-export function drawCrowd(ctx, e) {
+export function drawCrowd(ctx, e, lane) {
   [[-0.36, -0.08], [0.3, -0.1], [-0.6, 0.05], [-0.02, 0.07], [0.58, 0.04]].forEach(([x, y], i) => {
     const beat = Math.sin(e.phase * 7 + i * 1.9);
     const shirt = SHIRTS[(i + e.look) % SHIRTS.length];
@@ -51,7 +51,8 @@ export function drawCrowd(ctx, e) {
     line(ctx, [[0.04, 0.1], [0.05 + beat * 0.04, 0.3]], '#2a2f45', 0.07);
     ctx.translate(0, -Math.abs(beat) * 0.03);
     // Every other one has an arm in the air.
-    line(ctx, [[0.08, -0.12], i % 2 ? [0.17, -0.34] : [0.17, 0]], skin, 0.05);
+    line(ctx, [[0.08, -0.12], i % 2 && lane?.type !== 'path' ? [0.17, -0.34] : [0.17, 0]], skin, 0.05);
+    if (lane?.type === 'path') box(ctx, -0.17, -0.11, 0.08, 0.2, 0.03, '#3b405a');
     box(ctx, -0.11, -0.18, 0.22, 0.31, 0.07, shirt);
     circle(ctx, 0, -0.28, 0.095, '#2a1d17');
     circle(ctx, 0.02, -0.26, 0.078, skin);

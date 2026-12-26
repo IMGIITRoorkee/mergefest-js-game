@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, dayDifficulty } from './config.js';
+import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, CYCLE_ODDS, dayDifficulty } from './config.js';
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS, BREAKFAST } from '../data/menus.js';
@@ -19,7 +19,7 @@ const MOVING = { road: true, track: true, lawn: true, path: true, ground: true }
 // builds the breakfast run that follows that day's dinner, at the same bhawan.
 // Its traffic is what's about on day 1: cycles and e-rickshaws, and no scooters
 // or food deliveries.
-export function generateDay(day, seed, morning = false) {
+export function generateDay(day, seed, morning = false, calendar = null) {
   const rng = createRng(morning ? morningSeed(day, seed) : dayKey(day, seed));
   const diff = dayDifficulty(day);
   let dir = rng.next() < 0.5 ? 1 : -1;
@@ -62,9 +62,14 @@ export function generateDay(day, seed, morning = false) {
 
   const s = seed >>> 0;
   const nights = nightRng(day, s);
-  const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
+  // Winter gets an independent seeded roll, leaving all the ordinary rolls
+  // unchanged on the other half of the dinners.
+  const special = calendar?.id === 'winter' && mixSeed(dayKey(day, s) ^ 0x77696e74) >= 0x80000000 ? null : calendar?.id;
+  const night = morning ? null : special || pickNight(day, s, nights); // mornings are always clear
+  const cycleStand = morning ? null : placeCycleStand(day, s, lanes);
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
+  if (night && night === special) calendar.adjust(lanes, nights, diff, placeCrowd);
   lanes.forEach((lane, row) => setUpTraffic(lane, day, s, row, diff.gap));
   return {
     day,
@@ -77,9 +82,26 @@ export function generateDay(day, seed, morning = false) {
     start: 'lhc',
     night, // an id from src/data/nights.js, or null
     lanes,
+    ...(cycleStand && { cycleStand }),
     ...(morning && { morning }), // true for a breakfast run
     ...(night === 'storm' && { storm: brewStorm(nights) }),
   };
+}
+
+// Now and then a cycle to borrow stands on a free tile of grass. It has its own
+// random numbers, so every day comes out the same as if there were no stands.
+function placeCycleStand(day, seed, lanes) {
+  const rng = createRng(mixSeed(dayKey(day, seed) ^ 0x6379636c));
+  if (rng.next() >= CYCLE_ODDS) return null;
+  const spots = [];
+  for (let row = 1; row < ROWS - 1; row++) {
+    const lane = lanes[row];
+    if (lane.type !== 'grass') continue;
+    for (let col = 0; col < COLS; col++) {
+      if (!isBlocked(lane, col) && !lane.snacks?.some((snack) => snack.col === col)) spots.push({ col, row });
+    }
+  }
+  return rng.pick(spots);
 }
 
 // Lightning strikes after each of the `gaps`, in seconds, over and over. `age`
@@ -176,9 +198,8 @@ function placePuddles(rng, lanes) {
 // those gaps can't last. With no more than `most` groups it doesn't matter:
 // four of 1.6 tiles cover at most 6.4 of the board's 15, and leave at most five
 // gaps, so the widest is always (15 - 6.4) / 5 = 1.7 tiles or more.
-function placeCrowd(rng, lanes, diff) {
+function placeCrowd(rng, lanes, diff, lane = lanes.find((l) => l.type === 'field')) {
   const k = KINDS.crowd;
-  const lane = lanes.find((l) => l.type === 'field');
   lane.kind = 'crowd';
   lane.dir = rng.next() < 0.5 ? 1 : -1;
   lane.speed = k.speed * diff.speed * rng.range(...SPEED_RANGE);
@@ -339,9 +360,9 @@ export function hasRoute(lanes) {
 }
 
 // Picks the nearest safe, puddle-free grass tile for a stolen ID card where
-// start -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
-export function dropCard(lanes, hitCol, hitRow, timeLeft) {
-  const fromStart = bfsDistances(lanes, START_POS);
+// start (or the LBS checkpoint) -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
+export function dropCard(lanes, hitCol, hitRow, timeLeft, from = START) {
+  const fromStart = bfsDistances(lanes, from.row * COLS + from.col);
   const picks = [];
   for (let r = 1; r < ROWS - 1; r++) {
     if (lanes[r].type !== 'grass') continue;

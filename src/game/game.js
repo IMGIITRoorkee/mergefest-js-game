@@ -1,4 +1,4 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, CANTEEN, SOON, STORM, MORNING_EVERY } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, CYCLE_TIME, SNACKS, DINNER, CANTEEN, SOON, STORM, MORNING_EVERY } from './config.js';
 import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic, dropCard } from './level.js';
 import { createRng } from '../engine/rng.js';
 import { CANTEEN as CANTEEN_MENU } from '../data/menus.js';
@@ -26,11 +26,11 @@ import { CANTEEN as CANTEEN_MENU } from '../data/menus.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
-export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => {} } = {}) {
+export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEvent: emit = () => {} } = {}) {
   let dinnerRng = createRng(seed ^ 0x5bd1e995);
   let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
-    ...newRun(day, seed),
+    ...newRun(day, seed, calendar),
     best,
     held: null,
     holdT: 0,
@@ -54,11 +54,12 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     }
   }
 
-  function restart(dailySeed) {
+  function restart(dailySeed, nextCalendar = calendar) {
     // Replay the moving hazards from the same random stream too.
     if (dailySeed !== undefined) dinnerRng = createRng(dailySeed ^ 0x5bd1e995);
     rng = dinnerRng;
-    Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646)));
+    calendar = nextCalendar;
+    Object.assign(state, newRun(1, dailySeed ?? rng.int(1, 2147483646), calendar));
     stopHold(state);
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
@@ -169,6 +170,8 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
   // Called once per step, after the hop. A step that falls due while the
   // student is still hopping waits for the hop to end. It is never queued,
   // so holding can't pile up moves.
+  // On a cycle both the hold and the hop run on a clock that's twice as fast,
+  // so `dt` is game time plus the part of it that was ridden.
   function repeatHold(student, dt) {
     if (!student.held || state.mode !== 'play' || student.hurt > 0 || stalled(student)) return;
     student.holdT += dt;
@@ -285,6 +288,13 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     emit('snack', got);
   }
 
+  function takeCycle(student, col, row) {
+    const stand = state.level.cycleStand;
+    if (stand?.col !== col || stand.row !== row) return;
+    state.level.cycleStand = null;
+    student.cycle = CYCLE_TIME;
+  }
+
   // What sets this run apart: a morning, a night event, or nothing.
   function special() {
     return state.level.morning ? 'morning' : state.level.night;
@@ -309,6 +319,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
 
   function arrive(student) {
     gain(student, student.player.col, 0);
+    student.cycle = 0; // parked outside: no toast over the news of dinner
     const { level } = state;
     const noId = !level.closed && Boolean(student.card);
     const canteen = level.closed || noId;
@@ -359,7 +370,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     const toMorning = !morning && state.day % MORNING_EVERY === 0;
     if (!toMorning) state.day += 1;
     rng = toMorning ? createRng(morningSeed(state.day, seed) ^ 0x5bd1e995) : dinnerRng;
-    state.level = generateDay(state.day, seed, toMorning);
+    state.level = generateDay(state.day, seed, toMorning, calendar);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
     const news = hungry ? [hungry] : [];
@@ -376,14 +387,16 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
   }
 
   function hit(student, lane, thing) {
+    const returned = student.cycle > 0 ? [{ id: 'cycleReturned' }] : [];
+    student.cycle = 0;
     const kind = thing.kind || lane.kind;
     const asleep = kind === 'dog' && lane.nap && lane.nap.sleeping;
     const p = student.player;
     // Practice has no way to say where the card fell, so monkeys leave it alone there.
     const drop = kind === 'monkey' && !state.practice && student.lives > 1 && !student.card && !state.level.closed
-      ? dropCard(state.level.lanes, p.col, p.row, state.level.closesAt - state.clock)
+      ? dropCard(state.level.lanes, p.col, p.row, state.level.closesAt - state.clock, student.checkpoint || START)
       : null;
-    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : kind}`, roll: rng.next(), when: state.level.morning ? 'am' : 'pm' };
+    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : lane.hitId || kind}`, roll: rng.next(), when: state.level.morning ? 'am' : 'pm' };
     student.lives -= 1;
     student.queued = null;
     stopHold(student);
@@ -397,25 +410,28 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
       emit('card', drop);
     }
     emit('hit', kind);
-    if (student.lives <= 0) return end(student, says);
-    emit('toast', [says, { id: 'back', place: state.level.start }]);
+    if (student.lives <= 0) return end(student, says, returned);
+    emit('toast', [says, ...returned, { id: 'back', place: student.checkpoint ? 'lbs' : state.level.start }]);
   }
 
-  // After a hit the student lies flat for a moment, then goes back to the start.
+  // After a hit the student lies flat for a moment, then goes back to the start,
+  // or to LBS ground once they've been there today.
   function getUp(student) {
     student.hurtAt = null;
-    student.player = newPlayer();
+    student.player = newPlayer(student.checkpoint || START);
     student.safe = SAFE_TIME;
   }
 
-  function end(student, says) {
+  // `returned` is the message for a cycle the last hit took, if there was one.
+  function end(student, says, returned = []) {
     state.mode = 'over';
+    student.cycle = 0;
     student.queued = null;
     const newBest = student.score > state.best; // a tie is not a new best
     state.best = Math.max(state.best, student.score);
     emit('over', {
       title: { id: 'outOfLives' },
-      text: [says, { id: 'reached', day: state.day, score: student.score }, { id: 'cgpa', cgpa: cgpa(student.score) }],
+      text: [says, ...returned, { id: 'reached', day: state.day, score: student.score }, { id: 'cgpa', cgpa: cgpa(student.score) }],
       best: state.best,
       newBest,
     });
@@ -469,8 +485,17 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
     if (student.shake > 0) student.shake = Math.max(0, student.shake - dt);
     if (student.bumpWait > 0) student.bumpWait = Math.max(0, student.bumpWait - dt);
     const p = student.player;
+    // A ride that ends mid-hop slows the rest of the hop down, never stops it.
+    const riding = Math.min(dt, student.cycle);
+    if (riding) {
+      student.cycle -= riding;
+      if (student.cycle < 1e-9) { // no extra step for rounding errors
+        student.cycle = 0;
+        emit('toast', [{ id: 'cycleReturned' }]);
+      }
+    }
     const hopping = p.hop < 1;
-    if (hopping) p.hop = Math.min(1, p.hop + dt / HOP_TIME);
+    if (hopping) p.hop = Math.min(1, p.hop + (dt + riding) / HOP_TIME);
     const landed = hopping && p.hop === 1;
     if (landed) addFx('dust', p.col + 0.5, p.row + 0.75);
     if (state.mode !== 'play') return;
@@ -494,8 +519,15 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
       return;
     }
     if (landed) {
+      // The first tile of LBS ground the student lands on is where a hit later
+      // today sends them back to. It's grass, so nothing comes through it.
+      if (!student.checkpoint && lane.area === 'lbs') {
+        student.checkpoint = { col: p.col, row: p.row };
+        addFx('text', p.col + 0.5, p.row - 0.2, { says: { id: 'checkpoint' }, big: true });
+      }
       gain(student, p.col, p.row);
       eatSnack(student, lane, p.col, p.row);
+      takeCycle(student, p.col, p.row);
       slip(student);
       if (p.hop === 1 && student.queued) {
         const [dc, dr] = student.queued;
@@ -503,7 +535,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent: emit = () => 
         move(student, dc, dr);
       }
     }
-    repeatHold(student, dt);
+    repeatHold(student, dt + riding);
     const traffic = approachingTraffic(state.level.lanes, row, pos.col);
     if (traffic) {
       const { vehicle, pass, kind, dir, seconds } = traffic;
@@ -535,7 +567,7 @@ function noRush(at = -9) {
 }
 
 // What a run starts with, the first one and every "Run again".
-function newRun(day, seed) {
+function newRun(day, seed, calendar) {
   return {
     ...newDay(),
     paused: false,
@@ -543,7 +575,7 @@ function newRun(day, seed) {
     day,
     lives: LIVES,
     score: 0,
-    level: generateDay(day, seed),
+    level: generateDay(day, seed, false, calendar),
     hurt: 0,
     hurtAt: null,
     shake: 0,
@@ -560,16 +592,18 @@ function newDay() {
     safe: 0,
     wait: 0,
     furthest: START.row,
+    checkpoint: null, // where a hit sends the student back to, once they reach LBS ground
     queued: null,
     meal: null,
     card: null,
+    cycle: 0, // seconds left of a ride
     rush: noRush(),
     fx: [],
   };
 }
 
-function newPlayer() {
-  return { col: START.col, row: START.row, fromCol: START.col, fromRow: START.row, hop: 1, slide: false, face: 0 };
+function newPlayer({ col, row } = START) {
+  return { col, row, fromCol: col, fromRow: row, hop: 1, slide: false, face: 0 };
 }
 
 // Where the student is between two tiles. With `snap`, for reduced motion, a

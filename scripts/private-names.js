@@ -18,5 +18,6 @@ export const PRIVATE = `
   getUp prompt unlock soon storm morning nap range int next wait seated big fade pass vehicle
   later most long
   delays elapsed duration until headway safeColumns followDelay settings
-  accelerate interval extra cue brake recover
+  accelerate interval extra cue brake recover cycleStand
+  loadingCalendar hitId adjust paint daily surface count
 `.trim().split(/\s+/);

@@ -1,4 +1,4 @@
-import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles, rect } from './sprites/index.js';
+import { SPRITES, drawBike, drawStand, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles, rect } from './sprites/index.js';
 import { COLS, ROWS, SAFE_TIME, WIN_PAUSE, HOP_TIME } from './game/config.js';
 import { CUE_TIME, KINDS } from './game/kinds.js';
 import { lang } from './i18n/t.js';
@@ -32,7 +32,7 @@ function target(pos, view, size) {
 }
 
 // Draws the part of the campus the camera can see, once per frame.
-export function createRenderer(canvas) {
+export function createRenderer(canvas, getCalendar) {
   const ctx = canvas.getContext('2d');
   let size = { width: 0, height: 0, dpr: 1 };
   const cam = { x: 0, y: 0, player: null, clock: 0 };
@@ -81,6 +81,7 @@ export function createRenderer(canvas) {
       if (lane.blocks) for (const b of lane.blocks) drawLandmark(ctx, T, b.id, b.col, r, b.w, dark);
       for (const x of lampsAt(lane)) inTiles(ctx, T, x, r + 0.5, () => drawLamp(ctx, !dark));
     }
+    getCalendar?.()?.paint(ctx, T, level, rows);
   }
 
   function cacheCampus(T, level) {
@@ -132,10 +133,10 @@ export function createRenderer(canvas) {
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
     const viewRows = size.height / T;
-    const { lanes, night, storm, morning } = state.level;
+    const { lanes, night, storm, morning, cycleStand } = state.level;
     const dark = night === 'powercut' || Boolean(storm);
     const wet = night === 'rain' || Boolean(storm);
-    const fog = night === 'fog';
+    const fog = night === 'fog' || night === 'winter';
     if (state.level !== previousLevel) alpha = 1;
     const entityX = (e) => {
       if (alpha === 1) return e.x;
@@ -216,6 +217,7 @@ export function createRenderer(canvas) {
       // Allow for sprites extending beyond their lane and for camera shake.
       if (r + 1.5 < oy || r - 0.5 > oy + viewRows) continue;
       const lane = lanes[r];
+      if (cycleStand?.row === r) inTiles(ctx, T, cycleStand.col + 0.5, r + 0.5, () => drawStand(ctx));
       for (const c of lane.puddles || []) inTiles(ctx, T, c + 0.5, r + 0.5, () => drawPuddle(ctx, still ? 0 : now + c));
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
       // Class is over: students stand about outside the LHC. Nothing here can hit.
@@ -253,7 +255,14 @@ export function createRenderer(canvas) {
               ctx.globalAlpha = 0.5;
             }
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
-            drawStudent(ctx, p.face, arc * 0.16);
+            if (state.cycle) {
+              ctx.save();
+              if (p.face === 3) ctx.scale(-1, 1);
+              drawBike(ctx);
+              ctx.restore();
+              ctx.translate(0, -0.16); // up on the saddle
+            }
+            drawStudent(ctx, p.face, arc * 0.16, p.demo);
           });
         }
       }
