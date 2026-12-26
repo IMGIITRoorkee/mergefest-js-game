@@ -185,6 +185,7 @@ export default {
   chaiLate: 'चाय!',
   life: '+1 जान',
   cardFound: 'ID!',
+  cycleReturned: 'तुमने साइकिल लौटा दी।',
   checkpoint: 'चेकपॉइंट!',
   noId: 'ID नहीं, तो एंट्री नहीं।',
 

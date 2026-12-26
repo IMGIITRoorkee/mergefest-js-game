@@ -30,6 +30,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   const { state } = game;
   const turn = turns(game);
   state.practice = true;
+  state.level.cycleStand = null; // there are no words here for where it stands
   game.start();
   state.banner = null;
 

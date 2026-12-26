@@ -19,5 +19,6 @@ export const PRIVATE = `
   later most long
   delays elapsed duration until headway safeColumns followDelay settings
   accelerate interval extra cue brake recover events
+  accelerate interval extra cue brake recover cycleStand
   loadingCalendar hitId adjust paint daily surface count
 `.trim().split(/\s+/);

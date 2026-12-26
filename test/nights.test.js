@@ -92,7 +92,7 @@ test('take the event away and every day is what it was before there were events'
   const hash = createHash('sha256');
   for (const seed of SEEDS) {
     for (const day of DAYS) {
-      const { night, soon, storm, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
+      const { night, soon, storm, cycleStand, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
         assert.ok(Object.hasOwn(areaLabels, lane.area));
         lane.area = areaLabels[lane.area];
