@@ -88,7 +88,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   const walk = document.createElement('div');
   walk.tabIndex = 0;
   walk.setAttribute('role', 'application');
-  walk.setAttribute('aria-label', practice.textContent);  
+  walk.setAttribute('aria-label', practice.textContent);
   walk.style.position = 'absolute';
   walk.style.inset = '0';
   canvas.before(walk);
@@ -100,6 +100,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   announcer.stop();
   view.hideToast();
 
+  audio?.unlock?.();
   const sound = createPracticeAudio(audio?.cues, audio?.synth);
   let last, hit, ended;
   const game = createGame({ seed, calendar, onEvent(type, data) {
@@ -141,6 +142,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
+    audio?.unlock?.();
     if (code === 'KeyQ') return exit();
     if (code === 'KeyR') return speak(last);
     if (code === 'KeyH') return speak([{ id: 'help' }]);

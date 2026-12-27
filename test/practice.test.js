@@ -175,6 +175,7 @@ test('practice plays the right sounds for a step, a hit, snacks, dogs, direction
 
   const played = [];
   let silenced = 0;
+  let unlocked = 0;
   let now = 1000;
   const cues = createCuePicker({ now: () => (now += 2000) });
   const synth = {
@@ -183,7 +184,11 @@ test('practice plays the right sounds for a step, a hit, snacks, dogs, direction
   };
   const view = { canvas: element(), practice: element(), live: element(), hideToast() {}, announce() {} };
   const announcer = { handle() {}, stop() {} };
-  const practice = startPractice(view, announcer, createGame, 42, english, () => {}, () => {}, null, { cues, synth });
+  const practice = startPractice(view, announcer, createGame, 42, english, () => {}, () => {}, null, { 
+    cues, 
+    synth,
+    unlock: () => { unlocked += 1; },
+  });
   const press = (code) => {
     practice.walk.onkeydown({ code, preventDefault() {}, stopPropagation() {} });
     while (timers.length) timers.shift()?.();
@@ -198,6 +203,7 @@ test('practice plays the right sounds for a step, a hit, snacks, dogs, direction
   // 1. Ordinary step
   played.length = 0;
   press('ArrowUp');
+  assert.equal(unlocked, 2);
   assert.deepEqual(played, [['hop']]);
 
   // 2. Snack pickup

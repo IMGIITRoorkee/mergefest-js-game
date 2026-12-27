@@ -327,6 +327,7 @@ class CrossToTheMess extends HTMLElement {
     }
 
     on(view.practice, 'click', async () => {
+      unlockAudio();
       stopDemo();
       const module = await import('./practice.js').catch(() => null);
       if (view.practice.hidden || !view.practice.isConnected) return;
@@ -336,7 +337,7 @@ class CrossToTheMess extends HTMLElement {
         view.prompt(prompt());
         draw();
         syncLoop();
-      }, calendar, { cues, synth });
+      }, calendar, { cues, synth, unlock: unlockAudio });
       practice.repeat();
       syncLoop();
     });
