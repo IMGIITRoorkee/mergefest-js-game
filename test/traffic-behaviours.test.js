@@ -26,7 +26,7 @@ test('Day 1 keeps its original layout and traffic trace for 100 seeds', () => {
   };
   const hash = createHash('sha256');
   for (let seed = 1; seed <= 100; seed++) {
-    const level = generateDay(1, seed);
+    const { cycleStand, ...level } = generateDay(1, seed); // cycle stands came later
     for (const lane of level.lanes) {
       assert.ok(Object.hasOwn(areaLabels, lane.area));
       lane.area = areaLabels[lane.area];

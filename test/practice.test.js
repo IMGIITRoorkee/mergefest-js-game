@@ -123,6 +123,11 @@ function practise(context) {
   return { state: practice.state, heard, press };
 }
 
+test('practice has no cycle stand, since nothing would say where it is', (context) => {
+  assert.ok(createGame({ seed: 42 }).state.level.cycleStand);
+  assert.equal(practise(context).state.level.cycleStand, null);
+});
+
 test('practice says the canteen bill', (context) => {
   const { state, heard, press } = practise(context);
   state.card = { col: 1, row: 10 }; // turned away from the mess: the canteen

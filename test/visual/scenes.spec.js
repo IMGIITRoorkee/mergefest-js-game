@@ -15,9 +15,12 @@ const scenes = [
   { name: 'calendar-winter', seed: 42, date: '2026-12-05', day: 1, row: 12, ticks: 15, night: 'winter' },
   { name: 'storm-dark', seed: 12, day: 4, row: 20, ticks: 30, kinds: ['scooter'], night: 'storm' },
   { name: 'storm-flash', seed: 12, day: 4, row: 20, ticks: 66, kinds: ['scooter'], night: 'storm' },
+  { name: 'rain-puddles', seed: 4, day: 2, row: 20, ticks: 15, night: 'rain', puddles: true },
+  { name: 'power-cut', seed: 3, day: 2, row: 20, ticks: 15, night: 'powercut', lamps: true },
   { name: 'mixed-rickshaw-lane', seed: 6, day: 1, row: 18, ticks: 16, kinds: ['rickshaw', 'buggy'], bothDirections: true },
   { name: 'delivery-rider', seed: 1, day: 3, row: 15, ticks: 12, kinds: ['delivery'] },
   { name: 'monkey-lane', seed: 1, day: 1, row: 7, ticks: 14, kinds: ['monkey'] },
+  { name: 'stolen-id-card', seed: 1, day: 1, row: 22, col: 8, ticks: 30, moment: 'card', card: true, knocked: true, size: { width: 390, height: 680 } },
   { name: 'mess-open', seed: 3, day: 4, row: 1, ticks: 14, kinds: ['dog'], closed: false },
   { name: 'mess-closed', seed: 3, day: 4, row: 1, ticks: 10, moment: 'closed', closed: true },
   { name: 'mess-dinner', seed: 3, day: 4, row: 1, ticks: 50, moment: 'dinner', meal: 'mess' },
@@ -46,9 +49,11 @@ for (const scene of scenes) {
     for (const landmark of scene.landmarks ?? []) expect(coverage.landmarks).toContain(landmark);
     for (const kind of scene.kinds ?? []) expect(coverage.kinds).toContain(kind);
     if (scene.bothDirections) expect(new Set(coverage.directions)).toEqual(new Set([-1, 1]));
-    for (const property of ['closed', 'meal', 'knocked', 'night', 'morning']) {
+    for (const property of ['closed', 'meal', 'knocked', 'night', 'morning', 'card']) {
       if (property in scene) expect(coverage[property]).toBe(scene[property]);
     }
+    // The thing a night scene is named after has to be in view, not just the night.
+    for (const thing of ['puddles', 'lamps']) if (scene[thing]) expect(coverage[thing], thing).toBeGreaterThan(0);
     if (scene.moment === 'phone') expect(coverage.columns).toBeLessThan(coverage.totalColumns);
     await expect(page.locator('canvas')).toHaveScreenshot(`${scene.name}.png`);
   });

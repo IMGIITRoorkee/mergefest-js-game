@@ -160,7 +160,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the game or demo exceeds 34 KB gzipped, or a language file exceeds 6 KB |
+| `npm run size` | Fails if the game or demo exceeds 35 KB gzipped, or a language file exceeds 6 KB |
 
 ## Contributing
 
