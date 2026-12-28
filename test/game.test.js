@@ -9,6 +9,8 @@ import { t } from '../src/i18n/t.js';
 // Clears the board so a test can place exactly what it needs.
 function emptyBoard(game) {
   for (const lane of game.state.level.lanes) {
+    lane.match = null;
+    lane.fielders = [];
     if (lane.ents) lane.ents = [];
     if (lane.snacks) lane.snacks = [];
     if (lane.trees) lane.trees = [];
