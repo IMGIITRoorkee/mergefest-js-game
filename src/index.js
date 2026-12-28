@@ -272,7 +272,7 @@ class CrossToTheMess extends HTMLElement {
         }
         calendar = calendarModule?.calendarEvent(run.date) || null;
         crossings.length = 0;
-        game.restart(run.date && run.seed, calendar);
+        game.restart(run.seed, calendar);
       } else game.resume();
       canvas.focus();
     });
