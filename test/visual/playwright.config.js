@@ -8,13 +8,34 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   use: {
-    browserName: 'chromium',
     colorScheme: 'dark',
     deviceScaleFactor: 1,
     reducedMotion: 'no-preference',
-    launchOptions: {
-      args: ['--disable-gpu', '--font-render-hinting=none', '--disable-lcd-text'],
-    },
   },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        browserName: 'chromium',
+        launchOptions: {
+          args: ['--disable-gpu', '--font-render-hinting=none', '--disable-lcd-text'],
+        },
+      },
+    },
+    {
+      name: 'firefox',
+      testIgnore: 'scenes.spec.js',
+      use: {
+        browserName: 'firefox',
+      },
+    },
+    {
+      name: 'webkit',
+      testIgnore: 'scenes.spec.js',
+      use: {
+        browserName: 'webkit',
+      },
+    },
+  ],
   expect: { toHaveScreenshot: { threshold: 0, maxDiffPixels: 0 } },
 });

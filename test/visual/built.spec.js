@@ -67,7 +67,11 @@ async function playRun(page, load) {
   return { errors, seen, sounds };
 }
 
-test('the built file plays exactly like the source', async ({ browser }) => {
+test('the built file plays exactly like the source', async ({ browser, browserName }) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Playwright clock.pauseAt does not freeze requestAnimationFrame timestamps in Firefox/WebKit, causing look 0 canvas.toDataURL() to drift between unbundled src/ modules and dist/',
+  );
   test.setTimeout(120000);
   const run = async (load) => {
     const page = await browser.newPage();

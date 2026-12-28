@@ -64,7 +64,11 @@ test('only a focused board takes arrows, and the demo stays out of the live regi
 
 test.describe('touch', () => {
   test.use({ hasTouch: true });
-  test('scrolling over the visible board keeps the demo running until a tap', async ({ page }) => {
+  test('scrolling over the visible board keeps the demo running until a tap', async ({ page, browserName }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Uses Chrome DevTools Protocol (newCDPSession) to dispatch a native browser touch scroll gesture',
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page);
     await page.evaluate(() => { document.body.style.paddingBottom = '200vh'; });
