@@ -1,7 +1,7 @@
 import { COLS } from '../../src/game/config.js';
 import { createGame } from '../../src/game/game.js';
 import { createRng } from '../../src/engine/rng.js';
-import { createRenderer } from '../../src/render.js';
+import { createRenderer, loadScenes } from '../../src/render.js';
 import { lampsAt } from '../../src/sprites/nights.js';
 import { calendarEvent, calendarWords } from '../../src/calendar.js';
 import en from '../../src/i18n/en.js';
@@ -56,6 +56,7 @@ function visibleItems(level, card, transform, width, height, tile) {
 
 window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment, ticks, morning }) => {
   await loadFonts();
+  await loadScenes();
   canvas.width = width;
   canvas.height = height;
   const calendar = calendarEvent(date);
