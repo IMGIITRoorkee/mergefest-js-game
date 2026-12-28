@@ -1,3 +1,4 @@
+import { drawBall } from './cricket.js';
 import { drawCycle } from './cycle.js';
 import { drawRickshaw } from './rickshaw.js';
 import { drawScooter } from './scooter.js';
@@ -11,6 +12,7 @@ import { drawStudyGroup } from './studyGroup.js';
 
 // One drawing function per kind in src/game/kinds.js.
 export const SPRITES = {
+  ball: drawBall,
   cycle: drawCycle,
   rickshaw: drawRickshaw,
   scooter: drawScooter,
