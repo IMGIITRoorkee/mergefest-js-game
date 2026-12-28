@@ -118,6 +118,7 @@ export function createAnnouncer(write) {
 
 // The words for an event, or '' if it isn't read out.
 export function phrase(type, data) {
+  if (type === 'ball') return t({ id: 'say.ball' });
   if (type === 'toast') return t(data);
   if (type === 'area') return t({ id: `place.${data}` });
   if (type === 'countdown') return data === COUNTDOWN ? t({ id: 'say.countdown', seconds: data }) : '';

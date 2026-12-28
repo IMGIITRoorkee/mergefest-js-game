@@ -62,6 +62,11 @@ window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment
   if (calendar) Object.assign(en, calendarWords);
   const game = createGame({ seed, day, calendar });
   const { state } = game;
+  if (moment !== 'cricket') for (const lane of state.level.lanes) {
+    delete lane.match;
+    delete lane.fielders;
+    if (lane.kind === 'ball') delete lane.kind;
+  }
   if (morning) {
     // Finish dinner, so the breakfast run comes next.
     Object.assign(state, { mode: 'won', wait: 0 });
@@ -111,7 +116,10 @@ window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment
       frame(2);
     } else {
       positionPlayer(state.player, row, col);
-      if (moment === 'closed') {
+      if (moment === 'cricket') {
+        game.start();
+        state.safe = 100;
+      } else if (moment === 'closed') {
         game.start();
         frame(Math.ceil(state.level.closesAt / STEP) + 1);
       } else if (moment === 'dinner') {

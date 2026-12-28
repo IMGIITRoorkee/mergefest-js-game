@@ -102,6 +102,10 @@ export function createSynth() {
       tone('sine', 2340, 2320, 0.14, 0.18, 0, output);
       tone('sine', 1560, 1550, 0.18, 0.28, 0.09, output);
     },
+    ball() {
+      // Two airy whistle bursts; the announcer supplies the words.
+      tone('sine', 950, 1450, 0.26, 0.36);
+    },
     bark() {
       // Short dog bark: pitch-dropping sawtooth + rasp.
       tone('sawtooth', 360, 145, 0.09, 0.32);

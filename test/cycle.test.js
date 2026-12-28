@@ -66,8 +66,8 @@ test('a stand is on free grass, never on the first or last row, and the same for
   assert.ok(Math.abs(stands / 1500 - CYCLE_ODDS) < 0.04, `${stands} of 1500 days`);
 });
 
-// The fingerprint was taken from the game before it had stands. A day without
-// one must match as it is, and a day with one once the stand is taken away.
+// The fingerprint predates stands and cricket. Remove both features before
+// comparing the ordinary day and morning layout.
 test('stands change nothing else about any day or morning', () => {
   const hash = createHash('sha256');
   for (let seed = 1; seed <= 100; seed++) {
@@ -75,6 +75,11 @@ test('stands change nothing else about any day or morning', () => {
       for (const morning of [false, true]) {
         const level = generateDay(day, seed, morning);
         if (level.cycleStand) delete level.cycleStand;
+        for (const lane of level.lanes) if (lane.match) {
+          delete lane.match;
+          delete lane.fielders;
+          delete lane.kind;
+        }
         hash.update(JSON.stringify(level));
       }
     }
