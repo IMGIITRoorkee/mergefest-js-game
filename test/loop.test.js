@@ -139,7 +139,7 @@ test('traffic and the student draw between ticks at 60, 90 and 120 Hz, including
 
 // Importing index.js registers the element once. Each test mounts a fresh board.
 let Board;
-async function mountBoard(t, daily = false) {
+async function mountBoard(t, { daily = false, seed = '40', date = null } = {}) {
   const frame = fakeFrames(t);
   let intersect;
   const canvas = new EventTarget();
@@ -165,7 +165,7 @@ async function mountBoard(t, daily = false) {
   });
   globalThis.HTMLElement = class {
     style = { setProperty() {} };
-    getAttribute(name) { return name === 'seed' ? '40' : null; }
+    getAttribute(name) { return name === 'seed' ? seed : null; }
     hasAttribute(name) { return this.getAttribute(name) !== null; }
   };
   globalThis.customElements = { get() {}, define(name, element) { Board = element; } };
@@ -190,7 +190,7 @@ async function mountBoard(t, daily = false) {
   const board = new Board();
   board.isConnected = true;
   const elements = new Map();
-  if (daily) board.getAttribute = name => name === 'daily' ? '' : null;
+  board.getAttribute = name => name === 'seed' ? seed : name === 'date' ? date : daily && name === 'daily' ? '' : null;
   for (const key of ['result', 'overlay-btn', 'copy', 'overlay-text', 'overlay-title', 'overlay']) {
     elements.set(`[data-el="${key}"]`, Object.assign(new EventTarget(), { focus() {}, textContent: '', hidden: true }));
   }
@@ -203,7 +203,7 @@ async function mountBoard(t, daily = false) {
 test('daily retries reset crossings and only a new attempt changes the date', async (t) => {
   const midnight = Date.parse('2026-12-16T18:30:00Z');
   t.mock.timers.enable({ apis: ['Date'], now: midnight - 1 });
-  const { board } = await mountBoard(t, true);
+  const { board } = await mountBoard(t, { daily: true, seed: null });
   const { state } = board.game;
   const seed = state.level.seed;
   const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
@@ -241,8 +241,8 @@ test('daily retries reset crossings and only a new attempt changes the date', as
   board.disconnectedCallback();
 });
 
-test('the game-over card shows the campus seed and updates it after Run again', async (t) => {
-  const { board } = await mountBoard(t);
+test('the game-over card keeps a fixed campus and calendar night after Run again', async (t) => {
+  const { board } = await mountBoard(t, { date: '2026-11-08' });
   const { state } = board.game;
   const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
   const lose = () => {
@@ -258,6 +258,8 @@ test('the game-over card shows the campus seed and updates it after Run again', 
   };
 
   const firstSeed = state.level.seed;
+  assert.equal(state.level.night, 'diwali');
+  const firstLevel = structuredClone(state.level);
   assert.equal(firstSeed, 40);
   lose();
   // Let the lazy game-over card render while the fake document is mounted.
@@ -268,6 +270,32 @@ test('the game-over card shows the campus seed and updates it after Run again', 
 
   get('overlay-btn').dispatchEvent(new Event('click'));
   assert.equal(state.mode, 'ready');
+  const secondSeed = state.level.seed;
+  assert.equal(secondSeed, firstSeed);
+  assert.equal(state.level.night, 'diwali');
+  assert.deepEqual(state.level, firstLevel);
+  lose();
+  assert.match(get('overlay-text').textContent, new RegExp(`Campus #${firstSeed}\\.`));
+  board.disconnectedCallback();
+});
+
+test('the game-over card updates to a new random campus after Run again', async (t) => {
+  const { board } = await mountBoard(t, { seed: null });
+  const { state } = board.game;
+  const get = name => board.shadowRoot.querySelector(`[data-el="${name}"]`);
+  const lose = () => {
+    board.game.move(1, 0);
+    state.lives = 1;
+    state.level.lanes[state.player.fromRow] = {
+      type: 'road', kind: 'cycle', dir: 1, speed: 0,
+      ents: [{ x: state.player.fromCol, len: 1, phase: 0 }],
+    };
+    board.game.step(1 / 60);
+    assert.equal(state.mode, 'over');
+  };
+  const firstSeed = state.level.seed;
+  lose();
+  get('overlay-btn').dispatchEvent(new Event('click'));
   const secondSeed = state.level.seed;
   assert.notEqual(secondSeed, firstSeed);
   lose();

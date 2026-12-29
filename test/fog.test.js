@@ -25,7 +25,7 @@ test('a foggy day is built like a clear one', () => {
 test('on day 15, whatever hits you within a second of now is in the clear', () => {
   const game = createGame({ seed: 5, day: 15 });
   const { state } = game;
-  for (const lane of state.level.lanes) Object.assign(lane, { trees: [], blocks: [], snacks: [], ents: [], nap: null });
+  for (const lane of state.level.lanes) Object.assign(lane, { match: null, fielders: [], trees: [], blocks: [], snacks: [], ents: [], nap: null });
   const row = 12;
 
   function hitsWithinASecond(lane, thing, col, [dc, dr], wait) {
@@ -43,7 +43,7 @@ test('on day 15, whatever hits you within a second of now is in the clear', () =
     return false;
   }
 
-  for (const [kind, { len }] of Object.entries(KINDS)) {
+  for (const [kind, { len }] of Object.entries(KINDS).filter(([kind]) => kind !== 'ball')) {
     let hits = 0;
     for (const dir of [1, -1]) {
       for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, -1], [0, 1]]) {
@@ -72,7 +72,7 @@ test('on day 15, whatever hits you within a second of now is in the clear', () =
 // they get up to nine tiles away, and what's coming there must still show.
 test('on day 15, whatever you could run into within a second shows through the fog', () => {
   const steps = Math.floor(1 / HOP_TIME);
-  for (const [kind, { len }] of Object.entries(KINDS)) {
+  for (const [kind, { len }] of Object.entries(KINDS).filter(([kind]) => kind !== 'ball')) {
     for (let up = 0; up <= steps; up++) {
       const far = fastest(kind, 15) + 0.2 + len + (steps - up); // the other steps go sideways
       const fog = fogAt(Math.min(far, COLS - 0.5), up + 0.4);
@@ -81,10 +81,10 @@ test('on day 15, whatever you could run into within a second shows through the f
   }
 });
 
-test('the delivery rider is the fastest thing from day 3, and the fog leaves room for it', () => {
+test('the delivery rider is the fastest unwarned traffic from day 3, and the fog leaves room for it', () => {
   for (let day = 3; day <= 15; day++) {
     for (const kind of Object.keys(KINDS)) {
-      if (kind !== 'delivery') assert.ok(fastest('delivery', day) > fastest(kind, day), `${kind} on day ${day}`);
+      if (kind !== 'delivery' && kind !== 'ball') assert.ok(fastest('delivery', day) > fastest(kind, day), `${kind} on day ${day}`);
     }
   }
   const needs = 0.5 + fastest('delivery', 15) * (1 + HOP_TIME) + KINDS.delivery.len;
@@ -94,7 +94,7 @@ test('the delivery rider is the fastest thing from day 3, and the fog leaves roo
 
 test('the sight distance covers the fastest thing on every day, however late', () => {
   for (const day of [1, 15, 16, 100]) {
-    for (const [kind, { len }] of Object.entries(KINDS)) {
+    for (const [kind, { len }] of Object.entries(KINDS).filter(([kind]) => kind !== 'ball')) {
       assert.ok(SIGHT >= fastest(kind, day) * (1 + HOP_TIME) + len, `${kind} on day ${day}`);
     }
   }

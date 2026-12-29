@@ -97,6 +97,9 @@ test('take the event away and every day is what it was before there were events'
         assert.ok(Object.hasOwn(areaLabels, lane.area));
         lane.area = areaLabels[lane.area];
         delete lane.puddles;
+        delete lane.match;
+        delete lane.fielders;
+        if (lane.kind === 'ball') delete lane.kind;
         for (const snack of lane.snacks || []) if (snack.kind === 'coffee') snack.kind = 'samosa';
         if (lane.kind === 'crowd') for (const key of ['kind', 'dir', 'speed', 'ents']) delete lane[key];
       }
