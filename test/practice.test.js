@@ -9,6 +9,7 @@ import english from '../src/i18n/en.js';
 import { t } from '../src/i18n/t.js';
 import { createCuePicker } from '../src/audio/cue.js';
 
+
 function start() {
   const game = createGame({ seed: 42 });
   game.start();
@@ -253,6 +254,23 @@ test('practice plays the right sounds for a step, a hit, snacks, dogs, direction
   practice.state.level.lanes[1].nap = { sleeping: true, timer: 0.01 };
   press('ArrowUp');
   assert.deepEqual(played, [['hop'], ['hit']]);
+
+  // 5b. Cricket ball warning + tick in the same turn (ball priority 4 beats tick priority 1)
+  played.length = 0;
+  Object.assign(practice.state.player, { row: 3, col: START.col, fromRow: 3, fromCol: START.col });
+  practice.state.level.lanes[2] = {
+    type: 'grass',
+    area: 'campus',
+    ents: [],
+    snacks: [],
+    trees: [],
+    blocks: [],
+    match: { time: 3.95, warning: false, shift: 0 },
+  };
+  practice.state.level.lanes[1] = { type: 'grass', area: 'campus', ents: [], snacks: [], trees: [], blocks: [] };
+  practice.state.clock = Math.ceil(practice.state.clock) - 0.01;
+  press('Space');
+  assert.deepEqual(played, [['ball']]);
 
   // 6. Reaching the mess
   played.length = 0;

@@ -8,6 +8,7 @@ const PRIORITY = {
   messBell: 6,
   canteenSizzle: 6,
   hit: 5,
+  ball: 4,
   bark: 4,
   monkey: 4,
   crunch: 3,
