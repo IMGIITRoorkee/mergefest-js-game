@@ -332,6 +332,7 @@ class CrossToTheMess extends HTMLElement {
     }
 
     on(view.practice, 'click', async () => {
+      unlockAudio();
       stopDemo();
       const [module] = await Promise.all([import('./practice.js').catch(() => null), loadScenes()]);
       if (view.practice.hidden || !view.practice.isConnected) return;
@@ -341,7 +342,7 @@ class CrossToTheMess extends HTMLElement {
         view.prompt(prompt());
         draw();
         syncLoop();
-      }, calendar);
+      }, calendar, { cues, synth, unlock: unlockAudio });
       practice.repeat();
       syncLoop();
     });
@@ -362,6 +363,7 @@ class CrossToTheMess extends HTMLElement {
     on(document, 'visibilitychange', () => {
       if (document.hidden) {
         game.pause();
+        practice?.stopAudio?.();
         synth.suspend();
       }
       syncLoop();
@@ -407,6 +409,7 @@ class CrossToTheMess extends HTMLElement {
       unfit();
       announcer.stop();
       view.hideToast();
+      practice?.stopAudio?.();
       synth.close();
     };
   }
