@@ -24,7 +24,7 @@ function setupGame(t) {
   const s = setup(t);
   const toasts = [];
   const game = createGame({
-    seed: 5,
+    seed: 3,
     onEvent(type, data) {
       s.announcer.handle(type, data);
       if (type === 'toast') toasts.push(data);

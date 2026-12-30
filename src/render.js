@@ -366,7 +366,7 @@ export function createRenderer(canvas, getCalendar) {
       glow(ctx, spot.x * T, spot.tableY * T, 1.5 * T, 'rgba(255,190,110,0.16)');
     }
     ctx.globalCompositeOperation = 'source-over';
-    if (night === 'thomso' && dayScenes) inTiles(ctx, T, 0, lanes.findIndex((l) => l.type === 'field'), () => dayScenes.drawNotes(ctx, now, still));
+    if (night === 'thomso' && dayScenes) inTiles(ctx, T, 0, lanes.findIndex((l) => l.kind === 'crowd'), () => dayScenes.drawNotes(ctx, now, still));
     for (const f of state.fx) drawFx(ctx, T, f);
     const meter = !dinner && !state.hurtAt && rushMeter(state.rush, state.clock);
     if (meter) {

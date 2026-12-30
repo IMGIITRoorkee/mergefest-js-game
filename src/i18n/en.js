@@ -53,9 +53,9 @@ export const practiceWords = {
 // Loaded with the calendar night module.
 export const calendarWords = {
   'night.diwali': 'Diwali! Watch for faster dogs.',
-  'night.endsem': 'Endsems! Students crowd the library path.',
+  'night.endsem': 'Endsems! Students crowd the footpath.',
   'night.winter': 'Winter break. Fewer joggers, more fog.',
-  'hit.endsem': 'You walked into students heading to MGCL.',
+  'hit.endsem': 'You walked into a study group.',
 };
 
 export default {
@@ -151,6 +151,10 @@ export default {
     'That is the Gargi block. Walk round, not through.',
     'The Gargi block has been standing a while. It will win.',
   ],
+  'bump.hydrology': 'Go around Hydrology.',
+  'bump.sac': 'The SAC entrance is closed.',
+  'bump.tennis': 'The court fence stops you.',
+  'bump.earth': 'Go around Earth Sciences.',
   'bump.mgcl': [
     "That's MGCL. The library doesn't have a back door.",
     'MGCL is silent. So is that wall.',
@@ -241,6 +245,12 @@ export default {
   'place.lhc': 'LHC',
   'place.apj': 'APJ block',
   'place.gargi': 'Gargi block',
+  'place.hydrology': 'Hydrology',
+  'place.quake': 'Earthquake Engineering',
+  'place.sac': 'SAC',
+  'place.tennis': 'Tennis courts',
+  'place.earth': 'Earth Sciences',
+  'place.electrical': 'Electrical Engineering',
   'place.mgcl': 'MGCL',
   'place.thomason': 'Main Building',
   'place.road': 'Main road',

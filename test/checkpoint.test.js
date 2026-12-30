@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
+import { CHECKPOINT } from '../src/data/route.js';
 import { dropCard } from '../src/game/level.js';
 import { START, LIVES, HURT_TIME, SAFE_TIME, HOLD_STEP } from '../src/game/config.js';
 import { t } from '../src/i18n/t.js';
 
 // A game with nothing in the way, and the toasts it shows.
-function setup(seed = 5) {
+function setup(seed = 42) {
   const toasts = [];
   const game = createGame({ seed, onEvent: (type, data) => type === 'toast' && toasts.push(t(data)) });
   clear(game);
@@ -150,4 +151,19 @@ test('a card stolen after the checkpoint is dropped where it can be fetched from
   const card = dropCard(lanes, START.col, above, timeLeft, checkpoint);
   assert.ok(card, 'a card from the checkpoint');
   assert.equal(lanes[card.row].type, 'grass');
+});
+
+test('walks without LBS respawn on grass and name the actual checkpoint', () => {
+  for (const [seed, place] of [[12, 'SAC'], [2, 'Tennis courts'], [5, 'Earth Sciences']]) {
+    const { game, toasts, lanes } = setup(seed);
+    walk(game, 0, -1, START.row - CHECKPOINT);
+    const tile = { col: START.col, row: CHECKPOINT };
+    assert.deepEqual(game.state.checkpoint, tile);
+    const road = lanes.findLastIndex((l, r) => r < CHECKPOINT && l.type === 'road');
+    cycleAt(game, road);
+    walk(game, 0, -1, CHECKPOINT - road);
+    assert.ok(toasts.at(-1).endsWith('Back to ' + place + '.'));
+    run(game, HURT_TIME);
+    assert.deepEqual([game.state.player.col, game.state.player.row], [tile.col, tile.row]);
+  }
 });

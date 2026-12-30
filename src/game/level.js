@@ -2,7 +2,7 @@ import { COLS, ROWS, START, SNACKS, STORM, HOLD_STEP, HURT_TIME, CYCLE_ODDS, day
 import { KINDS } from './kinds.js';
 import { BHAWANS } from '../data/bhawans.js';
 import { MENUS, BREAKFAST } from '../data/menus.js';
-import { ROUTE } from '../data/route.js';
+import { routeFor } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { advanceMatch } from './cricket.js';
@@ -25,7 +25,9 @@ export function generateDay(day, seed, morning = false, calendar = null) {
   const diff = dayDifficulty(day);
   let dir = rng.next() < 0.5 ? 1 : -1;
 
-  const lanes = ROUTE.map(({ type, area, landmarks }) => {
+  const s = seed >>> 0;
+  const bhawan = BHAWANS[(day - 1 + (s % BHAWANS.length)) % BHAWANS.length];
+  const lanes = routeFor(bhawan).map(({ type, area, landmarks }) => {
     const lane = {
       type,
       area,
@@ -61,7 +63,6 @@ export function generateDay(day, seed, morning = false, calendar = null) {
   if (!hasRoute(lanes)) for (const lane of lanes) if (lane.trees) lane.trees.length = 0;
   placeSnacks(rng, lanes);
 
-  const s = seed >>> 0;
   const nights = nightRng(day, s);
   // Winter gets an independent seeded roll, leaving all the ordinary rolls
   // unchanged on the other half of the dinners.
@@ -76,7 +77,7 @@ export function generateDay(day, seed, morning = false, calendar = null) {
   return {
     day,
     seed: s,
-    bhawan: BHAWANS[(day - 1 + (s % BHAWANS.length)) % BHAWANS.length],
+    bhawan,
     menu: rng.pick(morning ? BREAKFAST : MENUS).name,
     closesAt: diff.closesIn, // when the mess shuts; chai pushes it back
     closed: false,
@@ -195,12 +196,13 @@ function placePuddles(rng, lanes) {
   if (!hasRoute(lanes)) for (const lane of lanes) delete lane.puddles;
 }
 
-// Fills LBS field with groups of students drifting both ways. They start with
+// Groups drift both ways across LBS field or a footpath. They start with
 // the usual gaps, but groups going opposite ways pass through each other, so
 // those gaps can't last. With no more than `most` groups it doesn't matter:
 // four of 1.6 tiles cover at most 6.4 of the board's 15, and leave at most five
 // gaps, so the widest is always (15 - 6.4) / 5 = 1.7 tiles or more.
 function placeCrowd(rng, lanes, diff, lane = lanes.find((l) => l.type === 'field')) {
+  lane ??= lanes.findLast((l) => l.type === 'path');
   const k = KINDS.crowd;
   lane.kind = 'crowd';
   lane.dir = rng.next() < 0.5 ? 1 : -1;
@@ -213,7 +215,7 @@ function placeCrowd(rng, lanes, diff, lane = lanes.find((l) => l.type === 'field
 function placeMatch(rng, lanes) {
   if (rng.next() >= 0.75) return;
   const lane = lanes.find((l) => l.type === 'field');
-  if (lane.snacks) return;
+  if (!lane || lane.snacks) return;
   lane.kind = 'ball';
   lane.fielders = [1, 13];
   lane.match = { time: 0, shift: 0 };
@@ -377,7 +379,7 @@ export function hasRoute(lanes) {
 }
 
 // Picks the nearest safe, puddle-free grass tile for a stolen ID card where
-// start (or the LBS checkpoint) -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
+// start (or the checkpoint) -> card -> mess is reachable and fits within `timeLeft` (HOLD_STEP * 1.5 per step + HURT_TIME).
 export function dropCard(lanes, hitCol, hitRow, timeLeft, from = START) {
   const fromStart = bfsDistances(lanes, from.row * COLS + from.col);
   const picks = [];

@@ -1,4 +1,4 @@
-import { FONT, circle, box, ellipse, rect, write } from './shapes.js';
+import { FONT, circle, box, ellipse, rect, shape, write } from './shapes.js';
 import { COLS } from '../game/config.js';
 import { t } from '../i18n/t.js';
 
@@ -112,7 +112,66 @@ function lectureBlock(ctx, T, x, y, w, dark, label, wall) {
   sign(ctx, T, label, x + W / 2, y + T * 0.14, W * 0.8, '#f4ead8', '#5a2418');
 }
 
+// Two wings around an entrance. Hydrology has recessed horizontal windows,
+// SAC has diagonal fins and Earth Sciences has open, white-framed balconies.
+function facade(ctx, T, x, y, w, dark, id) {
+  const sac = id === 'sac';
+  const hydro = id === 'hydrology';
+  const wall = hydro ? '#c8cdd4' : sac ? '#a65943' : '#b64132';
+  const trim = '#fff3da';
+  const glass = '#29364a';
+  const mid = w / 2;
+  const panel = (u, v, width, height, color) => rect(ctx, x + u * T, y + v * T, width * T, height * T, color);
+  ellipse(ctx, x + mid * T, y + T * 0.94, mid * T, T * 0.07, 'rgba(0,0,0,0.3)');
+  panel(0.06, 0.12, w - 0.12, 0.81, wall);
+  panel(0, 0.08, w, 0.07, trim);
+  for (const top of [0.2, 0.49, 0.78]) {
+    if (sac && top > 0.7) break;
+    panel(0.18, top, w - 0.36, 0.13, glass);
+    for (let u = 0.2; u < w - 0.2; u += 0.3) {
+      if (!dark && Math.sin(u * 8 + top * 10) > 0.5) panel(u, top, 0.12, 0.13, '#ffd589');
+      if (sac) {
+        const left = x + T * u;
+        const base = y + T * (top + 0.15);
+        shape(ctx, [[left, base], [left + T * 0.13, base - T * 0.17], [left + T * 0.12, base]], '#e3eaf2');
+      } else panel(u, top, 0.04, 0.15, trim);
+    }
+    if (!sac) panel(0.1, top + 0.13, w - 0.2, 0.04, trim);
+  }
+  if (!sac) {
+    for (const u of [0.14, 0.87, w - 0.94, w - 0.21]) panel(u, 0.13, 0.07, 0.8, trim);
+    panel(mid - 0.4, 0.02, 0.8, 0.9, hydro ? wall : trim);
+    if (hydro) panel(mid - 0.35, 0.18, 0.7, 0.2, glass);
+  }
+  const span = sac ? 0.94 : 0.46;
+  panel(mid - span, 0.67, span * 2, 0.26, glass);
+  for (const u of [mid - span, mid + span - 0.06]) panel(u, 0.67, 0.06, 0.27, trim);
+  panel(mid - span - 0.06, 0.61, span * 2 + 0.12, 0.08, trim);
+  panel(mid - span, 0.91, span * 2, 0.06, '#ada89a');
+  sign(ctx, T, t({ id: 'place.' + id }), x + mid * T, y + T * 0.53, w * 0.7, '#253d5b', '#fff');
+}
+
+function tennis(ctx, T, x, y, w) {
+  const paint = (u, v, width, height, color = '#fff') => rect(ctx, x + u * T, y + v * T, width * T, height * T, color);
+  paint(0, 0.05, w, 0.91, '#40866c');
+  paint(0.22, 0.18, w - 0.44, 0.64, '#478ebe');
+  for (const v of [0.17, 0.27, 0.71, 0.81]) paint(0.22, v, w - 0.44, 0.025);
+  for (const u of [0.22, w - 0.25]) paint(u, 0.17, 0.03, 0.66);
+  for (const u of [0.93, w - 0.96]) paint(u, 0.27, 0.03, 0.46);
+  paint(0.93, 0.49, w - 1.86, 0.025);
+  // Fence posts and the net with its white tape.
+  for (const u of [0.06, w - 0.1, w / 2]) {
+    paint(u, 0.04, 0.06, 0.89, '#203647');
+    for (const v of [0.04, 0.85]) paint(u - 0.02, v, 0.1, 0.08, '#182a37');
+  }
+  paint(w / 2, 0.12, 0.025, 0.73);
+}
+
 const LANDMARKS = {
+  tennis,
+  hydrology: facade,
+  sac: facade,
+  earth: facade,
   thomason,
   mgcl,
   apj: (ctx, T, x, y, w, dark) => lectureBlock(ctx, T, x, y, w, dark, 'APJ BLOCK', '#cdab88'),
@@ -122,7 +181,7 @@ const LANDMARKS = {
 // `dark` is true in a power cut: no lit windows.
 export function drawLandmark(ctx, T, id, col, row, w, dark) {
   const draw = LANDMARKS[id];
-  if (draw) draw(ctx, T, col * T, row * T, w, dark);
+  if (draw) draw(ctx, T, col * T, row * T, w, dark, id);
 }
 
 // The bottom row: the paved forecourt in front of where the day starts.

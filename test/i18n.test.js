@@ -8,7 +8,8 @@ import { KINDS } from '../src/game/kinds.js';
 import { createRng } from '../src/engine/rng.js';
 import { NIGHTS } from '../src/data/nights.js';
 import { PLACES } from '../src/data/places.js';
-import { ROUTE } from '../src/data/route.js';
+import { BHAWANS } from '../src/data/bhawans.js';
+import { routeFor } from '../src/data/route.js';
 import { phrase } from '../src/ui/announcer.js';
 import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
@@ -66,8 +67,7 @@ function playRuns() {
 
 // The fingerprint was taken from the game when its rules still sent finished
 // English sentences. It changes if you change a line, or the order of random
-// draws: if you meant to, put in the new one. Last changed when cycles
-// could be borrowed, merged with LBS ground becoming a checkpoint.
+// draws: if you meant to, put in the new one. Last changed for the four bhawan walks.
 test('English reads exactly as it did before the words moved out of the rules', () => {
   const said = playRuns();
   const all = said.join('\n');
@@ -75,7 +75,7 @@ test('English reads exactly as it did before the words moved out of the rules', 
   for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Cycle returned.', 'Out of lives', 'From today', 'Canteen reached', 'You went to bed hungry', 'Mess reached', 'Fog has rolled in.', 'CGPA: ', 'Checkpoint!', 'Back to LBS ground.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), '8fd202a3c6ad63875d3e48c2310ba023a21393ce3b1afd402f98e2054a342619');
+  assert.equal(createHash('sha256').update(all).digest('hex'), '3d44a485aac990a454dd627ba51b6a39eee22ecc9386bfbe2338494450090523');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {
@@ -85,7 +85,7 @@ test('everything that has a name or a line of its own has one in English', () =>
     'bump.tree',
     ...Object.keys(PLACES).filter((id) => PLACES[id].w).map((id) => `bump.${id}`),
     ...Object.keys(PLACES).map((id) => `place.${id}`),
-    ...ROUTE.map((lane) => `place.${lane.area}`),
+    ...BHAWANS.flatMap(routeFor).map((lane) => `place.${lane.area}`),
     ...NIGHTS.map(({ id }) => `night.${id}`),
   ];
   for (const id of ids) assert.ok(en[id]?.length, `no English for ${id}`);

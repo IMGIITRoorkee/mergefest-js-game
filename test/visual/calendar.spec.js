@@ -49,7 +49,7 @@ async function firstStep(page, board) {
 
 for (const [date, phrase] of [
   ['2026-11-08', 'Diwali! Watch for faster dogs.'],
-  ['2026-11-13', 'Endsems! Students crowd the library path.'],
+  ['2026-11-13', 'Endsems! Students crowd the footpath.'],
   ['2026-12-05', 'Winter break. Fewer joggers, more fog.'],
 ]) {
   test(`built calendar night ${date} is announced, including on a muted phone`, async ({ page }) => {

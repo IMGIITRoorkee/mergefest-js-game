@@ -78,24 +78,13 @@ test('events come about as often as EVENT_CHANCE says, and not in runs', () => {
 
 // Road layouts were deliberately revised for the traffic behaviours in #45.
 // This fingerprint still checks that night events don't change the base day.
-test('take the event away and every day is what it was before there were events', () => {
-  // Area labels became IDs upstream. Keep the original labels in the fingerprint.
-  const areaLabels = {
-    mess: 'the mess',
-    gate: 'the bhawan gate',
-    lbs: 'LBS ground',
-    thomason: 'the Main Building',
-    road: 'the main road',
-    mgcl: 'MGCL',
-    lhc: 'the LHC',
-  };
+test('the seeded layouts stay stable outside the night effects', () => {
+  // Fingerprint the route IDs and lane data after adding the four bhawan walks.
   const hash = createHash('sha256');
   for (const seed of SEEDS) {
     for (const day of DAYS) {
       const { night, soon, storm, cycleStand, ...level } = generateDay(day, seed); // `soon` came later, and is always false here
       for (const lane of level.lanes) {
-        assert.ok(Object.hasOwn(areaLabels, lane.area));
-        lane.area = areaLabels[lane.area];
         delete lane.puddles;
         delete lane.match;
         delete lane.fielders;
@@ -106,7 +95,7 @@ test('take the event away and every day is what it was before there were events'
       hash.update(JSON.stringify(level));
     }
   }
-  assert.equal(hash.digest('hex'), 'db0ef7114ad3f4a1fca5ca6335aa7136f31237613487ab9a1d0ea678d14aa422');
+  assert.equal(hash.digest('hex'), 'bb0ff0e4c9fd0a86fe8709b9a43cd13ef232d094f9ffa107f0785635412306c6');
 });
 
 test('the banner and a toast name the event', () => {
@@ -317,12 +306,12 @@ test('a power cut changes nothing but the light, and shows everything that can h
 
 const crowdLane = (level) => level.lanes.find((lane) => lane.kind === 'crowd');
 
-test('on Thomso night groups cross LBS field both ways, and wrap round', () => {
+test('on Thomso night groups cross LBS field or a footpath both ways, and wrap round', () => {
   const levels = daysWith('thomso');
   assert.ok(levels.length > 20);
   for (const level of levels) {
     const lane = crowdLane(level);
-    assert.equal(lane.type, 'field');
+    assert.equal(lane, level.lanes.find((l) => l.type === 'field') ?? level.lanes.findLast((l) => l.type === 'path'));
     assert.ok(lane.ents.length >= 2 && lane.ents.length <= 4);
     assert.deepEqual([...new Set(lane.ents.map((e) => e.dir))].sort(), [-1, 1]);
   }

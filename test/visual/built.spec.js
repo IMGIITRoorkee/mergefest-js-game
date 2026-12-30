@@ -7,7 +7,7 @@ import { startFixtureServer } from './serve.js';
 // src/. So play the same run on both, move for move, and compare.
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const FRAME = 16; // ms
-const SEED = 3522; // the moves below get a snack, dinner in the mess and, on day 2, three hits
+const SEED = 17186; // the moves below get a snack, dinner in the mess and, on day 2, three hits
 
 let server;
 test.beforeAll(async () => {
@@ -39,7 +39,7 @@ async function playRun(page, load) {
   await board.locator('canvas').focus();
   await expect(board.locator('[data-el=toast]')).toHaveClass(/on/);
   await page.keyboard.press('KeyX'); // wakes the sound up, without a move
-  await page.waitForTimeout(300);
+  await page.clock.runFor(FRAME * 18); // advance the paused traffic clock before the first hop
 
   const seen = [];
   const look = async () => seen.push(await board.evaluate((el) => {
@@ -137,7 +137,12 @@ test('on a winter date the fog comes with the calendar, before the first draw', 
     await page.addScriptTag({ url: `${server.origin}/dist/cross-to-the-mess.js` });
     return { page, errors, board: page.locator('cross-to-the-mess') };
   };
-  const frame = ({ board }) => board.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+  const frame = async ({ board }) => {
+    const canvas = board.locator('canvas');
+    // The loading toast can disappear before ResizeObserver sizes the canvas.
+    await expect(canvas).toHaveJSProperty('width', await canvas.evaluate((el) => el.clientWidth));
+    return canvas.evaluate((el) => el.toDataURL());
+  };
 
   let release;
   const foggy = await open((request) => new Promise((done) => (release = done)).then(() => request.continue()));
