@@ -92,6 +92,77 @@ test('the built file plays exactly like the source', async ({ browser, browserNa
   built.seen.forEach((look, i) => expect(look, `look ${i}`).toEqual(source.seen[i]));
 });
 
+// The built run again, with scenes.js held back by `route` or blocked.
+async function playBuilt(browser, route) {
+  const page = await browser.newPage();
+  if (route) await page.route('**/scenes.js', (request) => route(request, page));
+  const result = await playRun(page, () => page.addScriptTag({ url: `${server.origin}/dist/cross-to-the-mess.js` }));
+  await page.close();
+  return result;
+}
+
+const dinnerShown = (page) => page.locator('cross-to-the-mess [data-el=live]').evaluate((el) => /reached\. Dinner/.test(el.textContent));
+
+test('without scenes.js, or with it late, a run plays the same and nothing appears halfway', async ({ browser }) => {
+  test.setTimeout(120000);
+  const normal = await playBuilt(browser);
+  const blocked = await playBuilt(browser, (request) => request.abort());
+  // Held back until dinner has begun: that dinner stays as plain as a blocked one.
+  let held = false;
+  const late = await playBuilt(browser, async (request, page) => {
+    held = true;
+    while (!(await dinnerShown(page).catch(() => true))) await new Promise((wait) => setTimeout(wait, 20));
+    await request.continue();
+  });
+
+  expect(held).toBe(true);
+  for (const run of [blocked, late]) {
+    expect(run.errors).toEqual([]);
+    expect(run.sounds).toEqual(normal.sounds);
+    expect(run.seen.map(({ texts, lives }) => [texts, lives])).toEqual(normal.seen.map(({ texts, lives }) => [texts, lives]));
+  }
+  // The only drawing scenes.js does in this run is dinner on day 1.
+  const dinner = normal.seen.findIndex(({ texts }) => /reached\. Dinner/.test(texts[4]));
+  expect(dinner).toBeGreaterThan(0);
+  expect(blocked.seen[dinner].board).not.toEqual(normal.seen[dinner].board);
+  late.seen.forEach((look, i) => expect(look.board, `look ${i}`).toEqual(blocked.seen[i].board));
+});
+
+test('on a winter date the fog comes with the calendar, before the first draw', async ({ browser }) => {
+  const open = async (route) => {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/scenes.js', (request) => route(request));
+    await page.goto(server.origin);
+    await page.evaluate(() => {
+      document.body.innerHTML = '<cross-to-the-mess seed="4" date="2026-12-10" style="display:block;width:390px"></cross-to-the-mess>';
+    });
+    await page.addScriptTag({ url: `${server.origin}/dist/cross-to-the-mess.js` });
+    return { page, errors, board: page.locator('cross-to-the-mess') };
+  };
+  const frame = ({ board }) => board.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+
+  let release;
+  const foggy = await open((request) => new Promise((done) => (release = done)).then(() => request.continue()));
+  await expect(foggy.board.locator('[data-el=toast]')).toContainText('Loading the campus calendar');
+  release();
+  await expect(foggy.board.locator('[data-el=toast]')).not.toContainText('Loading');
+
+  const plain = await open((request) => request.abort());
+  await expect(plain.board.locator('[data-el=toast]')).not.toContainText('Loading');
+  expect(await frame(plain)).not.toEqual(await frame(foggy));
+  // Without the fog the day still plays.
+  await plain.board.locator('canvas').click({ position: { x: 5, y: 300 }, trial: true });
+  await plain.board.locator('canvas').focus();
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowUp', 'ArrowUp']) await plain.page.keyboard.press(key); // Gargi block is above the start
+  await expect(plain.board.locator('[data-el=clock]')).not.toHaveText('0:00');
+  for (const { page, errors } of [foggy, plain]) {
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});
+
 function finishRun(board) {
   // Finish on the starting row as in the daily retry test.
   return board.evaluate(({ game }) => {

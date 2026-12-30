@@ -8,8 +8,11 @@ import { t as words } from '../src/i18n/t.js';
 import { createCuePicker } from '../src/audio/cue.js';
 import { createSynth } from '../src/audio/synth.js';
 import { lampsAt, litSpots, stormLight } from '../src/sprites/nights.js';
-import { createRenderer } from '../src/render.js';
+import { createRenderer, loadScenes } from '../src/render.js';
 import { phrase } from '../src/ui/announcer.js';
+
+// The renderer draws fog and storms only once scenes.js has arrived.
+await loadScenes();
 
 const DEMO = 12; // has a storm on day 4
 const FRAME = 1 / 60;

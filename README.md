@@ -58,7 +58,7 @@ Build it once:
 npm run build
 ```
 
-Copy the contents of `dist/` together, including `demo.js`, `runs.js`, `practice.js`, `calendar.js` and the `lang/` folder, and add two lines to the 404 page:
+Copy the contents of `dist/` together, including `demo.js`, `scenes.js`, `runs.js`, `practice.js`, `calendar.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
@@ -70,6 +70,9 @@ the campus once. Tap the board or focus it and press an arrow key to take over f
 start. The walk skips visitors who prefer reduced motion and stops if the board leaves view.
 The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
 It downloads `calendar.js` only on a special campus date, keeping the ordinary 404 bundle small.
+`scenes.js` has the table and plate at dinner and the look of rain, fog, power cuts, storms and Thomso.
+The game downloads it on the first move, when practice starts, or with `calendar.js` on a winter date.
+If it's late or blocked, the run carries on with the same rules, drawn plainer.
 Serve all the modules as JavaScript next to the game. When hosting on another origin, allow cross-origin
 module requests. Deploy all files from the same build because they share minified property names.
 
