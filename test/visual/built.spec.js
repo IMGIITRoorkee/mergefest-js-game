@@ -103,7 +103,7 @@ async function playBuilt(browser, route) {
 
 const dinnerShown = (page) => page.locator('cross-to-the-mess [data-el=live]').evaluate((el) => /reached\. Dinner/.test(el.textContent));
 
-test('without scenes.js, or with it late, a run plays the same and nothing appears halfway', async ({ browser }) => {
+test('without scenes.js, or with it late, a run plays the same and nothing appears halfway', async ({ browser, browserName }) => {
   test.setTimeout(120000);
   const normal = await playBuilt(browser);
   const blocked = await playBuilt(browser, (request) => request.abort());
@@ -121,11 +121,14 @@ test('without scenes.js, or with it late, a run plays the same and nothing appea
     expect(run.sounds).toEqual(normal.sounds);
     expect(run.seen.map(({ texts, lives }) => [texts, lives])).toEqual(normal.seen.map(({ texts, lives }) => [texts, lives]));
   }
-  // The only drawing scenes.js does in this run is dinner on day 1.
-  const dinner = normal.seen.findIndex(({ texts }) => /reached\. Dinner/.test(texts[4]));
-  expect(dinner).toBeGreaterThan(0);
-  expect(blocked.seen[dinner].board).not.toEqual(normal.seen[dinner].board);
-  late.seen.forEach((look, i) => expect(look.board, `look ${i}`).toEqual(blocked.seen[i].board));
+  // Pixel-exact canvas.toDataURL() comparison requires frozen rAF timestamps (Chromium).
+  if (browserName === 'chromium') {
+    // The only drawing scenes.js does in this run is dinner on day 1.
+    const dinner = normal.seen.findIndex(({ texts }) => /reached\. Dinner/.test(texts[4]));
+    expect(dinner).toBeGreaterThan(0);
+    expect(blocked.seen[dinner].board).not.toEqual(normal.seen[dinner].board);
+    late.seen.forEach((look, i) => expect(look.board, `look ${i}`).toEqual(blocked.seen[i].board));
+  }
 });
 
 test('on a winter date the fog comes with the calendar, before the first draw', async ({ browser }) => {
