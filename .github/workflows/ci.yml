@@ -46,7 +46,7 @@ jobs:
           path: ~/AppData/Local/ms-playwright
           key: playwright-headless-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - run: npm run test:visual
+      - run: npx playwright test --config test/visual/playwright.config.js --project=chromium
       - name: Upload screenshot differences
         if: failure()
         uses: actions/upload-artifact@v7
@@ -54,6 +54,26 @@ jobs:
           name: canvas-screenshot-differences
           path: test/visual/results/
           if-no-files-found: warn
+
+  browsers:
+    name: Browser behaviour tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps firefox webkit
+      - run: npx playwright test --config test/visual/playwright.config.js --project=firefox --project=webkit
 
   secrets:
     name: No secrets committed
@@ -93,7 +113,7 @@ jobs:
     # The one check branch protection requires, so matrix or job renames never break it.
     name: CI passed
     if: always()
-    needs: [check, visual, secrets, workflows]
+    needs: [check, visual, browsers, secrets, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
