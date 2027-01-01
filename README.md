@@ -34,7 +34,7 @@ You have three lives. Getting hit costs one, and the run ends when you're out of
 
 - The map is a long, wide stretch of campus and the camera follows you up it. The route itself is in `src/data/route.js`.
 - Looks like Channel i: Lato, Semantic UI greys, and the visitor's own Channel i theme colour.
-- Plain JavaScript and canvas, no libraries. The main game bundle includes English and has a gzipped size budget of 35 KB. Practice mode, game-over run history, the optional demo, campus calendar content and additional languages are loaded separately when needed. Run `npm run build` followed by `npm run size` to check the current bundle sizes against their budgets.
+- Plain JavaScript and canvas, no libraries. The main game bundle includes English and has a gzipped size budget of 35 KB. Practice mode, game-over run history, the optional demo, campus calendar content, additional scene visuals and additional languages are loaded separately when needed. Run `npm run build` followed by `npm run size` to check the current bundle sizes against their budgets.
 - Everything is drawn in code. There are no image or sound files.
 
 ## Play it locally
@@ -140,6 +140,7 @@ src/
   calendar.js     adjusts gameplay and decorations for date-specific campus events
   demo.js         runs the automatic gameplay demonstration using a ghost player
   practice.js     manages keyboard-controlled practice mode with screen reader guidance
+  scenes.js       draws dinner scenes and special night visuals on demand
   audio/
     cue.js        selects sound cues and limits how often they play
     synth.js      generates and plays sounds using Web Audio
@@ -190,7 +191,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the main game or demo exceeds 35 KB gzipped, or the calendar or any language file exceeds 6 KB |
+| `npm run size` | Fails if the main game or demo exceeds 35 KB gzipped, the scenes bundle exceeds 8 KB gzipped, or the calendar or any language file exceeds 6 KB |
 
 ## Contributing
 
