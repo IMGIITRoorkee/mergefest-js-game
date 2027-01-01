@@ -34,12 +34,12 @@ You have three lives. Getting hit costs one, and the run ends when you're out of
 
 - The map is a long, wide stretch of campus and the camera follows you up it. The route itself is in `src/data/route.js`.
 - Looks like Channel i: Lato, Semantic UI greys, and the visitor's own Channel i theme colour.
-- Plain JavaScript and canvas, no libraries. The whole game is about 17 KB gzipped.
+- Plain JavaScript and canvas, no libraries. The main game bundle includes English and has a gzipped size budget of 35 KB. Practice mode, game-over run history, the optional demo, campus calendar content, additional scene visuals and additional languages are loaded separately when needed. Run `npm run build` followed by `npm run size` to check the current bundle sizes against their budgets.
 - Everything is drawn in code. There are no image or sound files.
 
 ## Play it locally
 
-You need Node.js 20 or newer.
+You need Node.js 24 and npm.
 
 ```sh
 git clone https://github.com/IMGIITRoorkee/mergefest-js-game.git
@@ -135,22 +135,50 @@ The game can be played in English and Hindi. It uses, in this order: the `lang` 
 src/
   index.js        the <cross-to-the-mess> element: wires everything together
   render.js       draws the board from the game state each frame
-  engine/         game loop, input, canvas sizing, seeded random numbers
+  best.js         stores the best score and keeps it consistent across browser tabs
+  runs.js         records and displays the five best runs, handles daily result copying
+  calendar.js     adjusts gameplay and decorations for date-specific campus events
+  demo.js         runs the automatic gameplay demonstration using a ghost player
+  practice.js     manages keyboard-controlled practice mode with screen reader guidance
+  scenes.js       draws dinner scenes and special night visuals on demand
+  audio/
+    cue.js        selects sound cues and limits how often they play
+    synth.js      generates and plays sounds using Web Audio
+  engine/
+    canvas.js     adjusts canvas resolution to keep the board sharp
+    input.js      handles keyboard, touch, mouse and on-screen controls
+    loop.js       fixed-timestep game loop and frame rendering
+    rng.js        seeded random numbers for reproducible levels
   game/
     config.js     board size, lives, timings and how each day gets harder
+    cricket.js    cricket match movement, ball shots and warnings
+    daily.js      daily challenge dates, seeds and run options
+    game.js       the rules: moving, getting hit, the stopwatch, closing time, scoring
+    ghost.js      plans safe crossings for the automatic demo player
     kinds.js      everything that moves: speed, length, which lane, first day
     level.js      builds each day's lanes and moves things along them
-    game.js       the rules: moving, getting hit, the stopwatch, closing time, scoring
+    practice.js   turn-based movement, obstacle inspection and danger prediction
+    traffic.js    vehicle spacing, speed changes and traffic warnings
   sprites/        one file per thing on the board, drawn in code;
                   places.js has the landmarks and LBS ground
-  data/           the campus route, bhawans, mess menus and places
+  data/
+    bhawans.js    ordered list of bhawan messes
+    calendar.js   date ranges for special campus events
+    menus.js      breakfast, dinner and canteen menus with food drawing details
+    nights.js     night events, probabilities and availability
+    places.js     campus landmarks and their dimensions
+    route.js      campus route, lane types and landmark locations
   i18n/
     en.js         everything the game says in English, by message name
     hi.js         the same in Hindi
     t.js          puts a message together: picks the line and fills in the blanks
   lang/           one small file per language other than English, built into dist/lang/
-  ui/view.js      stopwatch, lives and score on the board, messages, pause and game-over cards
-  ui/theme.js     Channel i theme colours
+  ui/
+    announcer.js  manages screen reader announcements, timing and priority
+    arrival.js    prepares arrival announcements for the mess and canteen
+    result.js     formats daily challenge results for sharing
+    theme.js      Channel i theme colours
+    view.js       stopwatch, lives and score on the board, messages, pause and game-over cards
 test/             tests for the rules and the level builder
 ```
 
@@ -163,7 +191,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the game or demo exceeds 35 KB gzipped, or a language file exceeds 6 KB |
+| `npm run size` | Fails if the main game or demo exceeds 35 KB gzipped, the scenes bundle exceeds 8 KB gzipped, or the calendar or any language file exceeds 6 KB |
 
 ## Contributing
 
