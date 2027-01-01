@@ -1,14 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { KINDS } from '../../src/game/kinds.js';
-import { ROUTE } from '../../src/data/route.js';
+import { BHAWANS } from '../../src/data/bhawans.js';
+import { routeFor } from '../../src/data/route.js';
 import { startFixtureServer } from './serve.js';
 
 const desktop = { width: 720, height: 432 };
 const scenes = [
-  { name: 'cricket-ball', seed: 5, day: 1, row: 13, ticks: 360, moment: 'cricket', kinds: ['ball'] },
-  { name: 'cricket-warning', seed: 5, day: 1, row: 13, ticks: 270, moment: 'cricket', reduced: true, size: { width: 390, height: 680 } },
+  { name: 'rajendra-hydrology', seed: 16, day: 1, row: 7, ticks: 12, landmarks: ['hydrology'] },
+  { name: 'kasturba-sac', seed: 12, day: 1, row: 15, ticks: 12, landmarks: ['sac'] },
+  { name: 'govind-tennis', seed: 2, day: 1, row: 15, ticks: 12, landmarks: ['tennis'] },
+  { name: 'jawahar-earth', seed: 5, day: 1, row: 11, ticks: 12, landmarks: ['earth'] },
+  { name: 'cricket-ball', seed: 4, day: 1, row: 13, ticks: 360, moment: 'cricket', kinds: ['ball'] },
+  { name: 'cricket-warning', seed: 4, day: 1, row: 13, ticks: 270, moment: 'cricket', reduced: true, size: { width: 390, height: 680 } },
   { name: 'lecture-hall-blocks', seed: 3, day: 4, row: 24, ticks: 12, landmarks: ['apj', 'gargi', 'mgcl'] },
-  { name: 'main-building', seed: 1, day: 2, row: 16, ticks: 6, landmarks: ['thomason'], kinds: ['jogger', 'cycle', 'dog', 'scooter'] },
+  { name: 'main-building', seed: 14, day: 2, row: 16, ticks: 6, landmarks: ['thomason'], kinds: ['jogger', 'cycle', 'dog', 'scooter'] },
   { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['dog', 'studyGroup', 'cycle', 'jogger'] },
   { name: 'thomso-crowd', seed: 6, day: 3, row: 13, ticks: 15, kinds: ['crowd'] },
   { name: 'fog-night', seed: 35982, day: 6, row: 20, ticks: 15, kinds: ['rickshaw', 'delivery'], night: 'fog' },
@@ -28,7 +33,7 @@ const scenes = [
   { name: 'mess-dinner', seed: 3, day: 4, row: 1, ticks: 50, moment: 'dinner', meal: 'mess' },
   { name: 'knock-down', seed: 40, day: 1, ticks: 7, moment: 'knock-down', knocked: true },
   { name: 'morning-lecture-halls', seed: 3, day: 3, row: 24, ticks: 12, morning: true, landmarks: ['apj', 'gargi'], kinds: ['cycle', 'rickshaw'] },
-  { name: 'morning-field', seed: 3, day: 3, row: 11, ticks: 15, morning: true, kinds: ['jogger'] },
+  { name: 'morning-field', seed: 4, day: 3, row: 11, ticks: 15, morning: true, kinds: ['jogger'] },
   { name: 'morning-breakfast', seed: 1, day: 3, row: 1, ticks: 50, morning: true, moment: 'dinner', meal: 'mess' },
   { name: 'phone-board', seed: 99, day: 4, row: 24, col: 13, ticks: 14, moment: 'phone', size: { width: 390, height: 680 } },
 ];
@@ -39,7 +44,7 @@ test.afterAll(async () => { await server?.close(); });
 
 test('scene catalog covers every kind and landmark on the route', () => {
   expect(new Set(scenes.flatMap((scene) => scene.kinds ?? []))).toEqual(new Set(Object.keys(KINDS)));
-  expect(new Set(scenes.flatMap((scene) => scene.landmarks ?? []))).toEqual(new Set(ROUTE.flatMap((entry) => entry.landmarks ?? [])));
+  expect(new Set(scenes.flatMap((scene) => scene.landmarks ?? []))).toEqual(new Set(BHAWANS.flatMap(routeFor).flatMap((entry) => entry.landmarks ?? [])));
 });
 
 for (const scene of scenes) {

@@ -292,6 +292,7 @@ test('a restart waits for the first step', () => {
   assert.equal(game.state.mode, 'ready');
   assert.ok(events.includes('restart'));
   assert.ok(!events.includes('start'));
+  emptyBoard(game); // the new seed may put a landmark on the first step
   run(game, 2);
   assert.equal(game.state.clock, 0);
   game.move(0, -1);
@@ -856,7 +857,7 @@ test('after two days the mess shuts sooner, and traffic speeds up 5% a day', asy
   assert.match(said.at(-1), /10 seconds/);
 });
 
-function listen(seed = 5) {
+function listen(seed = 42) {
   const events = [];
   const game = createGame({ seed, onEvent: (type, data) => events.push({ type, data }) });
   const of = (type) => events.filter((e) => e.type === type).map((e) => e.data);

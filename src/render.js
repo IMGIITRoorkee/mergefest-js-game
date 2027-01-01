@@ -6,9 +6,9 @@ import { playerPosition, rushMeter } from './game/game.js';
 import { drawTrafficCue } from './sprites/traffic-cue.js';
 import { drawFielder } from './sprites/cricket.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
-import { drawPuddle, drawRain, drawNotes, createDark, createFog, lampsAt, litSpots, stormLight, hasHeadlight } from './sprites/nights.js';
+import { drawPuddle, lampsAt, hasHeadlight } from './sprites/nights.js';
 import { isBlocked } from './game/level.js';
-import { drawDinner, drawDinnerText, dinnerSpot, dinnerPosition } from './sprites/meal.js';
+import { drawDinnerText, dinnerSpot, dinnerPosition } from './sprites/meal.js';
 
 const LAMP = 'rgba(255,196,110,0.22)';
 const HEADLIGHT = 'rgba(255,240,190,0.16)';
@@ -24,6 +24,21 @@ const FOLLOW = 0.62; // keep the student this far down the view
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const blend = (from, to, alpha) => from + (to - from) * alpha;
 const hopArc = (p) => p.slide ? 0 : Math.sin(p.hop * Math.PI);
+
+// The table and plate at dinner and the looks of special nights are in
+// scenes.js, fetched once someone plays. Until it arrives, and if it never
+// does, those are drawn plainer and the rules are the same. A failed fetch is
+// tried again by the next call.
+let scenes = null;
+let fetching = null;
+export function loadScenes() {
+  fetching ??= import('./scenes.js').then((module) => {
+    scenes = module;
+  }, () => {
+    fetching = null;
+  });
+  return fetching;
+}
 
 // Where the camera should look so the student stays in view. When the whole
 // map fits, it is centred instead.
@@ -47,6 +62,9 @@ export function createRenderer(canvas, getCalendar) {
   let hudBottom = 0;
   let drawDark = null;
   let drawFog = null;
+  // What scenes.js had brought when the day, and the dinner, began. A file that
+  // arrives later waits for the next one, so nothing appears halfway through.
+  let dayLevel, dayScenes, dinnerMeal, dinnerScenes;
   const previousX = new WeakMap();
   let previousLevel, previousPlayer, previousPosition, previousArc, previousSlide;
   let previousMeal, previousWait;
@@ -138,6 +156,7 @@ export function createRenderer(canvas, getCalendar) {
     const dark = night === 'powercut' || Boolean(storm);
     const wet = night === 'rain' || Boolean(storm);
     const fog = night === 'fog' || night === 'winter';
+    if (state.level !== dayLevel) [dayLevel, dayScenes] = [state.level, scenes];
     if (state.level !== previousLevel) alpha = 1;
     const entityX = (e) => {
       if (alpha === 1) return e.x;
@@ -155,6 +174,7 @@ export function createRenderer(canvas, getCalendar) {
       arc = blend(previousArc, arc, alpha);
     }
     const dinner = state.mode === 'won' && state.meal;
+    if (dinner !== dinnerMeal) [dinnerMeal, dinnerScenes] = [dinner, scenes];
     const wait = dinner === previousMeal && alpha < 1 ? blend(previousWait, state.wait, alpha) : state.wait;
     const eaten = WIN_PAUSE - wait;
     const spot = dinner && dinnerSpot(COLS, dinner.place);
@@ -240,7 +260,8 @@ export function createRenderer(canvas, getCalendar) {
     }
 
     if (dinner) {
-      drawDinner(ctx, T, spot, eaten, WIN_PAUSE, student, still, dinner);
+      if (dinnerScenes) dinnerScenes.drawDinner(ctx, T, spot, eaten, WIN_PAUSE, student, still, dinner);
+      else inTiles(ctx, T, px, py, () => drawStudent(ctx, student.face, 0));
     } else {
       if (state.hurtAt !== knock.at) {
         knock.at = state.hurtAt;
@@ -273,7 +294,8 @@ export function createRenderer(canvas, getCalendar) {
       }
     }
 
-    if (dark) {
+    if (dark && dayScenes) {
+      const { litSpots, createDark, stormLight } = dayScenes;
       const spots = litSpots(lanes, visible, storm, entityX);
       spots.push([px, py, 1.8, 1.8]);
       if (dinner) spots.push([spot.x, spot.tableY, 2.2, 1.6]);
@@ -289,8 +311,8 @@ export function createRenderer(canvas, getCalendar) {
       }
       ctx.restore();
     }
-    if (fog) {
-      if (!drawFog) drawFog = createFog();
+    if (fog && dayScenes) {
+      if (!drawFog) drawFog = dayScenes.createFog();
       ctx.save();
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
       drawFog(ctx, size.width, size.height, T, ox, oy, px, py, still ? 0 : now);
@@ -344,7 +366,7 @@ export function createRenderer(canvas, getCalendar) {
       glow(ctx, spot.x * T, spot.tableY * T, 1.5 * T, 'rgba(255,190,110,0.16)');
     }
     ctx.globalCompositeOperation = 'source-over';
-    if (night === 'thomso') inTiles(ctx, T, 0, lanes.findIndex((l) => l.type === 'field'), () => drawNotes(ctx, now, still));
+    if (night === 'thomso' && dayScenes) inTiles(ctx, T, 0, lanes.findIndex((l) => l.kind === 'crowd'), () => dayScenes.drawNotes(ctx, now, still));
     for (const f of state.fx) drawFx(ctx, T, f);
     const meter = !dinner && !state.hurtAt && rushMeter(state.rush, state.clock);
     if (meter) {
@@ -358,7 +380,7 @@ export function createRenderer(canvas, getCalendar) {
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     const W = size.width;
     const H = size.height;
-    if (wet) drawRain(ctx, W, H, now, still);
+    if (wet && dayScenes) dayScenes.drawRain(ctx, W, H, now, still);
     if (!vignette) {
       vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
       vignette.addColorStop(0, 'rgba(18,14,44,0)');

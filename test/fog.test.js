@@ -5,7 +5,10 @@ import { generateDay, SPEED_RANGE } from '../src/game/level.js';
 import { COLS, ROWS, HOP_TIME, dayDifficulty } from '../src/game/config.js';
 import { KINDS } from '../src/game/kinds.js';
 import { SIGHT, createFog, fogAt } from '../src/sprites/nights.js';
-import { createRenderer } from '../src/render.js';
+import { createRenderer, loadScenes } from '../src/render.js';
+
+// The renderer draws fog and storms only once scenes.js has arrived.
+await loadScenes();
 
 const DEMO = 35982; // has fog on day 6
 const CLEAR = 0.1; // this much fog is hardly there

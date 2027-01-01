@@ -13,7 +13,9 @@ export function calendarEvent(date) {
     adjust(lanes, rng, diff, placeCrowd) {
       if (id === 'diwali') for (const lane of lanes) if (lane.nap) lane.speed *= 1.2;
       if (id === 'endsem') {
-        const lane = lanes.find((l) => l.type === 'path' && l.area === 'mgcl');
+        // Prefer MGCL, otherwise take the first footpath from LHC.
+        const lane = lanes.find((l) => l.type === 'path' && l.area === 'mgcl')
+          ?? lanes.findLast((l) => l.type === 'path');
         placeCrowd(rng, lanes, diff, lane);
         lane.hitId = 'endsem';
       }

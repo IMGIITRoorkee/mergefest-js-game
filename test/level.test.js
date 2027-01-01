@@ -1,10 +1,14 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
+import { calendarEvent } from '../src/calendar.js';
+import { NIGHTS } from '../src/data/nights.js';
+import { BHAWANS } from '../src/data/bhawans.js';
 import assert from 'node:assert/strict';
 import { generateDay, advanceLanes, hasRoute, isBlocked, isPuddle, hitAt, dropCard, SPAN } from '../src/game/level.js';
 import { ROWS, COLS, START, HOLD_STEP, HURT_TIME, dayDifficulty } from '../src/game/config.js';
 import { createRng } from '../src/engine/rng.js';
 import { KINDS } from '../src/game/kinds.js';
-import { ROUTE } from '../src/data/route.js';
+import { ROUTE, routeFor, CHECKPOINT } from '../src/data/route.js';
 
 const SEEDS = Array.from({ length: 150 }, (_, i) => i * 7717 + 3);
 const DAYS = [1, 2, 3, 5, 8, 12];
@@ -23,14 +27,23 @@ test('the same seed gives the same day', () => {
   assert.notDeepEqual(generateDay(3, 42), generateDay(3, 43));
 });
 
+test('seed 42 keeps the entire original first day', () => {
+  const day = generateDay(1, 42);
+  assert.equal(day.bhawan, 'Vivekanand');
+  assert.equal(routeFor(day.bhawan), ROUTE);
+  assert.equal(createHash('sha256').update(JSON.stringify(day)).digest('hex'),
+    '66704b3e3ab1fdb464385c7315998baf857d84cbb8d9972db31d4546bf26e29b');
+});
+
 test('the lanes follow the campus route', () => {
   for (const seed of SEEDS) {
-    const { lanes, start } = generateDay(1, seed);
+    const { lanes, start, bhawan } = generateDay(1, seed);
+    const route = routeFor(bhawan);
     assert.equal(lanes.length, ROWS);
     assert.equal(start, 'lhc');
     lanes.forEach((lane, r) => {
-      assert.equal(lane.type, ROUTE[r].type);
-      assert.equal(lane.area, ROUTE[r].area);
+      assert.equal(lane.type, route[r].type);
+      assert.equal(lane.area, route[r].area);
     });
   }
 });
@@ -38,9 +51,10 @@ test('the lanes follow the campus route', () => {
 test('every landmark stands where the route puts it, inside the board', () => {
   for (const seed of SEEDS) {
     for (const day of DAYS) {
-      const { lanes } = generateDay(day, seed);
+      const { lanes, bhawan } = generateDay(day, seed);
+      const route = routeFor(bhawan);
       lanes.forEach((lane, r) => {
-        const want = ROUTE[r].landmarks || [];
+        const want = route[r].landmarks || [];
         const got = (lane.blocks || []).map((b) => b.id);
         assert.deepEqual(got, want);
         const sorted = [...(lane.blocks || [])].sort((a, b) => a.col - b.col);
@@ -270,3 +284,48 @@ test('study groups do not appear on day 1 and show up on path lanes from day 2',
   }
   assert.ok(day2PlusGroups > 0, 'expected studyGroup lanes from day 2 onward');
 });
+
+const walks = {
+  Rajendra: ['road', 'lbs', 'hydrology'],
+  Kasturba: ['mgcl', 'road', 'sac', 'quake'],
+  Govind: ['tennis'],
+  Jawahar: ['electrical', 'earth'],
+  Vivekanand: ['mgcl', 'road', 'thomason', 'lbs'],
+};
+const events = ['2026-11-08', '2026-11-13', '2026-12-05'].map(calendarEvent);
+
+for (const [bhawan, approach] of Object.entries(walks)) {
+  test(bhawan + ' keeps its approach and a way through on every night', () => {
+    const route = routeFor(bhawan);
+    const areas = [...new Set(route.map((l) => l.area).reverse())];
+    assert.deepEqual(areas, ['lhc', ...approach, 'gate', 'mess']);
+    assert.equal(route[CHECKPOINT].type, 'grass');
+    const field = route.findIndex((l) => l.type === 'field');
+    const path = route.findLastIndex((l) => l.type === 'path');
+    assert.ok(path >= 0);
+    if (areas.includes('mgcl')) assert.equal(route[path].area, 'mgcl');
+
+    // Vary only seeds that pick this bhawan. Day 6 allows every ordinary night.
+    const day = 6;
+    const first = BHAWANS.indexOf(bhawan) + BHAWANS.length - day + 1;
+    for (const event of [null, ...events]) {
+      const missing = new Set(event ? [event.id] : [null, ...NIGHTS.map((n) => n.id)]);
+      for (let i = 0; i < 256 && missing.size; i++) {
+        const seed = first + i * BHAWANS.length;
+        const { lanes, night, bhawan: actual } = generateDay(day, seed, false, event);
+        if (!missing.delete(night)) continue;
+        assert.equal(actual, bhawan);
+        assert.equal(lanes.length, ROWS);
+        assert.ok(hasRoute(lanes), night);
+        assert.ok(!lanes.some((l, r) => l.match && (r !== field || night === 'thomso')));
+        if (night === 'thomso' || night === 'endsem') {
+          const row = night === 'thomso' && field >= 0 ? field : path;
+          assert.equal(lanes[row].kind, 'crowd');
+          assert.ok(lanes[row].ents.length >= 2);
+          if (night === 'endsem') assert.equal(lanes[row].hitId, 'endsem');
+        }
+      }
+      assert.deepEqual([...missing], []);
+    }
+  });
+}

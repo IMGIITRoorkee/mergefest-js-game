@@ -59,10 +59,10 @@ test('the spoon is only used for food you eat with one', () => {
 });
 
 test('the same seed still serves the same dinners', () => {
-  // Expected dinners from generateDay(day, seed).menu after studyGroup pack: 2 shifted the RNG stream.
+  // Expected dinners from generateDay(day, seed).menu after the bhawan walks changed the number of lane rolls.
   const before = {
-    1: ['veg biryani', 'kheer', 'dal makhani', 'aloo paratha', 'kadhi chawal', 'egg curry'],
-    42: ['gulab jamun', 'dal makhani', 'pav bhaji', 'chole bhature', 'rajma chawal', 'egg curry'],
+    1: ['veg biryani', 'kheer', 'dal makhani', 'aloo paratha', 'malai kofta', 'egg curry'],
+    42: ['gulab jamun', 'dal makhani', 'rajma chawal', 'chole bhature', 'rajma chawal', 'egg curry'],
     2026: ['malai kofta', 'malai kofta', 'chole bhature', 'paneer butter masala', 'egg curry', 'rajma chawal'],
   };
   for (const [seed, menus] of Object.entries(before)) {

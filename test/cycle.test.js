@@ -84,7 +84,7 @@ test('stands change nothing else about any day or morning', () => {
       }
     }
   }
-  assert.equal(hash.digest('hex'), '8353e2be50dd122c725424380a6d0b2b376c303e7a0fd2617cfe111be9395d3d');
+  assert.equal(hash.digest('hex'), 'c47e7956f35750af8019db0ca10fa7d64606bb3e5a2623441bcdc4057745dc2f');
 });
 
 test('the demo seed can be won on the cycle on day 1', () => {

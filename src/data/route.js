@@ -38,3 +38,45 @@ export const ROUTE = [
   { type: 'grass', area: 'lhc', landmarks: ['apj', 'gargi'] },
   { type: 'start', area: 'lhc' },
 ];
+
+// Every route enters its halfway area on safe grass here, including the
+// original walk's southern edge of LBS. A puddle cannot skip a grass row.
+export const CHECKPOINT = 13;
+
+// The approaches read from the mess down, like ROUTE. Distances are
+// compressed to keep the same board, camera and starting tile for every walk.
+const stretch = (area, ...types) => types.map((type) => ({ type, area }));
+const landmark = (area) => ({ type: 'grass', area, landmarks: [area] });
+const walk = (...middle) => [...ROUTE.slice(0, 7), ...middle, ...ROUTE.slice(22)];
+
+// Build only the chosen middle. Bundles that just read ROWS can omit these walks.
+const routes = {
+  Rajendra: () => walk(
+    landmark('hydrology'), ...stretch('hydrology', 'road'),
+    ...ROUTE.slice(9, 14), // west edge of LBS
+    ...stretch('road', 'road', 'grass', 'track', 'grass', 'road', 'road'),
+    ...stretch('lhc', 'grass', 'path'),
+  ),
+  Kasturba: () => walk(
+    ...stretch('quake', 'path', 'road', 'grass', 'track'),
+    ...stretch('sac', 'grass', 'road', 'grass', 'path'), landmark('sac'),
+    ...stretch('sac', 'lawn', 'grass'),
+    ...ROUTE.slice(18, 22), // main road and MGCL
+  ),
+  Govind: () => walk(
+    ...stretch('gate', 'road', 'grass', 'path'),
+    ...stretch('tennis', 'grass', 'track', 'road', 'grass', 'path'), landmark('tennis'),
+    ...stretch('tennis', 'lawn'),
+    ...stretch('lhc', 'grass', 'road', 'grass', 'road', 'grass'),
+  ),
+  Jawahar: () => walk(
+    ...stretch('gate', 'path', 'road'),
+    ...stretch('earth', 'grass', 'lawn'), landmark('earth'),
+    ...stretch('earth', 'road', 'grass', 'track', 'grass'),
+    ...stretch('electrical', 'road', 'road', 'grass', 'path', 'grass', 'path'),
+  ),
+};
+
+export function routeFor(bhawan) {
+  return routes[bhawan]?.() ?? ROUTE;
+}

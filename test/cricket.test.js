@@ -12,7 +12,7 @@ import { phrase } from '../src/ui/announcer.js';
 
 const DT = 1 / 60;
 const field = (level) => level.lanes.find((l) => l.type === 'field');
-const matchSeed = Array.from({ length: 100 }, (_, i) => i + 1).find((s) => field(generateDay(1, s)).match);
+const matchSeed = Array.from({ length: 100 }, (_, i) => i + 1).find((s) => field(generateDay(1, s))?.match);
 const run = (game, ticks) => { for (let i = 0; i < ticks; i++) game.step(DT); };
 
 test('matches occur on some days, never Thomso or morning; every formation leaves a route', () => {
@@ -20,6 +20,10 @@ test('matches occur on some days, never Thomso or morning; every formation leave
   for (let day = 1; day <= 15; day++) for (let seed = 1; seed <= 100; seed++) {
     const level = generateDay(day, seed);
     const lane = field(level);
+    if (!lane) {
+      assert.ok(level.lanes.every((l) => !l.match));
+      continue;
+    }
     if (level.night === 'thomso') { thomso++; assert.ok(!lane.match); }
     assert.ok(!field(generateDay(day, seed, true)).match);
     if (!lane.match) { empty++; continue; }

@@ -40,16 +40,25 @@ npm run size
 
 CI runs the same ones on your pull request.
 
-### Canvas screenshots
+### Browser and canvas screenshot tests
 
-Install the browser from the lockfile after `npm ci`, then run the screenshot checks:
+Install the browsers from the lockfile after `npm ci`, then run the Playwright suite across Chromium, Firefox and WebKit (Safari's engine):
 
 ```sh
-npx playwright install chromium --only-shell
+npx playwright install chromium --only-shell firefox webkit
 npm run test:visual
 ```
 
-On Linux, use `npx playwright install --with-deps chromium --only-shell` if Chromium needs system libraries.
+To run the tests in just one browser, pass `--project`:
+
+```sh
+npx playwright test --config test/visual/playwright.config.js --project=chromium
+npx playwright test --config test/visual/playwright.config.js --project=firefox
+npx playwright test --config test/visual/playwright.config.js --project=webkit
+```
+
+On Linux, pass `--with-deps` (`npx playwright install --with-deps chromium --only-shell firefox webkit`) if the browsers need system libraries.
+Canvas screenshot comparisons (`scenes.spec.js`) run only in Chromium against `test/visual/baselines/`; the behaviour specs (`built`, `calendar`, `crossing`, `demo`, `language`, `motion`, `practice`, `theme`) run in all three engines.
 The tests render fixed game states with local Lato fonts and compare the canvas against PNGs in `test/visual/baselines/`.
 The CI screenshots use pinned Chromium on Windows. The commands also run on macOS and Linux.
 

@@ -12,24 +12,12 @@ const EPSILON = 1e-6;
 const roads = (lanes) => lanes.filter((lane) => lane.type === 'road');
 const distance = (lane, e, before) => ((e.x - before) * lane.dir + SPAN) % SPAN;
 
-test('Day 1 keeps its original layout and traffic trace for 100 seeds', () => {
-  // Upstream replaced area labels with IDs. Use the original labels when
-  // comparing the layout and movement to the pre-traffic fingerprint.
-  const areaLabels = {
-    mess: 'the mess',
-    gate: 'the bhawan gate',
-    lbs: 'LBS ground',
-    thomason: 'the Main Building',
-    road: 'the main road',
-    mgcl: 'MGCL',
-    lhc: 'the LHC',
-  };
+test('Day 1 keeps its seeded layouts and traffic traces for 100 seeds', () => {
+  // Fingerprint the route IDs and lane data after adding the four bhawan walks.
   const hash = createHash('sha256');
   for (let seed = 1; seed <= 100; seed++) {
     const { cycleStand, ...level } = generateDay(1, seed); // cycle stands came later
     for (const lane of level.lanes) {
-      assert.ok(Object.hasOwn(areaLabels, lane.area));
-      lane.area = areaLabels[lane.area];
       // Keep the original traffic fingerprint independent of cricket.
       if (lane.match) { delete lane.match; delete lane.fielders; delete lane.kind; }
       // Cold coffee took over some samosa rolls later on.
@@ -42,7 +30,7 @@ test('Day 1 keeps its original layout and traffic trace for 100 seeds', () => {
       hash.update(JSON.stringify(roads(level.lanes)));
     }
   }
-  assert.equal(hash.digest('hex'), '77aa5a2514a97f812b90bd358a5687cd33b2f0b7f883697caf1190c69a27d302');
+  assert.equal(hash.digest('hex'), 'eaa0ee4acf70938c7cb2bd757e07259086c6d694e8be3692ef70f2f669d0c9b5');
 });
 
 test('100 seeds per day have non-overlapping road traffic and three adjacent safe columns for two minutes', () => {

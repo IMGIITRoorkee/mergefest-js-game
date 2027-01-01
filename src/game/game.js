@@ -1,3 +1,4 @@
+import { CHECKPOINT } from '../data/route.js';
 import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, CYCLE_TIME, SNACKS, DINNER, CANTEEN, SOON, STORM, MORNING_EVERY } from './config.js';
 import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic, dropCard } from './level.js';
 import { createRng } from '../engine/rng.js';
@@ -411,7 +412,8 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     }
     emit('hit', kind);
     if (student.lives <= 0) return end(student, says, returned);
-    emit('toast', [says, ...returned, { id: 'back', place: student.checkpoint ? 'lbs' : state.level.start }]);
+    const place = student.checkpoint ? state.level.lanes[student.checkpoint.row].area : state.level.start;
+    emit('toast', [says, ...returned, { id: 'back', place }]);
   }
 
   // After a hit the student lies flat for a moment, then goes back to the start,
@@ -519,9 +521,8 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
       return;
     }
     if (landed) {
-      // The first tile of LBS ground the student lands on is where a hit later
-      // today sends them back to. It's grass, so nothing comes through it.
-      if (!student.checkpoint && lane.area === 'lbs') {
+      // Remember the first landing on the safe grass halfway to the mess.
+      if (!student.checkpoint && p.row === CHECKPOINT) {
         student.checkpoint = { col: p.col, row: p.row };
         addFx('text', p.col + 0.5, p.row - 0.2, { says: { id: 'checkpoint' }, big: true });
       }
@@ -592,7 +593,7 @@ function newDay() {
     safe: 0,
     wait: 0,
     furthest: START.row,
-    checkpoint: null, // where a hit sends the student back to, once they reach LBS ground
+    checkpoint: null, // where a hit sends the student back to, once they reach halfway
     queued: null,
     meal: null,
     card: null,

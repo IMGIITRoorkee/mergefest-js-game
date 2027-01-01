@@ -1,4 +1,4 @@
-// Builds the game, the demo, practice, game-over and calendar modules and a file
+// Builds the game, the demo, scenes, practice, game-over and calendar modules and a file
 // in dist/lang/ for each language in src/lang/: esbuild puts the modules
 // together, then terser makes the result as small as it can.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,7 +31,7 @@ async function bundle(from, to, mangle, format = 'iife') {
     entryPoints: [from],
     bundle: true,
     format,
-    external: ['./practice.js', './runs.js', './demo.js', './calendar.js'],
+    external: ['./practice.js', './runs.js', './demo.js', './calendar.js', './scenes.js'],
     target: 'es2020',
     minifySyntax: true,
     write: false,
@@ -58,6 +58,7 @@ const mangle = {
   properties: { builtins: true, regex: new RegExp(`^(${PRIVATE.join('|')})$`), keep_quoted: 'strict' },
 };
 await bundle('src/index.js', 'dist/cross-to-the-mess.js', mangle);
+await bundle('src/scenes.js', 'dist/scenes.js', mangle, 'esm');
 await bundle('src/practice.js', 'dist/practice.js', mangle, 'esm');
 await bundle('src/runs.js', 'dist/runs.js', mangle, 'esm');
 await bundle('src/demo.js', 'dist/demo.js', mangle, 'esm');
