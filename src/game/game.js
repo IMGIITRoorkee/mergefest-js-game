@@ -68,13 +68,15 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     emitDay();
   }
 
-  function pause() {
+  function pause(keep) {
     // Waiting to start a day cannot be paused.
     if (state.mode !== 'play' || state.paused) return;
     state.paused = true;
     state.countdown = 0;
-    state.queued = null;
-    stopHold(state);
+    if (keep !== true) {
+      state.queued = null;
+      stopHold(state);
+    }
     emit('pause');
   }
 
@@ -143,6 +145,7 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
   // the game can't act on (paused, counting down, hurt, day over) starts
   // nothing either.
   function hold(student, dc, dr) {
+    if (dc === false) return stopHold(student);
     if (dc === null || dc === undefined) {
       Object.assign(student, { held: null, holdT: 0, holdLock: false, blocked: null });
       return;

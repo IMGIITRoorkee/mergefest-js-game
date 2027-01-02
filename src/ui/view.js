@@ -39,7 +39,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .card{max-width:320px;padding:10px 16px;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
 h2{margin:0;line-height:1.2}
 .card p{margin:.6em 0}
-.btn{min-height:44px;padding:0 12px;margin:3px;border-radius:.285rem;background:var(--accent);color:var(--accent-text);font-weight:700}
+.btn{min-height:44px;padding:0 9px;margin:3px;border-radius:.285rem;background:var(--accent);color:var(--accent-text);font-weight:700}
 [hidden]{display:none}
 .board:focus-within,:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}.closing.soon,.count.a,.count.b{animation:none}}
@@ -104,7 +104,6 @@ export function createView(root) {
   mountView(root);
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
   const toast = $('toast');
-  const copy = $('copy');
   const result = $('result');
   const el = {
     practice: $('practice'),
@@ -216,8 +215,11 @@ export function createView(root) {
     hideOverlay() {
       this.scores = null;
       $('runs').textContent = '';
-      copy.onclick = null;
-      copy.hidden = result.hidden = true;
+      for (const name of ['copy', 'replay', 'share']) {
+        const b = $(name);
+        if (b) { b.onclick = null; b.hidden = true; }
+      }
+      result.hidden = true;
       $('overlay').hidden = true;
     },
 
